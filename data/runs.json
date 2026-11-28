@@ -154,5 +154,11 @@
     "note": "CISA 11/27 KEV 3건(공지 기준, kev-data repo는 11/25판): GeoServer 서비스 이름 접두사 규칙 우회와 GetFeatureById 저장 쿼리 XML 주입(실제 diff 기록), Drupal 설치기 후속 결함 136716(017 불완전 패치, 실제 diff). RealVNC UDP 무인증 힙 쓰기 9.8, Exim 확장 코드 힙 쓰기, Mitel OpenScape 4000 무인증과 명령 주입, Nmap massdns UAF. 기존 GeoServer 129245, Drupal 132165에 변화 기록.",
     "count": 7,
     "deepDive": null
+  },
+  {
+    "date": "2026-11-29",
+    "note": "CISA KEV 신규 없음(11/27판 이후 갱신 없음). NFS2ROOT(Linux nfsd SEQUENCE 응답 캐시 slab 오버플로, 인증 전 9.8, 11/28 oss-security 게시) 실제 stable diff 기록. WinFsp EA 검증 루프 커널 풀 0 쓰기, Net-SNMP VACM 부호 혼동 언더라이트(둘 다 실제 diff), POSTAL 2 워크숍 모드 ConsoleCommand start 탈출(PoC 공개).",
+    "count": 4,
+    "deepDive": null
   }
 ]

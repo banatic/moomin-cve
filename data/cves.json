@@ -7893,6 +7893,197 @@
     "deepDive": null
   },
   {
+    "cve": "CVE-2026-138154",
+    "date": "2026-11-29",
+    "grade": "green",
+    "title": "POSTAL 2 워크숍 모드 ConsoleCommand start 샌드박스 탈출",
+    "product": "POSTAL 2 빌드 26810491 미만 (Windows, Steam)",
+    "summary": "POSTAL 2(Unreal Engine 2 기반)의 UnrealScript 모드가 ConsoleCommand로 엔진 콘솔의 start 명령에 file URI를 넘기면 엔진이 ShellExecuteW로 그대로 실행한다. 워크숍 모드 설치 경로가 예측 가능해서 모드에 포함한 배치 파일을 실행할 수 있다. 연구자가 블로그와 GitHub에 PoC를 공개했고 개발사가 패치 빌드를 냈다.",
+    "cvss": 8.6,
+    "kev": false,
+    "poc": true,
+    "tags": [
+      "windows",
+      "game",
+      "unrealscript",
+      "sandbox-escape",
+      "steam-workshop",
+      "CWE-749"
+    ],
+    "links": [
+      {
+        "label": "연구자 블로그 (drbloop)",
+        "url": "https://drbloop.dev/blog/one-click-remote-code-execution-in-postal2"
+      },
+      {
+        "label": "Steam 패치 공지",
+        "url": "https://store.steampowered.com/news/app/223470/view/1849827110441228"
+      },
+      {
+        "label": "PoC 저장소",
+        "url": "https://github.com/drbloop2000/Postal2-RCE"
+      },
+      {
+        "label": "VulnCheck 권고",
+        "url": "https://www.vulncheck.com/advisories/postal-2-before-build-26810491-workshop-mod-sandbox-escape-code-execution-via-consolecommand"
+      },
+      {
+        "label": "NVD",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-138154"
+      },
+      {
+        "label": "CVE.org",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-138154"
+      }
+    ],
+    "history": [],
+    "detail": {
+      "rootCause": "UnrealScript는 원래 파일 시스템이나 프로세스 생성 API가 없는 관리형 스크립트라 워크숍 모드는 사실상 샌드박스 안에서 돈다는 전제가 있다. 그런데 스크립트가 호출할 수 있는 ConsoleCommand()는 엔진의 네이티브 콘솔 명령 디스패처로 그대로 연결되고, 그중 start(URL 열기) 명령이 file URI를 걸러내지 않고 ShellExecuteW에 넘긴다. 신뢰 경계가 스크립트와 네이티브 사이가 아니라 '사람이 콘솔에 친 명령'을 가정한 위치에 그어져 있었던 셈이다. CWE-749(위험한 메서드 노출).",
+      "trigger": "사용자 상호작용. 피해자가 악성 워크숍 모드를 구독하고 게임에서 로드해야 한다. 모드 파일은 Steam 워크숍 설치 경로(steamapps/workshop/content/223470/<아이템ID>/)에 놓이므로 경로를 미리 알 수 있다.",
+      "exploitation": "모드 스크립트가 start 명령으로 자기 디렉터리의 배치 파일을 지정하면 플레이어 권한으로 실행된다. 권한 상승은 없고 사용자 권한 코드 실행까지다. 상세 재현은 생략.",
+      "patch": "빌드 26810491. 공개 자료에 정확한 수정 내용(스크립트 발 ConsoleCommand에서 start 차단인지, URI 스킴 화이트리스트인지)은 확인 못 했다. 임시 완화: 출처 불명 워크숍 모드 구독 해제.",
+      "detection": "Sysmon 이벤트 1에서 부모가 Postal2.exe인 cmd.exe 실행, 부모 프로세스의 작업 경로가 steamapps\\workshop\\content\\223470 아래인 .bat 실행. Microsoft-Windows-Kernel-Process ETW의 ProcessStart에서도 같은 부모-자식 관계로 잡힌다.",
+      "code": [
+        {
+          "kind": "vuln",
+          "label": "엔진 콘솔 start 처리 재현, 실제 소스 아님 (추정)",
+          "lang": "cpp",
+          "code": "// 스크립트의 ConsoleCommand(...)도 이 경로로 들어옴\nif (ParseCommand(&Cmd, TEXT(\"START\"))) {\n    // URI 스킴 검사 없음, 호출자가 스크립트인지도 구분 안 함\n    ShellExecuteW(NULL, L\"open\", Cmd, NULL, NULL, SW_SHOW);\n    return 1;\n}"
+        },
+        {
+          "kind": "fix",
+          "label": "수정 방향 재구성, 실제 소스 아님 (추정)",
+          "lang": "cpp",
+          "code": "if (ParseCommand(&Cmd, TEXT(\"START\"))) {\n    if (bFromScript) return 0;                 // 스크립트 발 호출 거부\n    if (!IsAllowedScheme(Cmd, {L\"http\", L\"https\"})) return 0; // file: 등 차단\n    ShellExecuteW(NULL, L\"open\", Cmd, NULL, NULL, SW_SHOW);\n    return 1;\n}"
+        }
+      ]
+    },
+    "deepDive": null
+  },
+  {
+    "cve": "CVE-2026-138262",
+    "date": "2026-11-29",
+    "grade": "green",
+    "title": "WinFsp EA 버퍼 검증 루프의 커널 풀 경계 밖 0 쓰기",
+    "product": "WinFsp 2.2.26323 미만 (Windows 사용자 모드 파일 시스템 드라이버, winfsp-x64.sys)",
+    "summary": "WinFsp 커널 드라이버가 사용자 모드 파일 시스템이 돌려준 확장 속성(EA) 버퍼를 검증하면서 NextEntryOffset 체인을 따라가 마지막 항목의 NextEntryOffset에 0을 쓰는데, 마지막 항목이 버퍼 끝 몇 바이트 안에 걸쳐 있는지 확인하지 않았다. 일반 사용자가 WinFsp 파일 시스템을 띄우고 QueryEa나 SetEa 응답을 조작하면 풀 할당 끝을 넘어 0바이트가 써진다. 공개 설명은 시스템 크래시까지만 언급한다.",
+    "cvss": 6.1,
+    "kev": false,
+    "poc": false,
+    "tags": [
+      "windows",
+      "kernel",
+      "driver",
+      "pool-overflow",
+      "winfsp",
+      "CWE-787"
+    ],
+    "links": [
+      {
+        "label": "winfsp 커밋 62d8e40",
+        "url": "https://github.com/winfsp/winfsp/commit/62d8e40d08c47a5284f7c72333571f935d64cd4a"
+      },
+      {
+        "label": "VulnCheck 권고",
+        "url": "https://www.vulncheck.com/advisories/winfsp-before-2.2.26323-kernel-pool-out-of-bounds-write-via-fspeabufferfromfilesystemvalidate"
+      },
+      {
+        "label": "WinFsp v2.2 릴리스",
+        "url": "https://github.com/winfsp/winfsp/releases/tag/v2.2"
+      },
+      {
+        "label": "NVD",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-138262"
+      },
+      {
+        "label": "CVE.org",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-138262"
+      }
+    ],
+    "history": [],
+    "detail": {
+      "rootCause": "src/sys/util.c의 FspEaBufferFromFileSystemValidate()는 사용자 모드 파일 시스템이 보낸 FILE_FULL_EA_INFORMATION 체인을 FSP_NEXT_EA 매크로(NextEntryOffset이 0이 아니면 Ea+NextEntryOffset, 0이면 EaEnd)로 순회하며 마지막 항목을 LastEa로 기억한 뒤, 사용자 모드 버퍼는 NextEntryOffset이 0이 아닌 채로 끝나도 된다는 정책 때문에 LastEa->NextEntryOffset = 0을 직접 쓴다. 루프 조건은 EaEnd > Ea뿐이라, 체인이 EaEnd 바로 앞 1~3바이트 위치를 가리키면 그 항목이 LastEa가 되고 4바이트 ULONG 쓰기가 버퍼 끝을 넘어선다. 이 버퍼는 Response->Buffer로 IoCheckEaBufferValidity()에 넘기기 전에 수정되므로(소스 주석 'may alter the buffer!'), 검증 함수가 검증 전에 쓰기부터 하는 구조다. 깨진 불변식은 '쓰기 대상 필드 전체가 [Buffer, Buffer+Length) 안에 있다'이고 버그 클래스는 CWE-787 커널 풀 범위 밖 쓰기다.",
+      "trigger": "로컬, 일반 사용자. WinFsp는 기본적으로 관리자 아닌 사용자도 파일 시스템을 마운트할 수 있게 한다(VulnCheck 설명 기준 unprivileged local users). 공격자가 만든 파일 시스템이 QueryEa 또는 SetEa 요청에 조작한 EA 응답을 돌려주면 된다. WinFsp가 설치돼 있어야 하며 rclone mount, SSHFS-Win, Cryptomator 등 여러 앱이 함께 설치한다.",
+      "exploitation": "쓰는 값은 0으로 고정, 넘치는 길이는 최대 3바이트(4바이트 쓰기가 끝에 걸치는 경우, diff 기반 추정)라 공개 설명처럼 인접 풀 청크 헤더 손상에 따른 BSOD가 현실적인 결과다. 인접 객체의 하위 바이트를 0으로 만드는 식의 권한 상승 연결은 공개 자료에 없다. 연구 관점에서는 서명된 WinFsp 구버전 드라이버가 BYOVD 후보 목록에 오를 수 있는지 정도가 볼거리다(추정).",
+      "patch": "커밋 62d8e40(2.2.26323). 루프 안에서 Ea + sizeof(NextEntryOffset)이 EaEnd를 넘거나 Ea + NextEntryOffset이 Ea보다 작아지는(포인터 래핑) 경우 STATUS_INTERNAL_ERROR를 반환해 LastEa 쓰기 전에 끊는다. 쓰기 대상 필드 범위를 먼저 확인하는 형태라 이 경로는 완결적으로 보인다. 다만 오정렬 NextEntryOffset 등 나머지 형식 검증은 여전히 쓰기 후의 IoCheckEaBufferValidity()에 맡긴다.",
+      "detection": "BSOD 덤프의 스택에 winfsp-x64.sys의 FspEaBufferFromFileSystemValidate, 풀 손상 버그체크(0x19 BAD_POOL_HEADER, 0x13A KERNEL_MODE_HEAP_CORRUPTION 등, 추정). 사전 탐지로는 Sysmon 이벤트 6(드라이버 로드)에서 winfsp 드라이버 버전을 확인하고, 이벤트 1에서 일반 사용자가 낯선 파일 시스템 프로세스(launchctl-x64.exe나 WinFsp 기반 바이너리)를 띄우는지 보는 것. 전용 ETW 이벤트는 공개된 것 없음.",
+      "code": [
+        {
+          "kind": "vuln",
+          "label": "winfsp src/sys/util.c 패치 전 (커밋 62d8e40 부모 발췌)",
+          "lang": "c",
+          "code": "for (PFILE_FULL_EA_INFORMATION Ea = Buffer, EaEnd = (PVOID)((PUINT8)Ea + Length);\n    EaEnd > Ea; Ea = FSP_NEXT_EA(Ea, EaEnd))\n    LastEa = Ea;              /* Ea가 EaEnd-1~3에 있어도 통과 */\nif (0 != LastEa)\n    LastEa->NextEntryOffset = 0;  /* 4바이트 쓰기가 풀 끝을 넘음 */"
+        },
+        {
+          "kind": "fix",
+          "label": "winfsp 커밋 62d8e40 발췌",
+          "lang": "c",
+          "code": "{\n    if ((PUINT8)Ea + sizeof Ea->NextEntryOffset > (PUINT8)EaEnd ||  /* 필드가 끝을 넘는지 */\n        (PUINT8)Ea + Ea->NextEntryOffset < (PUINT8)Ea)              /* 포인터 래핑 */\n        return STATUS_INTERNAL_ERROR;\n    LastEa = Ea;\n}"
+        }
+      ]
+    },
+    "deepDive": null
+  },
+  {
+    "cve": "CVE-2026-138295",
+    "date": "2026-11-29",
+    "grade": "green",
+    "title": "Net-SNMP VACM view 인덱스 길이 부호 혼동 힙 언더라이트",
+    "product": "Net-SNMP snmpd 5.9.5.2 이하, 5.10.pre1 ~ 5.10.pre3 미만",
+    "summary": "snmpd의 view_parse_oid()가 vacmViewTreeFamilyTable 인덱스 첫 서브ID(32비트 oid)를 int viewNameL에 넣는데, 4294967295가 오면 -1이 되어 malloc(0)으로 할당한 뒤 viewName[-1]에 1바이트를 쓴다. SNMP 쓰기 권한(community나 v3 계정)이 있어야 하며 공개 설명은 snmpd 크래시까지만 언급한다.",
+    "cvss": 4.9,
+    "kev": false,
+    "poc": false,
+    "tags": [
+      "linux",
+      "snmp",
+      "heap-underwrite",
+      "integer-signedness",
+      "CWE-124"
+    ],
+    "links": [
+      {
+        "label": "net-snmp 커밋 e96e212",
+        "url": "https://github.com/net-snmp/net-snmp/commit/e96e212a101d4c4beb51cf7cd7d89f1e342f9eed"
+      },
+      {
+        "label": "VulnCheck 권고",
+        "url": "https://www.vulncheck.com/advisories/net-snmp-snmpd-through-5.9.5.2-and-5.10-pre1-before-5.10-pre3-heap-out-of-bounds-write-via-view-parse-oid"
+      },
+      {
+        "label": "NVD",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-138295"
+      },
+      {
+        "label": "CVE.org",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-138295"
+      }
+    ],
+    "history": [],
+    "detail": {
+      "rootCause": "agent/mibgroup/mibII/vacm_vars.c의 view_parse_oid()는 인덱스 OID의 첫 서브ID를 view 이름 길이로 보고 int viewNameL = oidIndex[0], subtreeL = oidLen - viewNameL - 1로 계산한다. oid는 32비트 부호 없는 값이라 4294967295가 int로 들어가면 -1이 되고, 길이 상한 검사와 subtreeL < 0 검사를 빠져나간 뒤 malloc(viewNameL + 1) = malloc(0)을 하고 이름 끝에 NUL을 viewName[viewNameL], 즉 [-1]에 쓴다. 같은 커밋에서 sec2group_parse_oid(), access_parse_oid()의 인덱스 범위 검사 부족(OOB 읽기)도 함께 고쳤다. 부호 혼동에서 오는 버퍼 앞쪽 쓰기(CWE-124 buffer underwrite).",
+      "trigger": "원격, SNMP SET 권한 필요. vacmViewTreeFamilyTable에 쓸 수 있는 community 또는 SNMPv3 사용자여야 하므로 기본 읽기 전용 설정에서는 해당 없다.",
+      "exploitation": "쓰는 값은 NUL 1바이트, 위치는 malloc(0) 청크 바로 앞이라 glibc 청크 헤더의 size 필드 최상위 쪽 바이트를 건드린다(추정). 공개 설명은 크래시까지다.",
+      "patch": "커밋 e96e212. 변수를 size_t/oid로 바꾸고 viewNameL >= oidLen이면 SNMP_ERR_INCONSISTENTNAME으로 거부, 불필요해진 subtreeL < 0 검사는 제거. 5.9.5.3, 5.10.pre3 이후로 받는 게 맞고, 당장은 쓰기 community 제거나 SET 소스 IP 제한이 완화책.",
+      "detection": "snmpd 크래시(glibc malloc 손상 메시지, systemd 재시작 로그), 패킷 측에서 vacmViewTreeFamilyTable(1.3.6.1.6.3.16.1.5.2) 대상 SET에 인덱스 첫 서브ID가 4294967295인 요청.",
+      "code": [
+        {
+          "kind": "vuln",
+          "label": "net-snmp vacm_vars.c 패치 전 (커밋 e96e212 부모 발췌)",
+          "lang": "c",
+          "code": "int viewNameL, subtreeL, i;\nviewNameL = oidIndex[0];          /* 0xFFFFFFFF -> -1 */\nsubtreeL = oidLen - viewNameL - 1;\nif (subtreeL < 0) return SNMP_ERR_NOCREATION;  /* -1이면 통과 */\n*viewName = malloc(viewNameL + 1); /* malloc(0) */"
+        },
+        {
+          "kind": "fix",
+          "label": "net-snmp 커밋 e96e212 발췌",
+          "lang": "c",
+          "code": "size_t viewNameL, subtreeL, i;\nviewNameL = oidIndex[0];\nif (viewNameL >= oidLen) {         /* 인덱스 길이 상한 먼저 검사 */\n    return SNMP_ERR_INCONSISTENTNAME;\n}\nsubtreeL = oidLen - viewNameL - 1;"
+        }
+      ]
+    },
+    "deepDive": null
+  },
+  {
     "cve": "CVE-2026-19868",
     "date": "2026-11-07",
     "grade": "red",
@@ -9277,6 +9468,74 @@
           "label": "커밋 e3f33b0 방향 (설명 기반 재구성, 실제 소스 아님)",
           "lang": "C",
           "code": "struct ip_options_rcu *opt =\n    rcu_dereference_protected(inet->inet_opt, 1);\nif (opt)\n    kfree_rcu(opt, rcu);  /* grace period 뒤 해제 */"
+        }
+      ]
+    },
+    "deepDive": null
+  },
+  {
+    "cve": "CVE-2026-99362",
+    "date": "2026-11-29",
+    "grade": "orange",
+    "title": "Linux nfsd SEQUENCE 응답 캐시 슬롯 오버플로 (NFS2ROOT)",
+    "product": "Linux 커널 nfsd (NFSv4.1 이상 서버, 2014년 커밋 47ee52986472 이후)",
+    "summary": "nfsd4_sequence()가 슬롯 seqid를 받아들이기 전에 응답 버퍼를 세션의 캐시 한도로 좁히는데, 클라이언트가 캐시 한도를 최소값으로 협상하면 슬롯의 sl_data[]가 0바이트가 된다. COMPOUND tag로 버퍼를 채워 SEQUENCE 결과 인코딩이 건너뛰어지면 상태가 nfs_ok로 남고, 응답 캐시 저장 시 RPC 헤더부터 응답 전체가 0바이트 슬롯에 복사되어 클라이언트가 고른 바이트로 slab 범위 밖 쓰기가 일어난다. 11/19 CVE 발행 후 OpenSec이 NFS2ROOT라는 이름으로 인증 전 root 획득을 주장했고 11/28 oss-security 게시가 CVE 레코드에 추가됐다.",
+    "cvss": 9.8,
+    "kev": false,
+    "poc": false,
+    "tags": [
+      "linux",
+      "kernel",
+      "nfsd",
+      "heap-overflow",
+      "pre-auth",
+      "CWE-787"
+    ],
+    "links": [
+      {
+        "label": "Linux stable 커밋 aff12e3",
+        "url": "https://git.kernel.org/stable/c/aff12e327620258123f847d7d06565f4555c5cb4"
+      },
+      {
+        "label": "linux-cve-announce",
+        "url": "https://lists.openwall.net/linux-cve-announce/2026/11/19/36"
+      },
+      {
+        "label": "oss-security 2026/11/28/2",
+        "url": "http://www.openwall.com/lists/oss-security/2026/11/28/2"
+      },
+      {
+        "label": "OpenSec NFS2ROOT 글",
+        "url": "https://opensec.in/blog/nfs2root-cve-2026-99362"
+      },
+      {
+        "label": "NVD",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-99362"
+      },
+      {
+        "label": "CVE.org",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-99362"
+      }
+    ],
+    "history": [],
+    "detail": {
+      "rootCause": "fs/nfsd/nfs4state.c의 nfsd4_sequence()는 세션 슬롯의 seqid를 받아들이기 전에 xdr_restrict_buflen()으로 응답 버퍼를 세션의 maxresp_cached 한도까지 좁힌다. 클라이언트가 CREATE_SESSION에서 ca_maxresponsesize_cached를 NFSD_MIN_HDR_SEQ_SZ까지 낮추면 nfsd4_alloc_slot()은 모든 슬롯에 길이 0의 sl_data[]를 준다. COMPOUND tag가 좁혀진 버퍼를 SEQUENCE opcode까지만 들어가고 뒤따르는 status 워드는 못 들어가게 채우면 nfsd4_encode_operation()은 nfsd4_encode_sequence()를 실행하지 않고 반환하는데, 이때 cstate.data_offset은 0, op->status는 nfs_ok로 남는다. nfsd4_store_cache_entry()는 '오류를 낸 단독 SEQUENCE는 캐시 안 함' 검사를 이 상태값으로 하므로 통과하고, offset 0부터 RPC와 COMPOUND 헤더, tag까지 응답 전체를 0바이트 슬롯에 복사한다. 깨진 불변식은 '캐시에 저장되는 응답은 슬롯 크기 이하이고 data_offset은 SEQUENCE 결과 뒤를 가리킨다'이며, 버그 클래스는 slab 범위 밖 쓰기(CWE-787)다.",
+      "trigger": "원격, 인증 전. NFSv4.1 이상을 제공하는 Linux NFS 서버의 2049/tcp에 도달할 수 있으면 된다. 세션 생성(EXCHANGE_ID, CREATE_SESSION)은 export 접근 권한 이전 단계라 별도 계정이 필요 없다(커밋 메시지와 OpenSec 주장 기준). NFS 클라이언트로만 쓰는 머신은 해당 없다.",
+      "exploitation": "넘치는 바이트 대부분이 클라이언트가 보낸 COMPOUND tag에서 오므로 공격자가 내용을 고르는 kmalloc slab 범위 밖 쓰기 프리미티브가 된다. 커밋에는 KASAN의 80바이트 쓰기 보고가 실려 있다. OpenSec은 단일 TCP 연결로 root를 얻는다고 주장하지만, 공개 자료에서 KASLR 우회나 힙 정렬 방식은 확인하지 못했다. sploitus에 PoC라고 주장하는 항목이 있으나 검증 안 됨.",
+      "patch": "upstream 35ff1a7a7e38(stable aff12e3 등 8개 브랜치 백포트). nfsd4_sequence()에서 버퍼를 좁히기 전에 nfsd4_max_reply()로 SEQUENCE 결과 최대 크기를 구하고, 뒤에 연산이 더 있으면 COMPOUND_ERR_SLACK_SPACE를 더해 maxlen을 넘으면 슬롯을 소비하기 전에 out_put_session으로 오류 반환한다. buflen이 rq_auth_slack보다 작은 경우의 언더플로도 함께 막았다. RFC 8881 2.10.6.1.2처럼 슬롯과 응답 캐시는 건드리지 않는다. 완화책: 2049/tcp를 신뢰 네트워크로 제한하거나, nfs.conf에서 vers4.1과 vers4.2를 끄는 것(NFSv4.0과 v3만 남음, 세션이 없으므로 이 경로 없음, 추정).",
+      "detection": "KASAN 커널에서는 read_bytes_from_xdr_buf, nfsd4_sequence_done 스택의 slab-out-of-bounds 보고. 일반 커널에서는 nfsd 관련 oops나 패닉, 커널 로그의 slab 손상 경고. 네트워크 측에서는 CREATE_SESSION에서 ca_maxresponsesize_cached를 비정상적으로 작게 요청하거나 COMPOUND tag가 매우 긴 NFSv4.1 요청이 지표다(Wireshark의 nfs 디섹터로 확인 가능). 공개된 IDS 시그니처는 확인 못 함.",
+      "code": [
+        {
+          "kind": "vuln",
+          "label": "fs/nfsd/nfs4state.c 패치 전 (gregkh/linux 커밋 aff12e3의 부모 발췌)",
+          "lang": "c",
+          "code": "/* 슬롯 seqid 수락 전에 버퍼를 캐시 한도로 좁힘 */\nstatus = (seq->cachethis) ? nfserr_rep_too_big_to_cache :\n\t\t\t    nfserr_rep_too_big;\n/* SEQUENCE 결과 자체가 들어갈지 검사 안 함 */\nif (xdr_restrict_buflen(xdr, buflen - rqstp->rq_auth_slack))\n\tgoto out_put_session;\n/* 이후 인코딩 생략 시 data_offset=0, status=nfs_ok -> 캐시 저장이 0바이트 슬롯을 넘침 */"
+        },
+        {
+          "kind": "fix",
+          "label": "torvalds/linux 35ff1a7a7e38 (stable aff12e3) 발췌",
+          "lang": "c",
+          "code": "if (buflen < rqstp->rq_auth_slack)\n\tgoto out_put_session;          /* 언더플로 방지 */\nmaxlen = buflen - rqstp->rq_auth_slack;\nrespsize = nfsd4_max_reply(rqstp, &args->ops[0]);\nif (!nfsd4_last_compound_op(rqstp))\n\trespsize += COMPOUND_ERR_SLACK_SPACE;\nif (xdr->buf->len + respsize > maxlen)\n\tgoto out_put_session;          /* 슬롯 소비 전에 거부 */\nif (xdr_restrict_buflen(xdr, maxlen))\n\tgoto out_put_session;"
         }
       ]
     },
