@@ -160,5 +160,11 @@
     "note": "CISA KEV 신규 없음(11/27판 이후 갱신 없음). NFS2ROOT(Linux nfsd SEQUENCE 응답 캐시 slab 오버플로, 인증 전 9.8, 11/28 oss-security 게시) 실제 stable diff 기록. WinFsp EA 검증 루프 커널 풀 0 쓰기, Net-SNMP VACM 부호 혼동 언더라이트(둘 다 실제 diff), POSTAL 2 워크숍 모드 ConsoleCommand start 탈출(PoC 공개).",
     "count": 4,
     "deepDive": null
+  },
+  {
+    "date": "2026-11-30",
+    "note": "CISA KEV 신규 없음(11/27판 이후 갱신 없음), 주말이라 red, orange 없음. psqlODBC 18.00.0008: pgenlist.dll 지연 로드 이름 기반 하이재킹과 로그 파일 하드 링크, Windows ACL(실제 diff). AsyncSSH ProxyCommand 인자 주입(실제 diff), Zephyr 사용자 모드 권한 반납 UAF. 심층: FreeRDP ORDER_BOUNDS gdi_ClipCoords fail-open 실제 diff로 보강.",
+    "count": 4,
+    "deepDive": "CVE-2026-137456"
   }
 ]

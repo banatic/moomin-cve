@@ -5530,6 +5530,62 @@
     "deepDive": null
   },
   {
+    "cve": "CVE-2026-130477",
+    "date": "2026-11-30",
+    "grade": "green",
+    "title": "Zephyr 사용자 모드 객체 권한 비트맵이 비면 실행 중인 스레드 객체와 스택까지 해제하는 UAF",
+    "product": "Zephyr RTOS (CONFIG_USERSPACE와 CONFIG_DYNAMIC_OBJECTS 활성 빌드)",
+    "summary": "Zephyr의 unref_check()는 동적 커널 객체의 권한 비트맵이 비는 순간 객체를 해제하는데, 커널이 아직 그 객체를 쓰고 있는지는 보지 않는다. 비트맵에 기록되지 않는 '스레드가 자기 struct k_thread와 스택을 쓰는 중'이라는 사실 때문에, 사용자 스레드가 k_object_release()로 권한을 버리거나 그냥 종료하는 것만으로 실행 중인 스레드 객체나 스택이 리소스 풀로 돌아간다. 비특권 사용자 스레드에서 커널 무결성과 사용자 모드 격리가 깨지는 CVSS 8.8 결함이다.",
+    "cvss": 8.8,
+    "kev": false,
+    "poc": false,
+    "tags": [
+      "rtos",
+      "kernel",
+      "uaf",
+      "embedded",
+      "zephyr",
+      "CWE-416"
+    ],
+    "links": [
+      {
+        "label": "GitHub 권고 GHSA-624h-x2xx-2h3w",
+        "url": "https://github.com/zephyrproject-rtos/zephyr/security/advisories/GHSA-624h-x2xx-2h3w"
+      },
+      {
+        "label": "NVD",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-130477"
+      },
+      {
+        "label": "CVE.org",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-130477"
+      }
+    ],
+    "history": [],
+    "detail": {
+      "rootCause": "kernel/userspace/userspace.c의 unref_check()는 동적 객체의 권한 비트맵(어느 스레드가 이 객체에 접근 가능한지)이 비면 객체 타입이나 커널 내부 사용 여부를 확인하지 않고 해제한다. 즉 '권한 보유자 없음'을 '참조 없음'과 같은 것으로 취급하는데, 실제로 k_thread_create()는 동적 struct k_thread와 동적 스택(K_OBJ_THREAD_STACK_ELEMENT) 포인터를 스레드 수명 내내 들고 있으면서 그 사실을 비트맵에 남기지 않는다. z_thread_user_init()은 새 스레드에게 자기 스레드 객체 권한만 주고 스택 권한은 주지 않는다. 스레드 종료 시 halt_thread()에서 z_thread_release()와 z_thread_user_exit()가 그 스레드의 모든 권한을 떨어뜨리고, 비트맵이 비면 abort 경로와 컨텍스트 스위치가 끝나기 전에 struct k_thread가 해제된다. 해제 후에도 커널은 thread->stack_obj, 스레드 상태, swap_retval, switch_handle을 읽고 쓴다. CWE-416이고, 감독자 전용 k_object_free()가 '사용 중인지 알 수 없어서 사용자 모드에 노출하지 않는다'고 주석에 적어 둔 바로 그 문제를 권한 반납 경로가 우회한다.",
+      "trigger": "로컬(같은 장치에서 도는 사용자 모드 스레드), 리소스 풀이 할당된 비특권 사용자 스레드. CONFIG_USERSPACE와 CONFIG_DYNAMIC_OBJECTS가 모두 켜져 있어야 한다. 허용된 시스템 콜(k_object_alloc, k_thread_create, k_object_release, 스레드 종료)만으로 도달한다.",
+      "exploitation": "해제된 블록은 같은 리소스 풀로 돌아가 이후 다른 동적 커널 객체나 메타데이터 할당에 재사용된다. 권고 설명대로 자식 스레드는 해제된 스택 위에서 계속 돌며(CONFIG_GEN_PRIV_STACKS면 그 블록에 특권 스택과 z_stack_data도 있음) 사용자 모드 접근을 유지하므로, 나중에 그 자리에 놓인 커널 데이터를 읽고 쓰거나 스케줄러가 여전히 쓰는 struct k_thread 내용을 통제할 수 있다. SMP에서는 다른 CPU가 halt 대기 중에 그 메모리를 재할당하는 경쟁도 생긴다. 공개 PoC 없음.",
+      "patch": "권고 GHSA-624h-x2xx-2h3w에 수정 정보가 있으나 이번에 수정 커밋을 git으로 특정하지 못했다(최근 400커밋 로그 검색에서 미발견). 권고의 영향 루틴 목록은 halt_thread, k_thread_perms 계열, kernel/userspace.c, kernel/sched.c다. 같은 날 공개된 CVE-2026-104376(obj_core 침습형 리스트에 해제 객체가 남는 UAF)도 같은 unref_check() 해제 경로를 탄다. 임시 완화는 CONFIG_DYNAMIC_OBJECTS를 끄거나 사용자 스레드에 리소스 풀을 주지 않는 것.",
+      "detection": "MCU 펌웨어라 런타임 탐지 수단은 제한적이다. 디버그 빌드에서는 CONFIG_ASSERT와 스택 카나리, 커널 오류 덤프(z_fatal_error)에서 halt_thread, z_thread_abort 근처의 손상으로 드러날 수 있다(추정).",
+      "code": [
+        {
+          "kind": "vuln",
+          "label": "재구성, 실제 소스 아님 (권고 설명 기반)",
+          "lang": "c",
+          "code": "static void unref_check(struct k_object *ko, uintptr_t index)\n{\n    sys_bitfield_clear_bit((mem_addr_t)&ko->perms, index);\n    if (perms_empty(ko->perms))   /* 권한 보유자 없음 == 참조 없음으로 간주 */\n        k_object_free(ko->name);   /* 실행 중인 k_thread나 스택이어도 해제 */\n}"
+        },
+        {
+          "kind": "fix",
+          "label": "재구성, 실제 소스 아님 (수정 방향 추정)",
+          "lang": "c",
+          "code": "if (perms_empty(ko->perms)) {\n    if (ko->type == K_OBJ_THREAD && thread_still_running(ko->name))\n        return;                    /* 스레드 수명이 끝날 때까지 보류 */\n    if (stack_in_use(ko))          /* 스택은 소유 스레드 종료 후에만 */\n        return;\n    k_object_free(ko->name);\n}"
+        }
+      ]
+    },
+    "deepDive": null
+  },
+  {
     "cve": "CVE-2026-130774",
     "date": "2026-11-19",
     "grade": "green",
@@ -7546,6 +7602,18 @@
         "url": "https://github.com/FreeRDP/FreeRDP/releases/tag/3.33.0"
       },
       {
+        "label": "FreeRDP 커밋 91172c8a (gdi_ClipCoords fail-closed)",
+        "url": "https://github.com/FreeRDP/FreeRDP/commit/91172c8a"
+      },
+      {
+        "label": "FreeRDP 커밋 8fd7ac83 (bounds 검증)",
+        "url": "https://github.com/FreeRDP/FreeRDP/commit/8fd7ac83"
+      },
+      {
+        "label": "FreeRDP 커밋 1aefeefe (좌표 클램프)",
+        "url": "https://github.com/FreeRDP/FreeRDP/commit/1aefeefe"
+      },
+      {
         "label": "VulnCheck 권고",
         "url": "https://www.vulncheck.com/advisories/freerdp-before-3.33.0-heap-out-of-bounds-write-via-order-bounds-integer-overflow"
       },
@@ -7558,29 +7626,34 @@
         "url": "https://www.cve.org/CVERecord?id=CVE-2026-137456"
       }
     ],
-    "history": [],
+    "history": [
+      {
+        "date": "2026-11-30",
+        "note": "심층 설명. 재구성 코드를 3.32.2 소스와 수정 커밋 91172c8a, 8fd7ac83, 1aefeefe 실제 발췌로 교체, gdi_ClipCoords fail-open 경로 확인."
+      }
+    ],
     "detail": {
-      "rootCause": "RDP 드로잉 오더의 ORDER_BOUNDS는 이전 경계값에 델타를 더하는 방식으로 좌표를 갱신할 수 있다. 권고에 따르면 FreeRDP 클라이언트 GDI가 누적 경계를 INT32로 계산하면서 오버플로를 확인하지 않아, 래핑된 좌표로 너비가 0인 클립 영역이 만들어진다. gdi_FillRect 쪽은 폭 0 클립을 '클리핑 비활성'과 구분하지 않아 클리핑을 아예 건너뛰고, 서버가 준 사각형을 그대로 프레임버퍼에 채운다. '그리기는 항상 클립된 범위 안'이라는 불변식이 산술 오버플로 하나로 무너지는 CWE-190에서 CWE-787로 이어지는 전형이다. 정확한 패치 커밋은 이번 얕은 클론에서 찾지 못해 코드는 재구성이다.",
-      "trigger": "사용자가 악성 또는 장악된 RDP 서버에 FreeRDP 클라이언트로 접속해야 한다.",
-      "exploitation": "클라이언트 프로세스의 그리기 비트맵 뒤 힙 영역에 서버가 고른 색 값으로 사각형 쓰기가 가능해져 코드 실행 가능성이 있다고 권고가 평가했다. 개념 수준 이상은 다루지 않는다.",
-      "patch": "3.33.0에서 경계 누적 계산과 클립 영역 유효성 검사가 보강됐다(정확한 diff 미확인). 신뢰하지 않는 서버에 접속하지 않는 것 외 완화책 없음.",
-      "detection": "FreeRDP 클라이언트 크래시. 공개 IOC 없음.",
+      "rootCause": "RDP 기본 드로잉 오더의 ORDER_BOUNDS는 플래그마다 좌표를 절대값(BOUND_LEFT 등, INT16)이나 이전 값에 대한 INT8 델타(BOUND_DELTA_LEFT 등)로 갱신한다. 3.32.x의 libfreerdp/core/orders.c update_read_coord()는 델타를 *coord += lsi8로 INT32에 그냥 누적했고, update_read_bounds()는 left<=right 같은 관계나 크기 범위를 전혀 검증하지 않았다. 이 경계는 gdi_set_bounds()에서 gdi_SetClipRgn(hdc, left, top, right-left+1, bottom-top+1)로 클립 영역이 되는데, 이후 그리기 함수가 부르는 gdi_ClipCoords()는 gdi_RgnToRect()나 gdi_CRgnToRect() 변환이 실패하면(범위 초과, 폭 0 이하) return TRUE를 했다. 이 함수의 반환값 의미는 '그릴 것이 있음'이라서, 변환 실패가 '좌표를 하나도 자르지 않은 채 그대로 그려라'로 해석된다. gdi_FillRect()의 단색 경로는 행 시작 포인터만 gdi_get_bitmap_pointer()로 확인하고 memcpy(dstp, srcp, nWidth * bpp)로 한 행을 통째 복사하므로, 잘리지 않은 nWidth가 비트맵 폭을 넘으면 힙 너머로 쓴다. 깨진 불변식은 '클립 계산이 실패하면 그리지 않는다'(fail-closed)이고, CWE-190 산술 문제가 실패 처리 방향 오류(fail-open)를 거쳐 CWE-787로 이어진다.",
+      "trigger": "사용자가 악성 또는 장악된 RDP 서버에 FreeRDP 기반 클라이언트(xfreerdp, sdl-freerdp, Remmina 등 FreeRDP 라이브러리 사용 앱)로 접속하고, 서버가 GDI 기본 드로잉 오더(OPAQUE_RECT 등)를 보내는 경로가 쓰일 때. 서버에서 클라이언트로 가는 역방향 공격면이라 인증 이전 단계는 아니다.",
+      "exploitation": "서버가 고른 색 값으로 그리기 비트맵(gdi->drawing의 프레임버퍼) 뒤쪽 힙에 사각형 단위 쓰기를 하는 프리미티브다. 쓰는 내용(브러시 색), 폭과 높이를 서버가 정하므로 인접 힙 객체 덮어쓰기로 이어질 수 있어 권고가 코드 실행 가능성을 언급한다. 개념 수준 이상은 다루지 않으며 공개 PoC와 악용 보고는 없다.",
+      "patch": "3.32.2와 3.33.0 사이에 이 경로를 막는 커밋이 세 개 있다(어느 것이 GHSA-2hm9-2h5q-x525에 정확히 대응하는지는 권고와 직접 대조하지 못함, 추정). 91172c8a([gdi] ANT-2026-RL85KJFK): gdi_ClipCoords()의 변환 실패 반환을 TRUE에서 FALSE로 바꿔 fail-closed로 만들고, gdi_CRgnToRect()의 r>0, b>0을 r>=0, b>=0으로 고쳤다. 8fd7ac83([core,orders] reject invalid bounds): update_read_bounds() 끝에서 left>right, top>bottom, 그리고 INT64로 계산한 폭과 높이가 INT32 범위를 벗어나면 오더를 거부한다. 1aefeefe([core,gdi] ensure coordinates do not overflow): update_read_coord()의 델타 누적 결과를 MS-RDPEGDI COORD_FIELD 정의대로 INT16 범위로 클램프하고, gdi/bitmap.c adjust_src_coordinates()의 nXSrc + nWidth 비교를 64비트로 바꿨다. 입력 단(오더 파싱)과 소비 단(클리핑) 양쪽을 고쳤기 때문에 이 경로는 완결적으로 보인다. 3.33.0 이상(현재 3.33.1)으로 올리고, 신뢰하지 않는 서버에 접속하지 않는 것 외 완화책은 없다.",
+      "detection": "클라이언트 프로세스 크래시(리눅스 SIGSEGV, Windows는 WER 이벤트 1000의 faulting module이 freerdp3.dll 계열). 3.33.0 이후 클라이언트는 비정상 델타에 대해 'Coord Field (COORD_FIELD): out of range delta update' WLog 경고를 남기므로, 패치된 클라이언트 로그에 이 문자열이 반복되면 악성 서버 시도를 의심할 수 있다. 네트워크 단에서는 RDP가 TLS 안에 있어 오더 수준 탐지는 어렵다.",
       "code": [
         {
           "kind": "vuln",
-          "label": "재구성, 실제 소스 아님 (권고 설명 기반)",
+          "label": "FreeRDP 3.32.2 libfreerdp/gdi/clipping.c, core/orders.c 발췌",
           "lang": "c",
-          "code": "/* ORDER_BOUNDS 델타 누적 */\nbounds->left  += delta_left;     /* INT32 래핑 검사 없음 */\nbounds->right += delta_right;\n/* gdi_FillRect */\nif (clip_width == 0)             /* 폭 0 = '클립 없음'으로 해석 */\n    fill_unclipped(dst, rect);    /* 비트맵 밖으로 쓰기 */"
+          "code": "/* orders.c update_read_coord(), 델타 경로 */\nStream_Read_INT8(s, lsi8);\n*coord += lsi8;                       /* INT32 누적, 범위 제한 없음 */\n\n/* clipping.c gdi_ClipCoords(), 반환값은 '그릴 것이 있음' */\nif (!gdi_RgnToRect(hdc->clip, &clip))\n    return TRUE;                      /* 변환 실패인데 자르지 않고 그리게 함 */"
         },
         {
           "kind": "fix",
-          "label": "재구성, 실제 소스 아님 (수정 방향)",
+          "label": "FreeRDP 커밋 91172c8a, 8fd7ac83, 1aefeefe 발췌",
           "lang": "c",
-          "code": "if (__builtin_add_overflow(bounds->left, delta_left, &bounds->left))\n    return FALSE;                /* 래핑되면 오더 거부 */\n/* gdi_FillRect: 사각형을 항상 비트맵 크기와 교집합 */\nif (!intersect_rect(&rect, &surface_rect))\n    return TRUE;"
+          "code": "if (!gdi_RgnToRect(hdc->clip, &clip))\n    return FALSE;                     /* fail-closed: 그리지 않음 */\n\n/* update_read_bounds() 끝 */\nif (bounds->left > bounds->right) return FALSE;\nconst INT64 w = 1ll * bounds->right - bounds->left;\nif ((w <= INT32_MIN) || (w >= INT32_MAX)) return FALSE;\n\n*coord = MIN(MAX(value, INT16_MIN), INT16_MAX);  /* 델타 누적을 INT16으로 클램프 */"
         }
       ]
     },
-    "deepDive": null
+    "deepDive": "2026-11-30"
   },
   {
     "cve": "CVE-2026-137540",
@@ -8078,6 +8151,202 @@
           "label": "net-snmp 커밋 e96e212 발췌",
           "lang": "c",
           "code": "size_t viewNameL, subtreeL, i;\nviewNameL = oidIndex[0];\nif (viewNameL >= oidLen) {         /* 인덱스 길이 상한 먼저 검사 */\n    return SNMP_ERR_INCONSISTENTNAME;\n}\nsubtreeL = oidLen - viewNameL - 1;"
+        }
+      ]
+    },
+    "deepDive": null
+  },
+  {
+    "cve": "CVE-2026-138374",
+    "date": "2026-11-30",
+    "grade": "green",
+    "title": "AsyncSSH ProxyCommand 토큰(%h, %n, %r) 치환 후 분할로 인자 주입",
+    "product": "AsyncSSH 2.7.0 이상 2.24.2 미만 (OpenSSH config의 ProxyCommand 사용 시)",
+    "summary": "AsyncSSH는 OpenSSH 설정 파일의 ProxyCommand에서 %h(호스트) 같은 토큰을 먼저 문자열로 치환한 뒤 공백 기준으로 인자를 나눴다. 그래서 공격자가 정한 호스트명이나 사용자명에 공백이나 따옴표가 들어 있으면 프록시 프로그램에 인자가 추가되고, 흔한 'ssh -W %h:%p bastion' 형태에서는 -o 옵션을 넣어 로컬 ssh가 임의 명령을 실행하게 할 수 있다. 2.24.2에서 분할을 치환보다 먼저 하도록 순서를 바꿨다.",
+    "cvss": 7.5,
+    "kev": false,
+    "poc": false,
+    "tags": [
+      "python",
+      "ssh",
+      "argument-injection",
+      "CWE-88"
+    ],
+    "links": [
+      {
+        "label": "GitHub 권고 GHSA-54qj-68m2-5346",
+        "url": "https://github.com/ronf/asyncssh/security/advisories/GHSA-54qj-68m2-5346"
+      },
+      {
+        "label": "ronf/asyncssh 커밋 43dfcb8",
+        "url": "https://github.com/ronf/asyncssh/commit/43dfcb81b86d29b605873f7c77df06f9e9920ce1"
+      },
+      {
+        "label": "AsyncSSH 2.24.2 변경 이력",
+        "url": "https://github.com/ronf/asyncssh/blob/v2.24.2/docs/changes.rst"
+      },
+      {
+        "label": "VulnCheck 권고",
+        "url": "https://www.vulncheck.com/advisories/asyncssh-2.7.0-before-2.24.2-argument-injection-via-proxycommand-token-substitution"
+      },
+      {
+        "label": "NVD",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-138374"
+      },
+      {
+        "label": "CVE.org",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-138374"
+      }
+    ],
+    "history": [],
+    "detail": {
+      "rootCause": "asyncssh/config.py의 SSHClientConfig는 ProxyCommand를 SSHConfig._set_string으로 문자열 그대로 저장했고, 사용 시점에 _expand_val()이 %토큰(_token_pattern)과 ${ENV}(_env_pattern)를 차례로 치환한 다음 그 결과를 인자 목록으로 분할했다. 치환된 값(호스트명, 원래 호스트명, 원격 사용자명)이 분할 전에 들어가므로 값 안의 공백과 따옴표가 인자 경계로 해석된다. 게다가 두 번의 sub()를 순차로 돌려서, 토큰으로 치환돼 들어온 문자열 안의 ${...}가 한 번 더 환경 변수로 확장됐다. 깨진 불변식은 '치환되는 값은 정확히 하나의 인자 안에 머물고 다시 해석되지 않는다'. CWE-88 인자 주입이다.",
+      "trigger": "원격 입력이지만 조건이 붙는다: 애플리케이션이 OpenSSH config 파일을 읽고 그 안에 %h, %n, %r를 쓰는 ProxyCommand가 있어야 하며, 공격자가 접속 대상 호스트명이나 사용자명을 정할 수 있어야 한다(예: 사용자가 입력한 호스트로 접속해 주는 웹 기반 SSH 도구, 자동화 파이프라인).",
+      "exploitation": "추가 인자가 로컬 프록시 프로그램(대개 OpenSSH ssh)에 전달되고, ssh는 -o로 받은 설정 중 명령을 실행하는 옵션들이 있어 애플리케이션 계정으로 명령 실행까지 이어진다고 권고가 설명한다. 공개 PoC 없음.",
+      "patch": "2.24.2(커밋 43dfcb8). ProxyCommand를 새 _set_command()로 설정 파싱 시점에 split_args()로 먼저 인자 목록으로 나누고, 각 인자에 대해서만 확장을 수행한다. _expand_val()은 %토큰과 ${ENV}를 하나의 정규식(_expand_pattern)으로 한 번에 처리해 치환된 값이 다시 확장되지 않는다. 같은 릴리스에서 host-based 인증의 신뢰 누적 문제(CVE-2026-138376, CVE-2026-138377)와 ${NAME} 정보 노출(CVE-2026-138375)도 고쳤다.",
+      "detection": "애플리케이션 프로세스의 자식으로 뜬 ssh 명령줄에 -o, ProxyCommand=, LocalCommand= 같은 예상 밖 옵션이 들어 있는지(Sysmon 이벤트 1의 CommandLine, 리눅스는 auditd execve). 호스트명 입력값에 공백이나 따옴표가 포함된 요청 로그.",
+      "code": [
+        {
+          "kind": "vuln",
+          "label": "ronf/asyncssh 커밋 43dfcb8 이전 asyncssh/config.py 발췌",
+          "lang": "python",
+          "code": "_token_pattern = re.compile(r'%(.)')\n_env_pattern = re.compile(r'\\${(.*?)}')\n\ndef _expand_val(self, value: str) -> str:\n    # 토큰 치환 결과를 다시 ENV 확장, 이후 호출부에서 공백 분할\n    return _env_pattern.sub(self._expand_env,\n                            _token_pattern.sub(self._expand_token, value))\n\n('ProxyCommand', SSHConfig._set_string),   # 통문자열로 저장"
+        },
+        {
+          "kind": "fix",
+          "label": "ronf/asyncssh 커밋 43dfcb8 발췌",
+          "lang": "python",
+          "code": "_expand_pattern = re.compile(r'%(.)|\\${(.*?)}')   # 한 번에 처리, 재확장 없음\n\ndef _set_command(self, option, args):\n    value_str = args.pop(0)\n    # 확장 전에 먼저 인자로 분할: 치환 값이 인자를 늘릴 수 없음\n    value = None if value_str.lower() == 'none' else list(split_args(value_str))\n\n('ProxyCommand', _set_command),"
+        }
+      ]
+    },
+    "deepDive": null
+  },
+  {
+    "cve": "CVE-2026-138404",
+    "date": "2026-11-30",
+    "grade": "green",
+    "title": "psqlODBC 디버그 로그 파일 하드 링크 미검사(Unix)와 Windows C:\\ 로그 ACL 상속",
+    "product": "PostgreSQL psqlODBC 18.00.0007 이하 (Debug 또는 CommLog 활성 시)",
+    "summary": "psqlODBC는 Debug나 CommLog가 켜지면 /tmp 또는 C:\\에 PID가 들어간 예측 가능한 이름으로 로그를 쓴다. 이전 CVE-2026-120066 수정은 Unix에서 심볼릭 링크만 막고 하드 링크와 FIFO는 놓쳤고, Windows에는 검사 자체가 적용되지 않아 서비스나 관리자 프로세스가 만든 로그가 C:\\의 상속 ACL로 다른 사용자에게 읽혔다. 18.00.0008에서 링크 수 검사와 소유자 전용 DACL 생성을 추가했다.",
+    "cvss": 6.3,
+    "kev": false,
+    "poc": false,
+    "tags": [
+      "windows",
+      "linux",
+      "acl",
+      "hardlink",
+      "incomplete-fix",
+      "odbc",
+      "CWE-59",
+      "CWE-732"
+    ],
+    "links": [
+      {
+        "label": "GitHub 권고 GHSA-g696-gg8r-7j45",
+        "url": "https://github.com/postgresql-interfaces/psqlodbc/security/advisories/GHSA-g696-gg8r-7j45"
+      },
+      {
+        "label": "psqlODBC 변경 이력",
+        "url": "https://odbc.postgresql.org/changelog/"
+      },
+      {
+        "label": "psqlodbc 수정 머지 커밋 0a78d84",
+        "url": "https://github.com/postgresql-interfaces/psqlodbc/commit/0a78d84e9f6c86d3799fb8ac4c773c2fad902616"
+      },
+      {
+        "label": "NVD",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-138404"
+      },
+      {
+        "label": "CVE.org",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-138404"
+      }
+    ],
+    "history": [],
+    "detail": {
+      "rootCause": "mylog.c의 logfile_fopen()은 공유 디렉터리에 예측 가능한 이름(PID 포함)으로 로그를 연다. CVE-2026-120066 수정은 POSIX 경로에서 심볼릭 링크를 거부하고 '기존 파일은 현재 사용자 소유의 일반 파일일 때만 사용'을 확인했지만 st_nlink를 보지 않아, 다른 사용자가 피해자 소유 파일을 가리키는 하드 링크를 미리 만들어 두면 모든 검사를 통과하고 그 파일에 로그가 덧붙는다. FIFO가 놓이면 open()이 블록돼 앱이 멈췄다. Windows 쪽 logfile_fopen()은 그냥 fopen()이어서 아무 검사도 없었고, C:\\에 생성된 파일은 디렉터리 상속 ACL(인증된 사용자 수정 가능)을 받는다. MSDTC 로그(pgxalib.cpp, C:\\ 또는 C:\\pgdtclog)도 같은 방식이었다. CWE-59와 CWE-732, 불완전 패치의 연장선이다.",
+      "trigger": "로컬 사용자. 관리자가 Debug 또는 CommLog를 켠 경우에만(기본 꺼짐). Unix는 /tmp에 링크를 미리 심어야 하고, Windows는 서비스나 관리자 권한 앱이 로그를 만든 뒤 C:\\의 파일을 읽으면 된다.",
+      "exploitation": "로그에는 SQL 텍스트, 데이터, 연결 정보가 들어가므로 정보 노출이 주효과다. Unix 하드 링크 경우는 피해자 파일 끝에 로그 내용을 덧붙이는 무결성 손상, FIFO는 앱 정지(DoS). Windows에서는 기존 파일을 그대로 써서 공격자가 미리 만든 파일에 로그를 받을 수도 있었다. 공개 PoC 없음.",
+      "patch": "18.00.0008. POSIX: 기존 파일이 링크 수 1을 넘으면 거부하고, O_NONBLOCK으로 열어 FIFO에서 막히지 않게 한 뒤 검사 후 해제(fcntl(F_GETFL) 실패도 처리). Windows: 새 win_logfile_fopen()이 소유자, SYSTEM, Administrators만 허용하는 보호된 DACL로 파일을 만들고, 재분석 지점이나 폴더는 거부하며, 기존 파일은 현재 사용자(또는 토큰 기본 소유자) 소유일 때만 쓰고 DACL을 재설정한다. 하드 링크 거부는 Windows에도 적용된다. 완화책은 Debug와 CommLog를 끄는 것.",
+      "detection": "Windows: C:\\ 바로 아래 psqlodbc_*.log, mylog_*.log 류 파일과 C:\\pgdtclog 폴더의 ACL 확인. Unix: /tmp의 psqlodbc 로그 이름 파일 중 링크 수가 2 이상인 것. 전용 ETW 이벤트는 없고, 파일 접근 감사(보안 이벤트 4663)를 걸면 다른 계정의 읽기를 볼 수 있다.",
+      "code": [
+        {
+          "kind": "vuln",
+          "label": "재구성, 실제 소스 아님 (커밋 0a78d84 메시지 기반 요약)",
+          "lang": "c",
+          "code": "#ifdef WIN32\n    fp = fopen(path, \"a\");      /* 검사 없음, C:\\ 상속 ACL 그대로 */\n#else\n    if (lstat(path, &st) == 0 &&\n        (!S_ISREG(st.st_mode) || st.st_uid != geteuid()))\n        return NULL;               /* st_nlink 미검사: 하드 링크 통과 */\n    fd = open(path, O_WRONLY|O_APPEND|O_NOFOLLOW);  /* FIFO면 블록 */\n#endif"
+        },
+        {
+          "kind": "fix",
+          "label": "재구성, 실제 소스 아님 (18.00.0008 수정 방향)",
+          "lang": "c",
+          "code": "#ifdef WIN32\n    fp = win_logfile_fopen(path);  /* 소유자, SYSTEM, Administrators만 허용하는 DACL */\n#else\n    fd = open(path, O_WRONLY|O_APPEND|O_NOFOLLOW|O_NONBLOCK);\n    if (fstat(fd, &st) || !S_ISREG(st.st_mode) ||\n        st.st_uid != geteuid() || st.st_nlink > 1)  /* 하드 링크 거부 */\n        goto refuse;\n#endif"
+        }
+      ]
+    },
+    "deepDive": null
+  },
+  {
+    "cve": "CVE-2026-138406",
+    "date": "2026-11-30",
+    "grade": "green",
+    "title": "psqlODBC가 MSDTC용 pgenlist.dll을 지연 로드 헬퍼로 이름만 넘겨 로드, DLL 검색 순서 하이재킹",
+    "product": "PostgreSQL psqlODBC 18.00.0007 이하 (Windows 빌드, SQL_ATTR_ENLIST_IN_DTC 사용 앱)",
+    "summary": "psqlODBC는 MSDTC 분산 트랜잭션 참여에 쓰는 pgenlist.dll을 지연 로드(delay-load) 임포트로 묶어 두는데, VC14 이후 빌드에서는 실패 시에만 걸리는 훅 구조 때문에 첫 호출 때 지연 로드 헬퍼가 'pgenlist.dll'을 이름으로 로드했다. 그래서 드라이버 폴더가 아니라 앱 폴더, 현재 폴더, PATH에서 먼저 찾고, 거기에 다른 로컬 사용자가 심어 둔 DLL이 앱 계정으로 실행된다. 18.00.0008에서 전체 경로로 미리 로드하도록 고쳤다.",
+    "cvss": 7.3,
+    "kev": false,
+    "poc": false,
+    "tags": [
+      "windows",
+      "dll-hijacking",
+      "delay-load",
+      "odbc",
+      "postgresql",
+      "CWE-427"
+    ],
+    "links": [
+      {
+        "label": "GitHub 권고 GHSA-xqhj-2prq-g662",
+        "url": "https://github.com/postgresql-interfaces/psqlodbc/security/advisories/GHSA-xqhj-2prq-g662"
+      },
+      {
+        "label": "psqlODBC 변경 이력",
+        "url": "https://odbc.postgresql.org/changelog/"
+      },
+      {
+        "label": "psqlodbc 수정 머지 커밋 0a78d84",
+        "url": "https://github.com/postgresql-interfaces/psqlodbc/commit/0a78d84e9f6c86d3799fb8ac4c773c2fad902616"
+      },
+      {
+        "label": "NVD",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-138406"
+      },
+      {
+        "label": "CVE.org",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-138406"
+      }
+    ],
+    "history": [],
+    "detail": {
+      "rootCause": "loadlib.c의 CALL_EnlistInDtc()와 CALL_GetTransactionObject()는 pgenlist.dll의 EnlistInDtc, GetTransactionObject를 MSVC 지연 로드 임포트로 호출한다. 원래 설계는 DliErrorHook(지연 로드 실패 알림 훅)에서 MODULE_load_from_psqlodbc_path()로 드라이버 폴더의 사본을 로드하는 것이었지만, 커밋 메시지대로 VC14부터 TRY_DLI_HOOK이 훅을 설치하지 않아 첫 호출 때 __delayLoadHelper2가 LoadLibrary(\"pgenlist.dll\")에 해당하는 이름 기반 로드를 그대로 수행했다. 이름 기반 로드는 표준 DLL 검색 순서(앱 폴더, 시스템 폴더들, 현재 폴더, PATH)를 따르는데 드라이버가 설치되는 폴더는 그 어디에도 없어서, 공격자 사본이 먼저 걸리면 그게 로드된다. 또 예외 처리 경로와 DliErrorHook에는 '드라이버 폴더에서 실패하면 이름으로 다시 로드'하는 폴백까지 있었다. 깨진 불변식은 '드라이버 부속 DLL은 드라이버 자신의 폴더에서만 온다', CWE-427이다.",
+      "trigger": "로컬, 저권한 사용자. 앱이 SQL_ATTR_ENLIST_IN_DTC로 MSDTC 트랜잭션에 참여해야 pgenlist.dll이 로드된다(설정 안 하면 영향 없음). 공격자는 대상 앱의 폴더, 그 프로세스의 현재 폴더, 또는 PATH에 있는 쓰기 가능한 폴더 중 하나에 DLL을 둘 수 있어야 한다. 서버에서 서비스 계정으로 도는 앱이면 권한 상승이 된다.",
+      "exploitation": "심은 DLL의 DllMain이 대상 앱 프로세스 안에서 그 계정 권한으로 실행되는 전형적인 DLL 검색 순서 하이재킹이다. PATH에 일반 사용자가 쓸 수 있는 폴더가 끼어 있는 Windows 서버(예: 일부 도구 설치 폴더)가 현실적인 전제다. 공개 PoC, 악용 보고 없음.",
+      "patch": "18.00.0008(머지 커밋 0a78d84). preload_pgenlist()를 추가해 지연 로드 임포트를 처음 호출하기 전에 MODULE_load_from_psqlodbc_path()로 드라이버 폴더의 전체 경로를 LoadLibraryEx(LOAD_WITH_ALTERED_SEARCH_PATH)로 먼저 로드한다. 지연 로드 헬퍼는 같은 이름의 모듈이 이미 로드돼 있으면 그걸 쓰므로 검색이 일어나지 않는다. 실패하면 이름 기반으로 재시도하지 않고 HYC00 오류를 낸다. DliErrorHook의 LoadLibrary(call_module) 폴백도 삭제했고, 드라이버가 시스템 폴더에 있을 때 전체 경로 로드를 건너뛰던 예외도 없앴다. pgenlist가 다시 로드하는 XOLEHLP.DLL 같은 하위 의존성은 이 패치 범위 밖이다.",
+      "detection": "Sysmon 이벤트 7(이미지 로드)에서 ImageLoaded가 *\\pgenlist.dll인데 경로가 psqlODBC 설치 폴더가 아닌 경우. Microsoft-Windows-Kernel-Process ETW 프로바이더의 ImageLoad 이벤트(이벤트 ID 5)로도 같은 조건을 볼 수 있다. Sysmon 이벤트 11로 앱 폴더나 PATH 폴더에 pgenlist.dll이 생성되는 것.",
+      "code": [
+        {
+          "kind": "vuln",
+          "label": "postgresql-interfaces/psqlodbc 커밋 0a78d84 이전 loadlib.c 발췌",
+          "lang": "c",
+          "code": "TRY_DLI_HOOK                       /* VC14부터 훅이 설치되지 않음 */\n    ret = EnlistInDtc(conn, pTra, method); /* 헬퍼가 \"pgenlist.dll\"을 이름으로 로드 */\n}\n/* DliErrorHook 안 */\nif (hmodule = MODULE_load_from_psqlodbc_path(call_module), NULL == hmodule)\n    hmodule = LoadLibrary(call_module);  /* 이름 기반 폴백: 앱 폴더, CWD, PATH 검색 */"
+        },
+        {
+          "kind": "fix",
+          "label": "postgresql-interfaces/psqlodbc 커밋 0a78d84 발췌",
+          "lang": "c",
+          "code": "static BOOL preload_pgenlist(void)\n{\n    if (NULL == enlist_module)   /* 드라이버 폴더 전체 경로로 먼저 로드 */\n        enlist_module = MODULE_load_from_psqlodbc_path(pgenlist);\n    return NULL != enlist_module;\n}\n/* CALL_EnlistInDtc: 실패 시 이름 검색 없이 HYC00 */\nif (!preload_pgenlist()) { report_pgenlist_not_loaded(conn, ...); return SQL_ERROR; }"
         }
       ]
     },
