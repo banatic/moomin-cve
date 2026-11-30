@@ -166,5 +166,11 @@
     "note": "CISA KEV 신규 없음(11/27판 이후 갱신 없음), 주말이라 red, orange 없음. psqlODBC 18.00.0008: pgenlist.dll 지연 로드 이름 기반 하이재킹과 로그 파일 하드 링크, Windows ACL(실제 diff). AsyncSSH ProxyCommand 인자 주입(실제 diff), Zephyr 사용자 모드 권한 반납 UAF. 심층: FreeRDP ORDER_BOUNDS gdi_ClipCoords fail-open 실제 diff로 보강.",
     "count": 4,
     "deepDive": "CVE-2026-137456"
+  },
+  {
+    "date": "2026-12-01",
+    "note": "CISA 11/30 KEV 2건(kev-data repo는 11/27판, CVE 레코드 ADP로 확인): Rejetto HFS 3 Math.random 서명 키 복원 세션 위조 RCE, TYPO3 폼 업로드 오류 메시지 경로 노출(둘 다 실제 diff). cross-spawn Windows 배치 2차 파싱 명령 주입(실제 diff), WD Drive Utilities COM UNC 머신 계정 NTLM 강제, LibreOffice 동의 전 링크 로드, PeaZip 끝 점 경고 우회. Linux 커널 CVE 1261건 일괄 발행은 개별 기록 안 함.",
+    "count": 6,
+    "deepDive": null
   }
 ]

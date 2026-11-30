@@ -360,6 +360,66 @@
     "deepDive": null
   },
   {
+    "cve": "CVE-2026-100281",
+    "date": "2026-12-01",
+    "grade": "green",
+    "title": "WD Drive Utilities 서비스 COM 메서드에 UNC 경로, LocalSystem 머신 계정 NTLM 강제 인증",
+    "product": "WD Drive Utilities, WD Security for Windows 2.1.6.511 미만",
+    "summary": "LocalSystem으로 도는 WDDriveService.exe가 IApolloDrive2 COM 인터페이스의 WriteVirtualCDImage에 들어온 경로를 검증하지 않아, 일반 사용자가 UNC 경로를 주면 서비스가 공격자 SMB 서버에 머신 계정으로 인증해. 그 NTLM을 릴레이하면 로컬 권한 상승이나 도메인 내 다른 시스템 침해로 이어질 수 있어. 지원되는 WD 외장 드라이브가 연결돼 있어야 해.",
+    "cvss": 7.8,
+    "kev": false,
+    "poc": false,
+    "tags": [
+      "windows",
+      "com",
+      "ntlm-relay",
+      "lpe",
+      "service",
+      "coercion"
+    ],
+    "links": [
+      {
+        "label": "WDC-26002 보안 권고",
+        "url": "https://www.westerndigital.com/support/product-security/wdc-26002-wd-drive-utilities-and-wd-security-for-windows-version-2-1-6-511"
+      },
+      {
+        "label": "WD 다운로드 a_id 29494",
+        "url": "https://support-en.wd.com/app/answers/detailweb/a_id/29494"
+      },
+      {
+        "label": "NVD CVE-2026-100281",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-100281"
+      },
+      {
+        "label": "CVE.org CVE-2026-100281",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-100281"
+      }
+    ],
+    "history": [],
+    "detail": {
+      "rootCause": "WD Drive Manager 서비스(WDDriveService.exe)는 LocalSystem으로 돌면서 IApolloDrive2 COM 인터페이스를 일반 사용자에게 노출한다. 그 중 WriteVirtualCDImage 메서드가 호출자가 준 파일 경로를 로컬 경로인지 검증하지 않고 서비스 컨텍스트에서 그대로 연다. 경로가 \\\\host\\share 형식이면 SMB 리다이렉터가 서비스 토큰, 즉 컴퓨터 계정(DOMAIN\\HOST$)으로 NTLM 인증을 시도한다. '권한 높은 서비스는 호출자가 고른 리소스를 자기 자격 증명으로 열지 않는다'는 경계가 깨진 CWE-73(외부에서 제어되는 파일 경로). PetitPotam, PrinterBug 같은 인증 강제(coercion) 프리미티브와 같은 모양이다.",
+      "trigger": "로컬, 일반 사용자 권한. WD Drive Utilities 또는 WD Security(2.1.6.511 미만)가 설치돼 있고, 지원되는 WD 외장 드라이브가 연결돼 있어야 메서드에 도달한다. 공격자는 NTLM을 받을 SMB 리스너가 필요하다.",
+      "exploitation": "머신 계정 NTLM 인증을 다른 서비스(LDAP, AD CS 웹 등록, SMB 서명이 꺼진 호스트)로 릴레이하는 흐름. 권고는 로컬 권한 상승(예: 리소스 기반 제한 위임 설정을 통한 자기 자신 장악은 추정) 또는 도메인 내 다른 시스템 침해 가능성을 언급. 공개 PoC와 악용 보고는 확인 못 함.",
+      "patch": "2.1.6.511에서 경로 검증 추가(구체적 방식은 공개된 세부 없음). 완화: 아웃바운드 SMB(445) 차단, LDAP 서명과 채널 바인딩, AD CS EPA, SMB 서명 강제. 학교 PC처럼 도메인에 안 묶인 단독 PC라면 머신 계정 릴레이 가치가 크게 줄어든다.",
+      "detection": "WDDriveService.exe 프로세스에서 나가는 445 연결(Sysmon 이벤트 3), Microsoft-Windows-SMBClient 이벤트, 원격 DC 측 이벤트 4624(로그온 유형 3, NTLM, 계정명이 HOST$)가 예상 밖 출발지에서 생기는지. COM 호출 자체는 기본 로그가 없다. ETW Microsoft-Windows-RPC 프로바이더로 로컬 COM 활성화를 볼 수는 있지만 메서드 단위 탐지는 어렵다.",
+      "code": [
+        {
+          "kind": "vuln",
+          "label": "재구성, 실제 소스 아님 (CVE 설명 기반)",
+          "lang": "cpp",
+          "code": "// IApolloDrive2::WriteVirtualCDImage, LocalSystem 서비스 안에서 실행\nHRESULT WriteVirtualCDImage(BSTR imagePath) {\n    // 호출자 경로를 검증 없이 서비스 토큰으로 오픈\n    HANDLE h = CreateFileW(imagePath, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);\n    // \\\\attacker\\share\\x.iso 면 HOST$ 계정으로 SMB NTLM 인증 발생\n}"
+        },
+        {
+          "kind": "fix",
+          "label": "재구성, 실제 소스 아님 (수정 방향 추정)",
+          "lang": "cpp",
+          "code": "if (PathIsUNCW(imagePath) || !IsOnLocalFixedVolume(imagePath))\n    return E_ACCESSDENIED; // 원격 경로 거부\n// 또는 CoImpersonateClient() 후 호출자 토큰으로 오픈해 서비스 자격 증명이 안 나가게"
+        }
+      ]
+    },
+    "deepDive": null
+  },
+  {
     "cve": "CVE-2026-102703",
     "date": "2026-11-06",
     "grade": "orange",
@@ -3772,6 +3832,78 @@
           "label": "수정 방향 (재구성, 실제 소스 아님, 추정)",
           "lang": "C++",
           "code": "for (Ref* r : m->refs) {\n  if (IsRemote(r->path) && !PromptExternal(r))  // 종류와 무관하게 원격이면 게이트\n    continue;\n  Resolve(r->path);\n}"
+        }
+      ]
+    },
+    "deepDive": null
+  },
+  {
+    "cve": "CVE-2026-125160",
+    "date": "2026-12-01",
+    "grade": "red",
+    "title": "TYPO3 Form Framework 업로드 실패 오류 메시지로 비공개 업로드 폴더 경로 노출",
+    "product": "TYPO3 CMS typo3/cms-form 10.4.63, 11.5.57, 12.4.52, 13.4.40, 14.3.12 미만",
+    "summary": "폼 업로드 파일 저장이 실패하면(예: 파일 이름 길이 초과) 예외 메시지가 그대로 프런트엔드 검증 오류로 나가서, 추측 불가능해야 할 업로드 하위 폴더 이름과 임시 디렉터리가 노출됐어. 이걸로 공격자가 올린 HTML 파일의 공개 URL을 알아내 저장형 XSS로 이어질 수 있어. CVE 레코드에 '악용 중'이 명시돼 있고 CISA가 11/30 KEV에 등재.",
+    "cvss": 6.3,
+    "kev": true,
+    "poc": false,
+    "tags": [
+      "typo3",
+      "php",
+      "info-disclosure",
+      "xss",
+      "file-upload",
+      "kev"
+    ],
+    "links": [
+      {
+        "label": "TYPO3-CORE-SA-2026-029",
+        "url": "https://news.typo3.com/security/advisory/typo3-core-sa-2026-029"
+      },
+      {
+        "label": "TYPO3 커밋 9a6ee62",
+        "url": "https://github.com/TYPO3/typo3/commit/9a6ee621672ab2b5cdf49dd9f32ff83dc69b941e"
+      },
+      {
+        "label": "CISA KEV 추가 공지 2026-11-30",
+        "url": "https://www.cisa.gov/news-events/alerts/2026/11/30/cisa-adds-two-known-exploited-vulnerabilities-catalog"
+      },
+      {
+        "label": "Corgea TYPO3 체인 분석",
+        "url": "https://corgea.com/research/cve-2026-119623-119622-119621-125159-125160-typo3-installer-rce-chain-november-2026/"
+      },
+      {
+        "label": "SecurityOnline 보도",
+        "url": "https://securityonline.info/typo3-vulnerability-cve-2026-125160-exploited/"
+      },
+      {
+        "label": "NVD CVE-2026-125160",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-125160"
+      },
+      {
+        "label": "CVE.org CVE-2026-125160",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-125160"
+      }
+    ],
+    "history": [],
+    "detail": {
+      "rootCause": "TYPO3 Form Framework는 FileUpload, ImageUpload 요소로 올라온 파일을 폼 세션 동안 고정된 추측 불가능한 하위 폴더에 저장하고, 그 폴더 이름의 비밀성을 접근 제어처럼 쓴다. UploadedFileReferenceConverter(typo3/sysext/form/Classes/Mvc/Property/TypeConverter)가 업로드 파일을 Extbase 파일 참조로 변환하다 예외가 나면 $e->getMessage()를 그대로 Extbase Error로 감싸 검증 오류로 돌려줬다. 그 메시지에 저장 경로가 들어 있어 '비밀 폴더 이름은 사용자에게 안 나간다'는 전제가 깨졌다. CWE-209(민감 정보가 든 오류 메시지).",
+      "trigger": "원격, 인증 불필요. 공개 폼에 파일 업로드 요소가 있어야 하고, 저장 실패를 유발할 수 있어야 한다(권고 예시는 파일 시스템 한도를 넘는 파일 이름). XSS까지 가려면 폼이 브라우저가 실행하는 형식(HTML 등)을 허용하고, 업로드 대상 폴더에 TYPO3 권장 Content-Security-Policy가 적용돼 있지 않아야 한다.",
+      "exploitation": "오류 메시지로 폴더 이름을 얻은 뒤, 같은 폼 세션으로 업로드한 파일의 공개 URL을 계산해 피해자에게 링크를 보내는 저장형 XSS. 단독으로는 정보 노출(CVSS 4.0 6.3)이지만 CVE 레코드와 CISA SSVC 모두 Exploitation active. Corgea는 같은 시기 공개된 installer 관련 CVE들과 묶은 체인을 분석했는데, 그 체인의 실제 악용 여부는 확인 못 함.",
+      "patch": "커밋 9a6ee62가 예외를 로거로 보내고 사용자에게는 번역된 일반 메시지(upload.error.150530348)와 고정 코드 1793200460만 반환. 수정 버전 10.4.63 ELTS, 11.5.57 ELTS, 12.4.52 ELTS, 13.4.40, 14.3.12. 완화책: fileadmin/user_upload/ 업로드 폴더에 TYPO3 권장 CSP와 실행 형식 차단 헤더 적용, 폼에서 HTML, SVG 업로드 허용 제거.",
+      "detection": "웹 서버 접근 로그에서 form 업로드 POST 중 비정상적으로 긴 파일 이름, 이어서 form 업로드 폴더 하위 .html, .svg 파일에 대한 GET. 패치 후에는 TYPO3 로그에 'An unknown error has occurred when converting an uploaded file' 오류가 남는다. 공개 IOC는 확인 못 함.",
+      "code": [
+        {
+          "kind": "vuln",
+          "label": "TYPO3 커밋 9a6ee62 이전 UploadedFileReferenceConverter.php 발췌",
+          "lang": "php",
+          "code": "} catch (\\Exception $e) {\n    // 저장 경로가 든 예외 메시지가 그대로 프런트엔드 검증 오류로 나감\n    return GeneralUtility::makeInstance(Error::class, $e->getMessage(), $e->getCode());\n}"
+        },
+        {
+          "kind": "fix",
+          "label": "TYPO3 커밋 9a6ee62 발췌",
+          "lang": "php",
+          "code": "$this->logger?->error('An unknown error has occurred when converting an uploaded file to a resource', [\n    'exception' => $e, // 상세는 서버 로그로만\n]);\nreturn GeneralUtility::makeInstance(Error::class,\n    GeneralUtility::makeInstance(TranslationService::class)->translate(\n        'upload.error.150530348', null, 'EXT:form/Resources/Private/Language/locallang.xlf'),\n    1793200460);"
         }
       ]
     },
@@ -7514,6 +7646,79 @@
     "deepDive": null
   },
   {
+    "cve": "CVE-2026-137199",
+    "date": "2026-12-01",
+    "grade": "orange",
+    "title": "cross-spawn Windows 배치 파일 2차 cmd.exe 파싱 누락으로 명령 주입",
+    "product": "npm cross-spawn 6.0.7 미만, 7.0.0 이상 7.1.0 미만 (Windows)",
+    "summary": "cross-spawn은 Windows에서 .bat/.cmd를 cmd.exe로 돌리면서 인자를 ^로 이스케이프했는데, 배치 파일이 %*로 인자를 다시 넘기면 cmd.exe가 한 번 더 파싱해서 ^가 이미 소비된 상태가 돼. 그래서 npm.cmd, 전역 패키지 shim, 사용자 배치 파일로 신뢰할 수 없는 인자를 넘기면 따옴표를 탈출해 임의 명령 실행. 같은 날 후속 CVE-2026-137197(배치 판정 우회 형식, 7.1.1에서 수정)과 137198(백슬래시 처리 회귀)도 공개.",
+    "cvss": 9.2,
+    "kev": false,
+    "poc": false,
+    "tags": [
+      "npm",
+      "nodejs",
+      "windows",
+      "cmd.exe",
+      "command-injection",
+      "batbadbut",
+      "supply-chain"
+    ],
+    "links": [
+      {
+        "label": "GHSA-ghv9-86vm-4v8m",
+        "url": "https://github.com/moxystudio/node-cross-spawn/security/advisories/GHSA-ghv9-86vm-4v8m"
+      },
+      {
+        "label": "수정 커밋 1b71aa5",
+        "url": "https://github.com/moxystudio/node-cross-spawn/commit/1b71aa519a2e4f97d1f3ee27f0e2fc24ba17cf1a"
+      },
+      {
+        "label": "GHSA-w3gc-668g-rf8f (CVE-2026-137197)",
+        "url": "https://github.com/moxystudio/node-cross-spawn/security/advisories/GHSA-w3gc-668g-rf8f"
+      },
+      {
+        "label": "GHSA-m6qr-m48x-3xhh (CVE-2026-137198)",
+        "url": "https://github.com/moxystudio/node-cross-spawn/security/advisories/GHSA-m6qr-m48x-3xhh"
+      },
+      {
+        "label": "v7.1.1 릴리스",
+        "url": "https://github.com/moxystudio/node-cross-spawn/releases/tag/v7.1.1"
+      },
+      {
+        "label": "NVD CVE-2026-137199",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-137199"
+      },
+      {
+        "label": "CVE.org CVE-2026-137199",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-137199"
+      }
+    ],
+    "history": [],
+    "detail": {
+      "rootCause": "lib/parse.js의 parseNonShell은 Windows에서 .exe/.com이 아닌 대상(배치 파일)을 cmd.exe /d /s /c \"...\"로 감싸 실행하고, lib/util/escape.js의 escapeArgument가 인자를 MSVCRT 규칙으로 따옴표 처리한 뒤 cmd 메타문자에 ^를 붙였다. 하지만 배치 파일이 %*나 \"%~1\"로 인자를 다른 프로그램에 넘기면 cmd.exe가 두 번째로 파싱하는데, 첫 파싱에서 ^는 이미 소비돼 두 번째 파싱에서는 메타문자가 그대로 살아난다. 기존 코드는 node_modules/.bin의 cmd-shim만 정규식으로 골라 이중 이스케이프했고, npm.cmd나 전역 shim, 사용자 배치 파일은 빠졌다. 추가로 Windows가 끝의 점과 공백을 지우는데 배치 판정 정규식은 이를 고려하지 않았고, %VAR%는 ^로 막히지 않으며(VAR^ 변수가 있으면 확장), 레지스트리에서 지연 확장이 켜져 있으면 !VAR!도 확장됐다. CWE-78, BatBadBut(CVE-2024-24576) 계열.",
+      "trigger": "Windows에서 cross-spawn(shell 옵션 없이)으로 배치 파일 계열 명령을 실행하면서 외부 입력을 인자로 넘기는 애플리케이션. options.shell 모드는 원래 이스케이프하지 않는 설계라 범위 밖. 다른 OS 영향 없음. cross-spawn은 수많은 npm 도구의 전이 의존성이라 실제 노출은 '신뢰 불가 입력이 인자로 들어가는 경로'가 있느냐에 달려 있다.",
+      "exploitation": "따옴표 탈출 후 cmd.exe가 메타문자를 명령 구분자로 해석해 애플리케이션 권한으로 임의 명령 실행. 개념 수준만 공개. 악용 보고와 공개 PoC는 확인 못 함.",
+      "patch": "1b71aa5(7.1.0, 6.0.7): 배치 파일 인자는 ^ 이스케이프 대신 큰따옴표로 감싸고 내부 따옴표를 두 배로(Rust의 BatBadBut 대응 방식), 끝의 점과 공백을 지운 뒤 배치 판정, 백슬래시 처리를 선형 루프로 재작성, %는 %%cd:~,%로 치환, cmd.exe를 /e:on /v:off로 실행, CR/LF가 있으면 TypeError. 이후 7.1.1, 6.0.8에서 따옴표나 구분자가 섞인 명령 이름, 자식 전용 PATHEXT로 배치 판정을 놓치는 경우(CVE-2026-137197)를 추가 수정. 업데이트는 7.1.1 이상 또는 6.0.8 이상.",
+      "detection": "node.exe의 자식 cmd.exe 명령줄에 /d /s /c와 배치 파일이 있고, 그 cmd.exe 아래에 예상 밖 프로세스(powershell.exe, curl.exe 등)가 생기는 트리(Sysmon 이벤트 1, ETW Microsoft-Windows-Kernel-Process ProcessStart). 패치된 버전은 명령줄에 /e:on /v:off와 %%cd:~,%가 보이므로 버전 식별에도 쓸 수 있다. npm ls cross-spawn으로 의존성 버전 확인.",
+      "code": [
+        {
+          "kind": "vuln",
+          "label": "node-cross-spawn 커밋 1b71aa5 이전 lib/parse.js, escape.js 발췌",
+          "lang": "javascript",
+          "code": "const isCmdShimRegExp = /node_modules[\\\\/].bin[\\\\/][^\\\\/]+\\.cmd$/i;\n// .bin 안 shim만 이중 이스케이프, npm.cmd나 사용자 .bat는 1회만\nconst needsDoubleEscapeMetaChars = isCmdShimRegExp.test(commandFile);\nparsed.args = parsed.args.map((arg) => escape.argument(arg, needsDoubleEscapeMetaChars));\nparsed.args = ['/d', '/s', '/c', `\"${shellCommand}\"`]; // 지연 확장 상태는 레지스트리에 맡김\n// escapeArgument: % 를 ^% 로, %VAR^% 형태 확장은 못 막음"
+        },
+        {
+          "kind": "fix",
+          "label": "node-cross-spawn 커밋 1b71aa5 발췌",
+          "lang": "javascript",
+          "code": "const trailingDotsAndSpacesRegExp = /[. ]+$/; // foo.bat. 도 배치로 판정\nif (isBatchFile(parsed, commandFile)) {\n    parsed.command = escape.batchCommand(parsed.command);\n    parsed.args = parsed.args.map((arg) => escape.batchArgument(arg)); // ^ 대신 큰따옴표\n}\nparsed.args = ['/d', '/e:on', '/v:off', '/s', '/c', `\"${shellCommand}\"`];\n// escapePercent: % -> %%cd:~,%, CR/LF는 TypeError"
+        }
+      ]
+    },
+    "deepDive": null
+  },
+  {
     "cve": "CVE-2026-137453",
     "date": "2026-11-27",
     "grade": "green",
@@ -8353,6 +8558,69 @@
     "deepDive": null
   },
   {
+    "cve": "CVE-2026-140025",
+    "date": "2026-12-01",
+    "grade": "green",
+    "title": "PeaZip 끝 점, 공백 경로 동등성으로 실행 파일 경고 우회",
+    "product": "PeaZip 10.5.0 이상 11.3.0 미만 (Windows)",
+    "summary": "PeaZip은 압축 안의 exe, bat, ps1 등을 열 때 경고를 띄우는데, 확장자를 ExtractFileExt 결과와 정확히 문자열 비교했어. Windows는 마지막 경로 요소의 끝 점과 공백을 지우니 'payload.exe.'는 실행 시 payload.exe가 되지만 확장자 비교에선 '.'이라 경고 없이 넘어가. 기본 설정에서 영향.",
+    "cvss": 4.6,
+    "kev": false,
+    "poc": false,
+    "tags": [
+      "windows",
+      "archive",
+      "path-equivalence",
+      "win32-path",
+      "peazip"
+    ],
+    "links": [
+      {
+        "label": "Secur0 권고",
+        "url": "https://secur0.com/en/cna/cve-list/cve-2026-140025-peazip-active-content-prompt-bypass"
+      },
+      {
+        "label": "PeaZip 커밋 58b0294",
+        "url": "https://github.com/peazip/PeaZip/commit/58b02949e668fb3ae2399877a22bbfa6b20bbae1"
+      },
+      {
+        "label": "PeaZip 11.3.0 릴리스",
+        "url": "https://github.com/peazip/PeaZip/releases/tag/11.3.0"
+      },
+      {
+        "label": "NVD CVE-2026-140025",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-140025"
+      },
+      {
+        "label": "CVE.org CVE-2026-140025",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-140025"
+      }
+    ],
+    "history": [],
+    "detail": {
+      "rootCause": "grid_obj_open은 항목을 시스템 핸들러로 넘기기 전에 SECEXTCONST 거부 목록(exe, cmd, msi, bat, ps1, vbs, reg)과 목록의 확장자 열을 정확히 같은지로 비교한다. 확장자 열은 압축이 선언한 이름에 ExtractFileExt를 적용한 값인데, 'x.exe.'이면 '.', 'x.exe '이면 '.exe '(공백 포함)이 나와 어느 항목과도 일치하지 않는다. 반면 Win32 경로 정규화(RtlDosPathNameToNtPathName 계열)는 마지막 요소의 끝 점과 공백을 지워 실제로는 x.exe를 연다. 이름 검증 함수 checkfiledirname도 끝 점이나 단일 끝 공백은 거부하지 않았다. 검사하는 표현과 실행되는 표현이 다른 CWE-41(경로 동등성).",
+      "trigger": "사용자가 공격자가 준 ZIP/7z를 PeaZip에서 열고 항목을 더블클릭. 기본 설정(seccond 0)에서 영향. 탐색기에서는 이런 이름을 직접 입력할 수 없지만 ZIP, 7z 이름 필드에는 합법이다.",
+      "exploitation": "경고 없이 실행 형식이 열리는 정도의 보안 기능 우회. MOTW 전파나 SmartScreen은 별개 계층이라 그쪽이 켜져 있으면 추가 경고가 뜰 수 있다(추정). 공개 PoC, 악용 보고 확인 못 함.",
+      "patch": "11.3.0에서 이름 검증에 Windows 끝 점, 공백 검사(wintrailing)를 적용하고 확장자 비교를 정규화한 이름 기준으로 바꾼 것으로 보인다(커밋 diff가 크고 일부만 확인, 추정 포함).",
+      "detection": "peazip.exe 자식으로 실행 파일이 뜨는 프로세스 트리(Sysmon 1), 압축 해제 임시 폴더 경로의 이미지. 파일 생성 시점에는 이미 이름이 정규화돼 끝 점이 안 남는다는 점 주의.",
+      "code": [
+        {
+          "kind": "vuln",
+          "label": "재구성, 실제 소스 아님 (CVE 설명 기반, Pascal)",
+          "lang": "pascal",
+          "code": "ext := ExtractFileExt(declaredName); // 'payload.exe.' -> '.'\nfor i := 0 to High(SECEXTCONST) do\n  if ext = SECEXTCONST[i] then askConfirm := true; // 정확 일치만\n// Windows는 끝 점, 공백을 지워 payload.exe 를 실행"
+        },
+        {
+          "kind": "fix",
+          "label": "재구성, 실제 소스 아님 (수정 방향)",
+          "lang": "pascal",
+          "code": "if wintrailing(declaredName) then exit; // 끝 점, 공백 이름 거부\nnorm := TrimRight(declaredName, ['.', ' ']);\next := LowerCase(ExtractFileExt(norm)); // 실행될 이름 기준으로 비교"
+        }
+      ]
+    },
+    "deepDive": null
+  },
+  {
     "cve": "CVE-2026-19868",
     "date": "2026-11-07",
     "grade": "red",
@@ -8608,6 +8876,65 @@
     "deepDive": null
   },
   {
+    "cve": "CVE-2026-5202",
+    "date": "2026-12-01",
+    "grade": "green",
+    "title": "LibreOffice 링크 갱신 동의 전에 외부 콘텐츠 로드, 문서 열기만으로 임의 URL, 경로 요청",
+    "product": "LibreOffice 26.2.7 이하, 26.8.2 미만",
+    "summary": "LibreOffice는 이미지, OLE 개체, 소리, DB 데이터 같은 외부 링크를 '링크 갱신' 확인 뒤에 불러와야 하는데, 일부는 문서가 열리는 도중 확인 전에 로드됐어. 문서 작성자가 고른 웹 주소나 파일 경로로 요청이 나가니 Windows에서는 UNC 경로로 NTLM 해시 유출 경로가 될 수 있어(추정). 같은 날 로컬 파일 내용이 문서에 들어가 회신되는 CVE-2026-63271, 104815, 126796도 공개.",
+    "cvss": 6.7,
+    "kev": false,
+    "poc": false,
+    "tags": [
+      "libreoffice",
+      "office",
+      "ssrf",
+      "ntlm",
+      "school"
+    ],
+    "links": [
+      {
+        "label": "LibreOffice 권고 CVE-2026-5202",
+        "url": "https://www.libreoffice.org/about-us/security/advisories/cve-2026-5202"
+      },
+      {
+        "label": "LibreOffice 권고 CVE-2026-63271",
+        "url": "https://www.libreoffice.org/about-us/security/advisories/cve-2026-63271"
+      },
+      {
+        "label": "NVD CVE-2026-5202",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-5202"
+      },
+      {
+        "label": "CVE.org CVE-2026-5202",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-5202"
+      }
+    ],
+    "history": [],
+    "detail": {
+      "rootCause": "LibreOffice는 외부 콘텐츠 링크를 문서 로드 후 '링크 갱신 허용' 프롬프트로 게이트한다. 그런데 일부 링크 유형은 필터가 문서를 읽는 단계에서 바로 리소스를 가져와, 동의라는 정책 지점보다 로드가 먼저 일어났다(순서가 뒤바뀐 정책 적용). 권고는 어떤 링크 유형이었는지 구체적으로 나열하지 않는다. CWE-918(SSRF). 관련 CVE-2026-63271은 프레젠테이션 소리 링크, SVG와 XHTML의 이미지, 개체 링크가 다른 링크와 같은 규칙을 안 따라 로컬 파일 내용이 PPT/PPTX 내보내기나 SVG 가져오기 때 문서에 박히는 문제(CWE-200, CWE-73).",
+      "trigger": "사용자가 조작된 문서를 연다. 추가 클릭 불필요(프롬프트 전에 로드). 63271은 사용자가 문서를 PPT/PPTX로 내보내 회신하는 등 추가 동작이 필요.",
+      "exploitation": "문서 열기 시점에 공격자 서버로 요청이 가므로 열람 추적, 내부망 요청이 가능하다. Windows에서 file 경로를 \\\\host\\share로 주면 SMB 인증 시도로 NetNTLMv2 유출로 이어질 수 있다(추정, 권고에 명시 안 됨). 63271은 로컬 파일 유출. 공개 PoC와 악용 보고는 확인 못 함.",
+      "patch": "수정 버전에서는 연결된 콘텐츠를 사용자가 링크 갱신을 허용한 뒤에만 로드. 26.2 계열은 26.2.7 다음 릴리스, 26.8 계열은 26.8.2로 업데이트(정확한 26.2 수정 번호는 권고 원문 확인 필요). 완화: 아웃바운드 SMB 차단, 도구 옵션의 보안에서 링크 갱신 '안 함'.",
+      "detection": "soffice.bin이 문서를 연 직후 외부로 HTTP 또는 445 연결(Sysmon 이벤트 3), 보낸 사람이 낯선 ODT/ODP/SVG 첨부. 공개 IOC 없음.",
+      "code": [
+        {
+          "kind": "vuln",
+          "label": "재구성, 실제 소스 아님 (권고 설명 기반)",
+          "lang": "cpp",
+          "code": "// 문서 로드 중 필터 단계\nfor (auto& link : doc.externalLinks())\n    link.fetch(); // 사용자 동의 전에 원격 URL, 파일 경로 요청\nif (askUserUpdateLinks()) updateAll(); // 게이트가 이미 늦음"
+        },
+        {
+          "kind": "fix",
+          "label": "재구성, 실제 소스 아님 (권고 설명 기반)",
+          "lang": "cpp",
+          "code": "// 로드 중에는 자리표시자만, 실제 fetch는 동의 뒤\nif (linkUpdateMode == ALWAYS || askUserUpdateLinks())\n    for (auto& link : doc.externalLinks()) link.fetch();"
+        }
+      ]
+    },
+    "deepDive": null
+  },
+  {
     "cve": "CVE-2026-58115",
     "date": "2026-11-02",
     "grade": "red",
@@ -8765,6 +9092,78 @@
           "label": "커밋 735d967 설명 기반 (재구성, 실제 소스 아님)",
           "lang": "Java",
           "code": "} catch (RuntimeException e) {  // 기존 AIOOBE에서 확대\n    return null;                // 디코딩 실패로 처리\n}\n// InboundSmsHandler: 실패 메시지는 raw 테이블에서 삭제해 재처리 차단"
+        }
+      ]
+    },
+    "deepDive": null
+  },
+  {
+    "cve": "CVE-2026-61500",
+    "date": "2026-12-01",
+    "grade": "red",
+    "title": "Rejetto HFS 3 Math.random 기반 쿠키 서명 키 복원, 관리자 세션 위조 후 RCE",
+    "product": "Rejetto HFS 3.0.0 이상 3.2.1 미만",
+    "summary": "HFS 3이 세션 쿠키 서명 키를 Math.random()으로 만들고, 같은 생성기의 출력(SRP 로그인 핸드셰이크 sid)을 인증 전 응답으로 내보냈어. 로그인 응답 몇 개로 PRNG 상태를 복원해 서명 키를 계산하고 관리자 쿠키를 위조한 뒤 server_code 설정으로 코드 실행. 10월부터 악용 보고가 있었고 CISA가 11/30 KEV에 등재.",
+    "cvss": 9.8,
+    "kev": true,
+    "poc": false,
+    "tags": [
+      "hfs",
+      "windows",
+      "prng",
+      "session-forgery",
+      "rce",
+      "kev"
+    ],
+    "links": [
+      {
+        "label": "VulnCheck 권고",
+        "url": "https://www.vulncheck.com/advisories/rejetto-hfs-session-forgery-via-predictable-signing-key"
+      },
+      {
+        "label": "HFS v3.2.1 릴리스",
+        "url": "https://github.com/rejetto/hfs/releases/tag/v3.2.1"
+      },
+      {
+        "label": "CISA KEV 추가 공지 2026-11-30",
+        "url": "https://www.cisa.gov/news-events/alerts/2026/11/30/cisa-adds-two-known-exploited-vulnerabilities-catalog"
+      },
+      {
+        "label": "BleepingComputer 스캔 보도",
+        "url": "https://www.bleepingcomputer.com/news/security/rejetto-hfs-servers-now-actively-scanned-for-critical-rce-flaw/"
+      },
+      {
+        "label": "The Hacker News 악용 보도",
+        "url": "https://thehackernews.com/2026/10/attackers-target-rejetto-hfs-flaw-that.html"
+      },
+      {
+        "label": "NVD CVE-2026-61500",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-61500"
+      },
+      {
+        "label": "CVE.org CVE-2026-61500",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-61500"
+      }
+    ],
+    "history": [],
+    "detail": {
+      "rootCause": "HFS 3(Node.js, Koa)은 프로세스 시작 시 Koa 쿠키 서명 키를 src/index.ts에서 randomId(30)으로 만들었는데, randomId는 src/misc.ts의 비암호학적 함수로 결국 V8 Math.random()을 쓴다. 같은 프로세스에서 src/api.auth.ts의 loginSrp1 핸들러는 SRP 핸드셰이크 식별자 sid를 Math.random()으로 만들고 인증 전 클라이언트에 돌려줬다. 즉 비밀(서명 키)과 공개값(sid)이 같은 PRNG 스트림에서 나와서, 공개값으로 생성기 상태를 복원하면 비밀도 계산된다는 불변식 위반. CWE-338(암호학적으로 약한 PRNG). 서명 키가 생기면 koa-session 쿠키의 서명 검증이 의미가 없어져 임의 사용자(admin) 세션을 위조할 수 있다.",
+      "trigger": "원격, 인증 불필요. HFS 3.0.0~3.2.0 웹 인터페이스가 노출돼 있고 SRP 로그인 엔드포인트에 접근 가능하면 된다. COOKIE_SIGN_KEYS 환경 변수로 키를 직접 지정한 경우는 서명 키 부분이 PRNG와 분리돼 영향이 줄어든다(추정, 코드상 env 값이 우선).",
+      "exploitation": "로그인 1단계 응답을 여러 번 받아 Math.random 출력 표본을 모으고, V8의 xorshift128+ 상태를 복원해 시작 시점의 randomId(30) 출력까지 되돌려 계산한다(역산 방향은 추정). 복원한 키로 관리자 세션 쿠키를 서명하고, 관리자 패널의 server_code 설정(서버 측 JS 실행 기능)으로 HFS 프로세스 권한의 코드 실행까지 간다. CISA KEV 등재, 10월부터 스캔과 악용 보도. 공개 PoC는 trickest 목록에서 확인 못 함.",
+      "patch": "3.2.1에서 쿠키 서명 키를 node:crypto randomBytes(32)로, sid를 randomUUID()로 교체. 함께 존재하지 않는 사용자에게도 가짜 SRP 계정(fakeSrpSecret 기반)으로 1단계를 완료시켜 사용자 열거와 brute force 지연 우회를 막았다. randomId에는 '비암호학적' 주석이 붙었고 다른 용도에는 남아 있다. 업데이트 후 기존 세션은 키가 바뀌어 무효화된다. 임시 완화: 외부 노출 차단, COOKIE_SIGN_KEYS를 충분히 긴 무작위 값으로 지정.",
+      "detection": "HFS 로그에서 짧은 시간에 반복된 loginSrp1 요청(로그인 완료 없이) 뒤에 로그인 기록 없는 관리자 API 호출이 이어지는 패턴. 관리자 설정 server_code 값 변경 여부 점검. Windows 호스트면 hfs.exe(또는 node.exe) 자식으로 cmd.exe, powershell.exe가 뜨는 프로세스 트리(Sysmon 이벤트 1, ETW Microsoft-Windows-Kernel-Process). 벤더 IOC 목록은 확인 못 함.",
+      "code": [
+        {
+          "kind": "vuln",
+          "label": "rejetto/hfs v3.2.0 src/index.ts, src/api.auth.ts 발췌",
+          "lang": "typescript",
+          "code": "const keys = process.env.COOKIE_SIGN_KEYS?.split(',')\n    || [randomId(30)] // 내부적으로 Math.random, 서명 키가 PRNG 스트림에서 나옴\nexport const app = new Koa({ keys })\n\n// loginSrp1: 인증 전 응답 경로\nconst sid = Math.random() // 같은 PRNG 출력이 클라이언트로 노출\nongoingLogins[sid] = srpServer"
+        },
+        {
+          "kind": "fix",
+          "label": "rejetto/hfs v3.2.0..v3.2.1 diff 발췌",
+          "lang": "typescript",
+          "code": "import { createHmac, randomBytes, randomUUID } from 'node:crypto'\nconst keys = process.env.COOKIE_SIGN_KEYS?.split(',')\n    || [randomBytes(32).toString('base64url')] // CSPRNG로 분리\n\nconst sid = randomUUID() // 공개 식별자도 앱 PRNG와 무관\nconst { srpServer, ...rest } = await srpServerStep1(account || fakeSrpAccount(username))"
         }
       ]
     },
