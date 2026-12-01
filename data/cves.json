@@ -1564,6 +1564,72 @@
     "deepDive": null
   },
   {
+    "cve": "CVE-2026-113880",
+    "date": "2026-12-02",
+    "grade": "green",
+    "title": "illumos NFSv3 파일 핸들 디코딩 OOB 쓰기, 인증 전 커널 임의 주소 쓰기",
+    "product": "illumos-gate (commit c440d1a5 이전), OmniOS r151054ce, r151058ae, r151060e 미만",
+    "summary": "xdr_inline_decode_nfs_fh3()가 파일 핸들 내부 가변 길이 필드를 핸들 전체 길이와만 비교하고 26바이트 고정 배열 크기와는 비교하지 않아 최대 16바이트 넘쳐. LOOKUP 같은 요청에서는 바로 뒤의 이름 버퍼 포인터를 덮어써서, 같은 요청의 이름이 공격자가 고른 커널 주소로 복사돼. 디코딩이 인증과 export 매칭보다 먼저라 무인증 원격이고, 2006년부터 있던 버그야.",
+    "cvss": 9.5,
+    "kev": false,
+    "poc": false,
+    "tags": [
+      "illumos",
+      "omnios",
+      "nfs",
+      "xdr",
+      "kernel",
+      "oob-write",
+      "pre-auth",
+      "cwe-787"
+    ],
+    "links": [
+      {
+        "label": "illumos-gate 커밋 c440d1a5",
+        "url": "https://github.com/illumos/illumos-gate/commit/c440d1a5c98147c55bf16e3d58b3aee618aa16d7"
+      },
+      {
+        "label": "illumos 이슈 18612",
+        "url": "https://illumos.org/issues/18612"
+      },
+      {
+        "label": "illumos discuss: 15개 CVE 수정 공지",
+        "url": "https://illumos.topicbox.com/groups/discuss/T92d84559d4b3762f/16-bugfixes-addressing-15-cves-now-in-illumos-gate"
+      },
+      {
+        "label": "NVD",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-113880"
+      },
+      {
+        "label": "CVE.org",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-113880"
+      }
+    ],
+    "history": [],
+    "detail": {
+      "rootCause": "usr/src/uts/common/fs/nfs/nfs3_xdr.c의 xdr_inline_decode_nfs_fh3()는 XDR 스트림에서 NFSv3 파일 핸들을 인라인으로 풀면서 fh3_data, fh3_xdata 두 가변 길이 필드의 길이 dsize를 '남은 핸들 크기 fhsize보다 작은가'로만 검사해. 그런데 복사 대상 fhp->fh3_data, fh3_xdata는 NFS_FH3MAXDATA(26바이트) 고정 배열이라, 핸들 전체 길이 안에서 한 필드를 크게 잡으면 bcopy가 배열을 넘어 최대 16바이트를 써. 깨진 불변식은 '복사 길이는 목적지 배열 크기 이하'이고, 검사가 소스 쪽 경계만 보고 목적지 경계를 안 본 전형적인 CWE-787이야. LOOKUP 인자는 파일 핸들 다음에 이름이 오는 구조체라, 넘친 바이트가 이름을 받을 버퍼 포인터를 덮고 이어지는 이름 디코딩이 그 포인터로 쓰기를 해서 write-what-where가 돼. NFSv4 디코더 xdr_inline_decode_nfs_fh4()도 같은 검사가 빠졌지만 핸들이 별도 할당이라 인접 힙만 손상돼.",
+      "trigger": "원격, 무인증. NFS 서버(nfsd)가 켜져 있고 공격자가 NFS 포트(2049)에 요청을 보낼 수 있으면 돼. 인자 디코딩이 RPC 인증과 export 매칭보다 먼저 일어나므로 export 접근 권한이 없어도 도달해. non-global zone에서 NFS 서버를 돌려도 커널은 하나라 영향이 전체 시스템으로 번져.",
+      "exploitation": "한 요청 안에서 '어디에 쓸지(덮어쓴 포인터)'와 '무엇을 쓸지(이름 문자열)'를 동시에 통제하는 커널 임의 주소 쓰기 프리미티브야. 이론상 커널 코드 실행까지 가능하고, KASLR 우회용 정보 누출은 별도로 필요할 거야(추정). 공개 익스플로잇, 악용 보고 없음.",
+      "patch": "illumos-gate 커밋 c440d1a5(18612 NFSv3 and NFSv4 need better file handle parsing)가 두 필드 모두 'fhsize < dsize || dsize > NFS_FH3MAXDATA'로 검사를 바꾸고 거부 시 DTrace SDT 프로브를 남겨. 인코더 쪽에는 ASSERT3U로 크기 불변식을 박았고, nfs4_xdr.c도 같은 식으로 고쳤어. OmniOS는 r151054ce, r151058ae, r151060e에서 수정. 패치 전 완화책은 NFS 서버를 끄거나 2049 포트를 신뢰 네트워크로 제한하는 것.",
+      "detection": "패치 후에는 DTrace 프로브 sdt:::xdr__e__fh3_len, xdr__e__fh3_xlen이 거부된 비정상 핸들마다 발화하니 dtrace로 걸어두면 시도 탐지가 돼. 패치 전에는 커널 패닉 덤프(savecore)에서 nfs 디코딩 스택, 네트워크에서는 파일 핸들 길이 필드가 26을 넘는 NFSv3 요청(Zeek, Suricata NFS 파서로 확인 가능).",
+      "code": [
+        {
+          "kind": "vuln",
+          "label": "illumos/illumos-gate 커밋 c440d1a5 이전, nfs3_xdr.c 발췌",
+          "lang": "c",
+          "code": "/* Make sure the client isn't sending us a bogus length for fh3x_data. */\nif (fhsize < dsize)          /* 남은 핸들 길이만 확인 */\n\treturn (FALSE);\nbcopy(bp, fhp->fh3_data, dsize);  /* fh3_data는 26바이트 배열, 최대 16바이트 넘침 */\nbp += dsize;\nfhsize -= dsize;"
+        },
+        {
+          "kind": "fix",
+          "label": "illumos/illumos-gate 커밋 c440d1a5 발췌",
+          "lang": "c",
+          "code": "if (fhsize < dsize || dsize > NFS_FH3MAXDATA) {   /* 목적지 크기도 검사 */\n\tDTRACE_PROBE1(xdr__e__fh3_len, uint32_t, dsize);\n\treturn (FALSE);\n}\nbcopy(bp, fhp->fh3_data, dsize);"
+        }
+      ]
+    },
+    "deepDive": null
+  },
+  {
     "cve": "CVE-2026-114713",
     "date": "2026-11-14",
     "grade": "red",
@@ -6682,6 +6748,66 @@
     "deepDive": null
   },
   {
+    "cve": "CVE-2026-133347",
+    "date": "2026-12-02",
+    "grade": "green",
+    "title": "Joomla 파일 캐시가 die() 가드 문자열을 전부 지워 직렬화 길이가 어긋나는 객체 주입",
+    "product": "Joomla! CMS 1.5.0 ~ 5.4.11, 6.0.0 ~ 6.2.1",
+    "summary": "파일 캐시 저장소가 캐시 파일 앞에 붙인 '<?php die(\"Access Denied\"); ?>#x#' 가드를 읽을 때 str_replace로 데이터 전체에서 지워서, 캐시된 직렬화 데이터 안에 같은 문자열이 들어 있으면 그것까지 사라져. 직렬화 문자열의 선언 길이와 실제 길이가 어긋나면서 unserialize가 공격자 바이트를 구조로 해석하는 PHP 객체 주입이 돼. 6.2.2, 5.4.12에서 맨 앞 한 번만 떼도록 고쳤고, CVSS 9.4지만 PR:H야.",
+    "cvss": 9.4,
+    "kev": false,
+    "poc": false,
+    "tags": [
+      "joomla",
+      "php",
+      "deserialization",
+      "object-injection",
+      "cache",
+      "cwe-502"
+    ],
+    "links": [
+      {
+        "label": "Joomla 보안 공지 20261201",
+        "url": "https://developer.joomla.org/security-centre/1158-20261201-core-php-object-injection-through-file-cache-guard-handling.html"
+      },
+      {
+        "label": "joomla-cms 6.2.2 태그",
+        "url": "https://github.com/joomla/joomla-cms/releases/tag/6.2.2"
+      },
+      {
+        "label": "NVD",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-133347"
+      },
+      {
+        "label": "CVE.org",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-133347"
+      }
+    ],
+    "history": [],
+    "detail": {
+      "rootCause": "libraries/src/Cache/Storage/FileStorage.php의 store()는 캐시 파일이 웹에서 직접 실행돼도 내용이 안 나오게 '<?php die(\"Access Denied\"); ?>#x#'를 앞에 붙이고, get()은 str_replace로 이 문자열을 지워서 원래 데이터를 복원해. 문제는 str_replace가 맨 앞 하나가 아니라 모든 출현을 지운다는 거야. 캐시 데이터는 보통 serialize() 결과라 s:N:\"...\" 형태로 길이가 박혀 있는데, 사용자가 넣은 문자열 값 안에 가드 문자열이 있으면 그 부분만 빠져 실제 바이트가 N보다 짧아지고, unserialize는 N바이트를 읽으며 뒤따르는 공격자 바이트를 문자열 경계 밖의 직렬화 구조로 해석하게 돼(직렬화 문자열 축소 기법, 메커니즘은 추정이지만 이 버그 클래스의 표준 경로). 깨진 불변식은 '저장 시 붙인 것만 정확히 떼어낸다'로, 기록과 복원이 대칭이 아니었던 거야. CWE-502.",
+      "trigger": "원격. 파일 캐시 핸들러(기본값)를 쓰고 공격자가 캐시되는 내용에 문자열을 넣을 수 있어야 해. CVSS가 PR:H라 높은 권한 계정이 필요하다고 평가됐어. 어떤 캐시 그룹, 어떤 입력 경로인지는 공지에 없어 확인 못 했어.",
+      "exploitation": "임의 클래스 객체를 만들 수 있는 PHP 객체 주입이라, Joomla와 composer 의존성에 있는 가젯 체인과 결합하면 파일 쓰기나 코드 실행까지 갈 수 있어(CVSS의 SC:H, SI:H가 이를 반영). 공개 PoC, 악용 보고 없음.",
+      "patch": "6.2.2(5.4.12 동시 릴리스)에서 get()이 데이터가 가드로 시작하지 않으면 false를 돌려주고, 맞으면 substr로 맨 앞 가드 길이만큼만 잘라내게 바꿨어. 테스트 FileStorageTest.php가 127줄 추가됐어. 같은 릴리스의 LocalAdapter::escapeGlob() 변경(Windows에서 역슬래시가 글롭 이스케이프가 안 되는 문제를 문자 클래스로 감싸 처리)은 별개 수정이야. 임시 완화책은 캐시 핸들러를 파일 이외로 바꾸거나 캐시를 끄는 것.",
+      "detection": "cache/ 및 administrator/cache/ 아래 캐시 파일 본문 중간에 가드 문자열이 두 번 이상 나오는 파일을 찾으면 시도 흔적이야. 웹 서버 로그에서 'Access Denied\\\"); ?>#x#' 문자열이 URL 인코딩된 채 들어온 요청, PHP 오류 로그의 unserialize 관련 경고, 웹 서버 프로세스의 이상한 자식 프로세스.",
+      "code": [
+        {
+          "kind": "vuln",
+          "label": "joomla/joomla-cms 6.2.1 FileStorage.php 발췌",
+          "lang": "php",
+          "code": "if ($data !== false) {\n    // Remove the initial die() statement\n    return str_replace('<?php die(\"Access Denied\"); ?>#x#', '', $data);  // 데이터 안의 것까지 전부 삭제\n}"
+        },
+        {
+          "kind": "fix",
+          "label": "joomla/joomla-cms 6.2.2 FileStorage.php 발췌",
+          "lang": "php",
+          "code": "$guard = '<?php die(\"Access Denied\"); ?>#x#';\nif (!str_starts_with($data, $guard)) {\n    return false;                          // 가드로 시작 안 하면 거부\n}\nreturn substr($data, \\strlen($guard));    // 맨 앞 한 번만 제거"
+        }
+      ]
+    },
+    "deepDive": null
+  },
+  {
     "cve": "CVE-2026-133469",
     "date": "2026-11-26",
     "grade": "red",
@@ -7386,6 +7512,69 @@
     "deepDive": null
   },
   {
+    "cve": "CVE-2026-135485",
+    "date": "2026-12-02",
+    "grade": "green",
+    "title": "Comodo ccekrnl.sys, 보안 설명자 없는 디바이스가 커널 모드 ZwOpenProcess 핸들을 반환",
+    "product": "Comodo Internet Security 13.0.0.8190 이하 (Cleaning Essentials 또는 Kill Switch 설치 시), Xcitium Client Security (2026-11-05 이전)",
+    "summary": "Comodo 백신의 ccekrnl.sys가 \\Device\\CCEKrnl을 보안 설명자 없이 만들고, IOCTL 0x22e01f로 받은 PID와 접근 마스크로 커널 모드에서 ZwOpenProcess를 호출해 그 핸들을 호출자에게 돌려줘. 일반 사용자가 PPL 보호 프로세스(EDR 포함)에 PROCESS_ALL_ACCESS 핸들을 얻어 종료시키거나 SYSTEM으로 올라갈 수 있어. 서명된 드라이버라 다른 Windows 호스트에서 BYOVD로도 쓸 수 있다는 게 CVE 설명이고, 공개 PoC는 확인 못 했어.",
+    "cvss": 7.8,
+    "kev": false,
+    "poc": false,
+    "tags": [
+      "windows",
+      "kernel-driver",
+      "byovd",
+      "ioctl",
+      "ppl",
+      "edr-killer",
+      "comodo",
+      "cwe-782",
+      "cwe-269"
+    ],
+    "links": [
+      {
+        "label": "VulnCheck 권고",
+        "url": "https://www.vulncheck.com/advisories/comodo-internet-security-ccekrnl-sys-privilege-escalation-via-ioctl-0x22e01f"
+      },
+      {
+        "label": "Comodo 포럼 보안 업데이트 공지",
+        "url": "https://forums.comodo.com/t/important-security-update-cis-kill-switch-and-cleaning-essentials/364775"
+      },
+      {
+        "label": "NVD",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-135485"
+      },
+      {
+        "label": "CVE.org",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-135485"
+      }
+    ],
+    "history": [],
+    "detail": {
+      "rootCause": "ccekrnl.sys(디스크에는 ccekrnl.dat로 배포)는 IoCreateDevice로 \\Device\\CCEKrnl을 만들면서 보안 설명자를 지정하지 않아 기본 DACL이 적용되고, 결과적으로 인증된 로컬 사용자 누구나 디바이스를 열 수 있어(CWE-782). IOCTL 0x22e01f 핸들러는 호출자가 준 PID와 ACCESS_MASK로 ZwOpenProcess를 호출하는데, Zw 계열을 커널에서 부르면 PreviousMode가 KernelMode가 돼서 오브젝트 매니저의 접근 검사와 PPL 보호 수준 검사를 건너뛰어. 그렇게 얻은 핸들을 OBJ_KERNEL_HANDLE 없이 호출 프로세스의 핸들 테이블에 만들어 그대로 출력 버퍼로 돌려주니, 사용자 모드는 원래라면 절대 못 얻을 PROCESS_ALL_ACCESS 핸들을 갖게 돼(핸들 생성 방식 세부는 추정). 깨진 불변식은 '사용자 모드가 쥐는 핸들은 사용자 모드 기준 접근 검사를 통과한 것'이야. IOCTL 코드 자체를 풀면 DeviceType 0x22(FILE_DEVICE_UNKNOWN), Function 0x807, METHOD_NEITHER, FILE_READ_ACCESS와 FILE_WRITE_ACCESS 요구인데, 디바이스 DACL이 없으니 그 접근 비트 요구도 의미가 없어.",
+      "trigger": "로컬, 인증된 일반 사용자. Comodo CIS에 Cleaning Essentials나 Kill Switch가 설치돼 드라이버가 로드돼 있어야 해. BYOVD 시나리오에서는 관리자가 서명된 취약 드라이버를 직접 로드해야 하므로 이미 관리자인 공격자가 PPL과 EDR을 무력화하는 용도가 돼.",
+      "exploitation": "임의 프로세스에 대한 PROCESS_ALL_ACCESS 핸들이 프리미티브야. CVE 설명대로 NtTerminateProcess로 PPL 보호 백신, EDR 에이전트를 죽일 수 있고, SYSTEM 프로세스 핸들을 부모 프로세스 지정(PROC_THREAD_ATTRIBUTE_PARENT_PROCESS)에 써서 SYSTEM 토큰을 상속한 자식 프로세스를 만드는 식으로 권한 상승이 돼. 커널 메모리 손상 없이 순수 로직 결함이라 안정적이라는 점이 EDR 킬러 도구들이 이런 드라이버를 선호하는 이유야.",
+      "patch": "Comodo Internet Security 13.0.1.8194(ccekrnl.sys 13.0.1.8194)에서 수정, Xcitium Client Security에서는 11/5까지 해당 컴포넌트를 제거. 수정 바이너리 diff는 공개된 게 없어 무엇을 바꿨는지(디바이스 DACL 추가인지, IOCTL 제거인지) 확인 못 했어. 구버전 서명 드라이버는 패치와 무관하게 계속 BYOVD로 쓸 수 있으니 Microsoft 취약 드라이버 차단 목록(HVCI, WDAC) 반영 여부가 실질적인 완화책인데 반영 여부는 확인 못 했어.",
+      "detection": "Sysmon 이벤트 6(Driver loaded)에서 ccekrnl.sys 또는 ccekrnl.dat 로드, 특히 Comodo가 설치되지 않은 호스트에서의 로드. 서비스 생성(System 로그 7045, Sysmon 13의 HKLM\\SYSTEM\\CurrentControlSet\\Services 키 쓰기). EDR, 백신 프로세스의 예기치 않은 종료(Microsoft-Windows-Kernel-Process ETW의 ProcessStop, 보안 로그 4689). 핸들을 커널이 만들었으므로 ObRegisterCallbacks 기반 자기보호가 KernelHandle 플래그가 선 요청을 통과시키면 막지 못해(추정). 부모 PID 위장으로 생긴 SYSTEM 자식 프로세스는 Microsoft-Windows-Kernel-Process 이벤트의 ParentProcessID와 실제 생성 프로세스(생성 스레드의 프로세스)가 다른지로 찾을 수 있어.",
+      "code": [
+        {
+          "kind": "vuln",
+          "label": "재구성, 실제 소스 아님: CVE 설명 기반",
+          "lang": "c",
+          "code": "IoCreateDevice(drv, 0, &name /* \\\\Device\\\\CCEKrnl */, FILE_DEVICE_UNKNOWN,\n               0, FALSE, &dev);            /* 보안 설명자 없음 */\n/* IOCTL 0x22e01f */\nCLIENT_ID cid = { (HANDLE)in->Pid, NULL };\nZwOpenProcess(&h, in->DesiredAccess, &oa, &cid); /* PreviousMode=KernelMode, 접근 검사 생략 */\nout->Handle = h;                           /* 사용자에게 그대로 반환 */"
+        },
+        {
+          "kind": "fix",
+          "label": "재구성, 실제 소스 아님: 일반적인 수정 방향",
+          "lang": "c",
+          "code": "/* 디바이스를 SYSTEM, Administrators만 열 수 있게 */\nIoCreateDeviceSecure(drv, 0, &name, FILE_DEVICE_UNKNOWN, 0, FALSE,\n                     &SDDL_DEVOBJ_SYS_ALL_ADM_ALL, &guid, &dev);\n/* 핸들은 호출자 권한으로 검사해서 만들기 */\nObOpenObjectByPointer(proc, 0, NULL, in->DesiredAccess,\n                      *PsProcessType, UserMode, &h); /* UserMode 접근 검사 */"
+        }
+      ]
+    },
+    "deepDive": null
+  },
+  {
     "cve": "CVE-2026-136716",
     "date": "2026-11-28",
     "grade": "red",
@@ -7928,7 +8117,7 @@
     "date": "2026-11-28",
     "grade": "orange",
     "title": "Exim 확장(expansion) 코드 힙 범위 밖 쓰기, root 컨텍스트",
-    "product": "Exim 4.100.2 미만",
+    "product": "Exim 4.100.2 미만 (4.100.2도 후속 CVE-2026-141382에 취약, 4.100.3 필요)",
     "summary": "SMTP 트래픽으로 Exim의 문자열 확장 코드에서 힙 범위 밖 쓰기를 일으킬 수 있고, 그 코드가 root로 돈다는 게 CVE 설명이야. CVSS 8.1(AC:H). 공개 PoC와 악용 보고는 확인 못 했어.",
     "cvss": 8.1,
     "kev": false,
@@ -7947,6 +8136,10 @@
         "url": "https://www.exim.org/static/doc/security/EXIM-Security-2026-11-19.1/EXIM-Security-2026-11-19.1.txt"
       },
       {
+        "label": "후속 공지 EXIM-Security-2026-12-01.1 (불완전 수정)",
+        "url": "https://www.exim.org/static/doc/security/EXIM-Security-2026-12-01.1/EXIM-Security-2026-12-01.1.txt"
+      },
+      {
         "label": "exim-announce 메일링 리스트",
         "url": "https://lists.exim.org/lurker/message/20261125.130455.f06c6601.en.html"
       },
@@ -7963,12 +8156,17 @@
         "url": "https://www.cve.org/CVERecord?id=CVE-2026-137702"
       }
     ],
-    "history": [],
+    "history": [
+      {
+        "date": "2026-12-02",
+        "note": "4.100.2 수정이 불완전한 것으로 확인돼 후속 CVE-2026-141382 발행, 4.100.3에서 재수정. 2차 자료 기준 근본 원인 위치(SMTP 수신 중 헤더 디코딩) 보강."
+      }
+    ],
     "detail": {
-      "rootCause": "CVE 설명은 '문자열 확장(expansion) 코드에서 힙 범위 밖 쓰기, root로 실행'까지만 밝혀. Exim의 expand_string()은 설정 파일의 ${...} 구문을 런타임에 평가하는 인터프리터로, SMTP 세션에서 들어온 값(HELO, MAIL FROM, 헤더 등)이 ACL이나 라우터 설정을 거쳐 이 확장의 입력이 돼. 확장 결과를 담는 동적 문자열 버퍼의 크기 계산과 실제 쓰기 길이가 어긋나는 유형으로 보이지만(추정), 어느 확장 항목인지, 어느 함수인지는 검색으로 확인 못 했어. AC:H는 특정 설정 조합이 필요하다는 뜻으로 읽혀(추정).",
+      "rootCause": "CVE 설명은 '문자열 확장(expansion) 코드에서 힙 범위 밖 쓰기, root로 실행'까지만 밝혀. Exim의 expand_string()은 설정 파일의 ${...} 구문을 런타임에 평가하는 인터프리터로, SMTP 세션에서 들어온 값(HELO, MAIL FROM, 헤더 등)이 ACL이나 라우터 설정을 거쳐 이 확장의 입력이 돼. 확장 결과를 담는 동적 문자열 버퍼의 크기 계산과 실제 쓰기 길이가 어긋나는 유형으로 보이지만(추정), 어느 확장 항목인지, 어느 함수인지는 검색으로 확인 못 했어. AC:H는 특정 설정 조합이 필요하다는 뜻으로 읽혀(추정). Debian DSA-6659-1 설명을 인용한 2차 자료는 'SMTP 수신 중 메시지 헤더를 디코딩할 때의 힙 OOB 쓰기'라고 적고 있어서, $h_ 헤더 확장의 RFC 2047 디코딩 경로가 유력해(추정).",
       "trigger": "원격, 무인증 SMTP 클라이언트. CVSS AC:H라 기본 설정이 아니라 특정 ACL, 라우터 확장 구성이 필요할 가능성이 있어(추정).",
       "exploitation": "root로 도는 프로세스의 힙 손상이라 이론상 원격 코드 실행까지 가능. 공개된 익스플로잇, 악용 보고 없음.",
-      "patch": "4.100.2에서 수정. 배포판(Debian exim4 등) 패키지 업데이트 확인. 패치 diff는 직접 확인 못 했어.",
+      "patch": "4.100.2에서 1차 수정했지만 불완전해서 12/1 CVE-2026-141382로 재발행, 4.100.3에서 재수정. 4.100.3 이상으로 올려야 해. 패치 diff는 Exim GitHub 미러가 2025년 말 이후 갱신이 끊겨 직접 확인 못 했어.",
       "detection": "exim paniclog의 비정상 종료, mainlog의 반복 연결 후 프로세스 크래시, exim 프로세스가 셸을 띄우는지(auditd execve). 공개 IOC 없음."
     },
     "deepDive": null
@@ -8615,6 +8813,135 @@
           "label": "재구성, 실제 소스 아님 (수정 방향)",
           "lang": "pascal",
           "code": "if wintrailing(declaredName) then exit; // 끝 점, 공백 이름 거부\nnorm := TrimRight(declaredName, ['.', ' ']);\next := LowerCase(ExtractFileExt(norm)); // 실행될 이름 기준으로 비교"
+        }
+      ]
+    },
+    "deepDive": null
+  },
+  {
+    "cve": "CVE-2026-141382",
+    "date": "2026-12-02",
+    "grade": "orange",
+    "title": "Exim 확장 코드 힙 OOB 쓰기 재발, 4.100.2 패치가 불완전",
+    "product": "Exim 4.100.3 미만 (4.100.2 포함)",
+    "summary": "11월 말 고친 CVE-2026-137702(SMTP 수신 중 root 컨텍스트 힙 범위 밖 쓰기)의 수정이 불완전해서 4.100.2도 여전히 취약하다는 게 새 CVE야. 12/1 EXIM-Security-2026-12-01.1 공지와 함께 4.100.3이 나왔어. CVSS 8.1(AC:H), 공개 PoC와 악용 보고는 없어.",
+    "cvss": 8.1,
+    "kev": false,
+    "poc": false,
+    "tags": [
+      "exim",
+      "mta",
+      "smtp",
+      "heap-overflow",
+      "incomplete-fix",
+      "linux",
+      "cwe-787"
+    ],
+    "links": [
+      {
+        "label": "Exim 보안 공지 EXIM-Security-2026-12-01.1",
+        "url": "https://www.exim.org/static/doc/security/EXIM-Security-2026-12-01.1/EXIM-Security-2026-12-01.1.txt"
+      },
+      {
+        "label": "exim-announce 4.100.3 발표",
+        "url": "https://lists.exim.org/lurker/message/20261201.121301.5e115441.en.html"
+      },
+      {
+        "label": "선행 CVE-2026-137702",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-137702"
+      },
+      {
+        "label": "NVD",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-141382"
+      },
+      {
+        "label": "CVE.org",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-141382"
+      }
+    ],
+    "history": [],
+    "detail": {
+      "rootCause": "CVE 설명은 'CVE-2026-137702의 불완전한 수정 때문에 확장(expansion) 코드에서 힙 범위 밖 쓰기가 여전히 가능'이라고만 해. 선행 건에 대해 Debian DSA-6659-1 설명을 인용한 2차 자료들은 'SMTP 수신 중 메시지 헤더 디코딩에서의 힙 OOB 쓰기'라고 적고 있어. Exim에서 $h_ 헤더 변수 확장은 RFC 2047 encoded-word를 디코드해 문자셋 변환까지 하므로, 디코딩 출력 길이 계산과 실제 쓰기 길이가 어긋나는 지점이 후보야(추정). 4.100.2가 한 경로의 길이 검사만 고치고 같은 디코더로 가는 다른 입력 형태를 놓친 전형적인 불완전 패치 패턴으로 보여(추정). Exim의 GitHub 미러는 2025년 말 이후 갱신이 끊겨 있어서 실제 diff는 확인 못 했어. CWE-787.",
+      "trigger": "원격, 무인증 SMTP 클라이언트가 메시지를 보낼 수 있으면 돼. AC:H라 헤더를 확장하는 ACL, 라우터, 필터 설정 같은 특정 구성이 필요할 가능성이 있어(추정). 4.100.2로 이미 올린 서버도 영향받음.",
+      "exploitation": "root로 도는 수신 프로세스의 힙 손상이라 이론상 원격 코드 실행까지 이어질 수 있어. 공개 익스플로잇, 악용 보고 없음. 패치 diff가 공개 소스에 올라오면 두 번의 수정을 비교해 트리거를 역산하기 쉬워진다는 점은 주의(일반론).",
+      "patch": "4.100.3에서 수정. 4.100.2로 올렸다고 끝난 게 아니니 다시 올려야 해. 배포판(Debian exim4 등) 후속 패키지 확인 필요. 패치 diff는 직접 확인 못 했어.",
+      "detection": "exim paniclog의 비정상 종료 기록, mainlog에서 같은 출발지의 반복 연결 직후 자식 프로세스 크래시(커널 로그의 segfault, systemd-coredump), exim 프로세스가 셸이나 네트워크 도구를 실행하는지(auditd execve 규칙). 공개 IOC 없음.",
+      "code": [
+        {
+          "kind": "vuln",
+          "label": "재구성, 실제 소스 아님 (추정): 불완전 패치 패턴",
+          "lang": "c",
+          "code": "/* 4.100.2: 한 경로의 길이 검사만 보강 */\nif (form == ENC_Q && outlen + n > bufsize) return NULL;\n/* 같은 버퍼에 쓰는 다른 경로(예: 다른 인코딩 형식)는 그대로 */\nmemcpy(out + outlen, decoded, n);   /* 검사 없이 bufsize 넘어 씀 */\noutlen += n;"
+        },
+        {
+          "kind": "fix",
+          "label": "재구성, 실제 소스 아님 (추정): 쓰기 지점 하나에서 검사",
+          "lang": "c",
+          "code": "/* 모든 경로가 거치는 쓰기 직전에 남은 공간을 검사 */\nif (n > bufsize - outlen) return NULL;  /* 뺄셈으로 비교해 오버플로 회피 */\nmemcpy(out + outlen, decoded, n);\noutlen += n;"
+        }
+      ]
+    },
+    "deepDive": null
+  },
+  {
+    "cve": "CVE-2026-141471",
+    "date": "2026-12-02",
+    "grade": "green",
+    "title": "Mongoose 내장 TLS, 발급자 키 파싱 실패 -1을 ! 연산이 검증 성공으로 바꿔",
+    "product": "cesanta Mongoose 7.17 이상 7.24 미만 (MG_TLS_BUILTIN 클라이언트)",
+    "summary": "mg_tls_verify_cert_signature()가 RSA 발급자 공개키 파싱에 실패하면 -1을 돌려주는데, 호출부는 !결과로 실패를 판정해서 -1이 통과로 처리돼. 신뢰 CA와 주체, 공개키 바이트는 같지만 RSA 인코딩을 깨뜨린 발급자 인증서를 끼워 넣으면 CA 개인키 없이 자기서명 리프로 TLS 1.3 핸드셰이크를 끝낼 수 있어. 임베디드 장비 펌웨어에 흔히 들어가는 라이브러리라 MITM 위치의 공격자에게 의미가 있어.",
+    "cvss": 9.1,
+    "kev": false,
+    "poc": false,
+    "tags": [
+      "mongoose",
+      "tls",
+      "certificate-validation",
+      "embedded",
+      "return-value-confusion",
+      "cwe-295"
+    ],
+    "links": [
+      {
+        "label": "GHSA-wv74-vfp5-x4cp",
+        "url": "https://github.com/cesanta/mongoose/security/advisories/GHSA-wv74-vfp5-x4cp"
+      },
+      {
+        "label": "수정 커밋 ca5ca34",
+        "url": "https://github.com/cesanta/mongoose/commit/ca5ca3403c08c93f71b833ee24985345aff58dfd"
+      },
+      {
+        "label": "Mongoose 7.24 릴리스",
+        "url": "https://github.com/cesanta/mongoose/releases/tag/7.24"
+      },
+      {
+        "label": "NVD",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-141471"
+      },
+      {
+        "label": "CVE.org",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-141471"
+      }
+    ],
+    "history": [],
+    "detail": {
+      "rootCause": "src/tls_builtin.c의 mg_tls_verify_cert_signature()는 int를 돌려주며 성공 1, 실패 0이 관례인데, RSA 분기에서 발급자 공개키 DER(SEQUENCE 안 modulus, exponent)를 파싱하지 못하면 -1을 돌려줘. 호출부 세 곳(체인 검증과 CA 대조)은 모두 'if (!mg_tls_verify_cert_signature(...)) 오류' 형태라 !(-1)이 0이 되어 오류 경로를 타지 않아. 즉 '실패를 나타내는 값은 전부 거짓으로 평가된다'는 불변식이 반환값 하나 때문에 깨진 반환값 의미 혼동이야(CWE-295, CWE-253 성격). ECDSA 분기도 mg_p256_verify, mg_p384_verify 결과를 그대로 돌려줘서 그 함수들이 음수를 낼 경우 같은 문제가 생길 수 있는 구조였고, 패치가 그쪽도 == 1로 정규화했어. CA 확인은 주체와 공개키 바이트 비교로 하고 서명 검증은 다시 파싱하니, 바이트는 같지만 파싱은 실패하는 발급자를 만들 수 있다는 게 조건이야.",
+      "trigger": "원격, 네트워크 경로상 공격자(MITM, DNS 하이재킹 등)가 Mongoose 내장 TLS 클라이언트의 연결을 자기 서버로 돌릴 수 있어야 해. 클라이언트가 단일 DER CA 인증서로 설정되고 피어가 보낸 체인을 처리하는 구성이어야 해(AT:P, AC:H). mbedTLS, OpenSSL 백엔드를 쓰는 빌드는 무관.",
+      "exploitation": "서버 인증이 무력화되므로 장비가 클라우드나 업데이트 서버와 맺는 TLS를 가로채 읽고 바꿀 수 있어. 업데이트나 설정을 TLS에만 의존해 받는 장비라면 코드 실행으로 이어질 수 있어(추정). 공개 PoC 없음.",
+      "patch": "커밋 ca5ca34가 함수 반환형을 bool로 바꾸고 모든 실패 경로를 false로, ECDSA 검증 결과도 == 1로 정규화했어. 7.24에서 수정. 임베디드 제품은 벤더 펌웨어 업데이트가 따라와야 해서 실제 노출 기간이 길 가능성이 커.",
+      "detection": "클라이언트 쪽 로그가 거의 없는 임베디드 환경이라 탐지는 네트워크 쪽이 현실적이야. 장비가 접속하는 서버의 인증서 체인이 평소와 다르게 같은 CA 주체를 가진 중간 인증서를 끼고 오는지, 예상하지 못한 IP로의 TLS 연결. 패치 후에는 'failed to parse RSA issuer public key' 오류 로그가 남아.",
+      "code": [
+        {
+          "kind": "vuln",
+          "label": "cesanta/mongoose 커밋 ca5ca34 이전 src/tls_builtin.c 발췌",
+          "lang": "c",
+          "code": "static int mg_tls_verify_cert_signature(...) {\n    ...\n        exponent.type != 2 || exponent.len == 0) {\n      return -1;             /* 파싱 실패인데 -1 */\n    }\n/* 호출부 */\nif (!ci->is_ca || !mg_tls_verify_cert_signature(ci - 1, ci)) {  /* !(-1) == 0, 통과 */"
+        },
+        {
+          "kind": "fix",
+          "label": "cesanta/mongoose 커밋 ca5ca34 발췌",
+          "lang": "c",
+          "code": "static bool mg_tls_verify_cert_signature(...) {\n    ...\n        exponent.type != 2 || exponent.len == 0) {\n      MG_ERROR((\"failed to parse RSA issuer public key\"));\n      return false;          /* 실패는 항상 false */\n    }\n    return mg_p256_verify(...) == 1;  /* ECDSA 결과도 정규화 */"
         }
       ]
     },
