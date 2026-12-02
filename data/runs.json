@@ -178,5 +178,11 @@
     "note": "CISA KEV 신규 없음(11/30판 이후 갱신 없음), 악용 확인 신규 없음. Exim 4.100.2 불완전 수정으로 CVE-2026-141382 재발행(4.100.3). Comodo ccekrnl.sys 커널 모드 ZwOpenProcess 핸들 반환(BYOVD, PPL 우회), illumos NFSv3 핸들 디코딩 인증 전 커널 임의 쓰기, Mongoose TLS -1 반환값 혼동 인증서 검증 우회, Joomla 캐시 가드 전부 삭제 객체 주입(셋 다 실제 diff).",
     "count": 5,
     "deepDive": null
+  },
+  {
+    "date": "2026-12-03",
+    "note": "CISA KEV 신규 없음(11/30판 이후 갱신 없음, CVE 레코드 ADP로도 신규 없음), 악용 확인 신규 없음. WatchGuard Endpoint Security CVE 29건 일괄 공개: POP3 커널 파서 UAF와 스택 오버플로, 업데이트 컴포넌트 SYSTEM LPE, 드라이버 디바이스 DACL 없음, ELAM 서비스 원격 중지는 과장 점검. ASUS System Control Interface RPC 신뢰 우회 LPE, TeamCity 에이전트 탈취, PowerISO scdemu.sys 레지스트리 IOCTL, Radmin MSI 복구 LPE, Binalyze AIR NULL DACL, libexpat storeAtts 2차 복잡도(실제 diff).",
+    "count": 11,
+    "deepDive": null
   }
 ]
