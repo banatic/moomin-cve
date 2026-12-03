@@ -184,5 +184,11 @@
     "note": "CISA KEV 신규 없음(11/30판 이후 갱신 없음, CVE 레코드 ADP로도 신규 없음), 악용 확인 신규 없음. WatchGuard Endpoint Security CVE 29건 일괄 공개: POP3 커널 파서 UAF와 스택 오버플로, 업데이트 컴포넌트 SYSTEM LPE, 드라이버 디바이스 DACL 없음, ELAM 서비스 원격 중지는 과장 점검. ASUS System Control Interface RPC 신뢰 우회 LPE, TeamCity 에이전트 탈취, PowerISO scdemu.sys 레지스트리 IOCTL, Radmin MSI 복구 LPE, Binalyze AIR NULL DACL, libexpat storeAtts 2차 복잡도(실제 diff).",
     "count": 11,
     "deepDive": null
+  },
+  {
+    "date": "2026-12-04",
+    "note": "CISA 12/03 KEV 1건(kev-data repo는 11/30판, CVE 레코드 ADP로 확인): Acronis Backup cPanel, Plesk 플러그인 인가 결함 정보 노출. TeamViewer 15.84 일괄 수정(TV_Audio.sys IOCTL 임의 커널 쓰기 LPE, 서비스 IPC 로그 경로 LPE, 뷰어 프레임 디코더 OOB 쓰기, Linux 파일 전송 심볼릭 링크). Veeam B&R 13.1.2 무인증 EM 썸프린트 신뢰 관리자 획득과 역직렬화, Synology MailPlus CVSS 10 인가 결함, Zimbra iCalendar RESOURCE 저장형 XSS. Salt Windows 루프백 이벤트 버스 무인증(실제 diff). IDM, FDM MotW 미기록은 과장 점검.",
+    "count": 12,
+    "deepDive": null
   }
 ]
