@@ -1200,6 +1200,71 @@
     "deepDive": null
   },
   {
+    "cve": "CVE-2026-108367",
+    "date": "2026-12-05",
+    "grade": "orange",
+    "title": "HP PC Realtek 오디오 패키지의 Fortemedia APO Control Service 로컬 권한 상승 (3건)",
+    "product": "HP 일부 노트북, 데스크톱의 Realtek Audio Driver 패키지에 포함된 Fortemedia APO Control Service (예: Dragonfly 계열 6.0.10016.1 이전 빌드)",
+    "summary": "HP PC에 OEM 오디오 드라이버와 함께 깔리는 Fortemedia APO Control Service에서 로컬 권한 상승 결함 3건(CVE-2026-108367, CVE-2026-87066 CWE-250 불필요한 권한 실행, CVE-2026-115940 CWE-732 잘못된 권한 할당)이 HP 권고 HPSBHF04174로 2026-12-04 공개됐다. 세부 메커니즘은 비공개이고 PoC, 악용 보고는 없다. 학교 HP PC라면 Realtek 오디오 SoftPaq 업데이트 대상인지 확인할 만하다.",
+    "cvss": 8.5,
+    "kev": false,
+    "poc": false,
+    "tags": [
+      "hp",
+      "realtek",
+      "fortemedia",
+      "audio",
+      "windows-service",
+      "lpe",
+      "school-pc"
+    ],
+    "links": [
+      {
+        "label": "HP 권고 HPSBHF04174",
+        "url": "https://support.hp.com/us-en/document/ish_16114945-16114976-16/hpsbhf04174"
+      },
+      {
+        "label": "NVD",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-108367"
+      },
+      {
+        "label": "CVE.org",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-108367"
+      },
+      {
+        "label": "NVD CVE-2026-87066",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-87066"
+      },
+      {
+        "label": "NVD CVE-2026-115940",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-115940"
+      }
+    ],
+    "history": [],
+    "detail": {
+      "rootCause": "Fortemedia APO(Audio Processing Object, 마이크 노이즈 억제 등 오디오 엔진 플러그인)를 제어하는 Windows 서비스가 Realtek 오디오 드라이버 패키지와 함께 설치된다. CVE 레코드는 두 건을 CWE-250(불필요한 권한으로 실행), 한 건을 CWE-732(중요 리소스 권한 할당 오류)로 분류하고 HP 권고는 '잠재적 로컬 권한 상승'이라고만 한다. 이 유형은 보통 SYSTEM 서비스가 일반 사용자가 쓸 수 있는 파일, 레지스트리 키, 명명된 파이프를 통해 설정이나 명령을 받는 구조에서 생긴다(추정). 실제 어떤 객체의 ACL이 문제인지는 공개되지 않았다.",
+      "trigger": "로컬, 일반 사용자 권한. 해당 서비스가 설치된 HP 모델이어야 한다.",
+      "exploitation": "공개된 세부 없음. CWE 조합으로 보면 일반 사용자가 쓰기 가능한 리소스를 통해 SYSTEM 서비스 동작을 바꿔 SYSTEM 코드 실행으로 이어지는 흐름으로 추정된다. PoC, 악용 보고 없음.",
+      "patch": "HP가 모델별 Realtek 오디오 드라이버 SoftPaq 갱신 버전을 배포(예: Dragonfly G4 6.0.10016.1_66N51 이후). HP Image Assistant나 HP Support Assistant로 확인 가능. 서비스 바이너리 자체의 수정 내용은 비공개.",
+      "detection": "공개 IOC 없음. 서비스 실행 파일과 데이터 디렉터리, 관련 레지스트리 키의 ACL을 icacls, AccessChk로 점검(Users 또는 Authenticated Users 쓰기 권한 여부), 해당 서비스 프로세스가 비정상 자식 프로세스나 사용자 경로의 DLL을 로드하는지 Sysmon 1, 7로 확인.",
+      "code": [
+        {
+          "kind": "vuln",
+          "label": "재구성, 실제 소스 아님 (추정, CWE-732 일반형)",
+          "lang": "c",
+          "code": "// SYSTEM 서비스가 설정 디렉터리를 만들 때\nCreateDirectoryW(L\"C:\\\\ProgramData\\\\Vendor\\\\APO\", NULL); // 상속 ACL: Users 쓰기 가능\n// 이후 그 안의 설정, 플러그인 경로를 그대로 신뢰해 로드\nLoadLibraryW(ReadConfigPath());"
+        },
+        {
+          "kind": "fix",
+          "label": "재구성, 실제 소스 아님 (추정)",
+          "lang": "c",
+          "code": "// 관리자와 SYSTEM만 쓰기 가능한 명시적 DACL로 생성\nSECURITY_ATTRIBUTES sa = MakeSa(L\"D:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;FR;;;BU)\");\nCreateDirectoryW(L\"C:\\\\ProgramData\\\\Vendor\\\\APO\", &sa);\n// 로드 경로는 고정, 서명 검증 후 로드"
+        }
+      ]
+    },
+    "deepDive": null
+  },
+  {
     "cve": "CVE-2026-109518",
     "date": "2026-11-05",
     "grade": "orange",
@@ -9806,6 +9871,65 @@
     "deepDive": null
   },
   {
+    "cve": "CVE-2026-139934",
+    "date": "2026-12-05",
+    "grade": "red",
+    "title": "Azure API Management Classic 인가 결함으로 고객 시크릿 탈취, 사후 CVE 발행 후 KEV",
+    "product": "Microsoft Azure API Management (Classic 티어, Microsoft 측 서비스 수정)",
+    "summary": "Azure API Management의 인가 결함(CWE-863)으로 인증 없는 공격자가 네트워크에서 권한을 상승할 수 있다. 11월 하순 Microsoft가 서비스 측에서 먼저 고치고 Classic 티어 고객 시크릿이 탈취됐다고 경고했으며(에너지 부문 표적 보도), CVE는 2026-12-03에 발행되고 2026-12-04 CISA KEV에 추가됐다. 고객이 설치할 패치는 없고, 수정 전에 읽힌 시크릿은 지금도 유효하므로 교체가 실질 조치다.",
+    "cvss": 9.8,
+    "kev": true,
+    "poc": false,
+    "tags": [
+      "microsoft",
+      "azure",
+      "apim",
+      "cloud",
+      "authorization",
+      "secrets",
+      "kev"
+    ],
+    "links": [
+      {
+        "label": "MSRC CVE-2026-139934",
+        "url": "https://msrc.microsoft.com/update-guide/vulnerability/CVE-2026-139934"
+      },
+      {
+        "label": "BleepingComputer, Azure 결함 악용으로 고객 API 자격 증명 탈취",
+        "url": "https://www.bleepingcomputer.com/news/security/microsoft-azure-flaw-exploited-to-steal-customers-api-credentials/"
+      },
+      {
+        "label": "CSA 연구 노트, APIM Classic 시크릿 탈취",
+        "url": "https://labs.cloudsecurityalliance.org/research/csa-research-note-azure-apim-classic-secret-theft-20261124-c/"
+      },
+      {
+        "label": "CSO Online, Microsoft 경고",
+        "url": "https://www.csoonline.com/article/4252513/attackers-exploited-an-azure-api-management-flaw-to-steal-secrets-microsoft-warns.html"
+      },
+      {
+        "label": "CISA KEV 카탈로그",
+        "url": "https://www.cisa.gov/known-exploited-vulnerabilities-catalog"
+      },
+      {
+        "label": "NVD",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-139934"
+      },
+      {
+        "label": "CVE.org",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-139934"
+      }
+    ],
+    "history": [],
+    "detail": {
+      "rootCause": "MSRC 레코드는 'Azure API Management의 잘못된 인가(CWE-863)로 인증되지 않은 공격자가 네트워크에서 권한 상승'이라는 한 줄만 공개했다. 보도와 CSA 연구 노트에 따르면 영향은 Classic 티어(Developer, Basic, Standard, Premium) 인스턴스에 보관된 고객 시크릿, 즉 구독 키, named value, 백엔드 자격 증명 같은 값이 외부에서 읽히는 형태였다. 어느 관리 평면 API나 게이트웨이 경로에서 인가 검사가 빠졌는지, 테넌트 경계가 어떻게 깨졌는지는 공개되지 않았다. 처음에는 CVE 없이 서비스 공지로 알려졌다가 12월 3일에야 CVE가 붙었다.",
+      "trigger": "원격, 인증 불필요(CVSS PR:N). 대상은 Classic 티어 APIM 인스턴스. Microsoft 측 수정 이후에는 새로 트리거할 수 없다.",
+      "exploitation": "실제 악용 확인(Microsoft 경고, CISA KEV). 공격자는 APIM에 저장된 시크릿을 읽어 그 뒤의 백엔드 API, 연결된 서비스로 이동하는 데 쓴 것으로 보도됐다. 서비스 수정은 결함만 닫을 뿐 이미 유출된 키를 무효화하지 않으므로 키를 쥔 공격자는 계속 접근 가능하다.",
+      "patch": "Microsoft가 서비스 측에서 수정(11월 하순, 고객 조치 불필요). 다만 구독 키 재생성, named value와 Key Vault 참조 시크릿, 백엔드 자격 증명, 인증서 교체가 Microsoft 권고 조치다. Classic에서 v2 티어 전환은 이 CVE의 필수 조치로 확인되지 않았다.",
+      "detection": "Azure Activity Log와 APIM 진단 로그(GatewayLogs)에서 11월 이전부터 수정 시점까지 비정상 출발지의 관리 API 호출, 시크릿 열람(listSecrets, listValue 류 작업), 평소와 다른 클라이언트의 구독 키 사용을 점검. 백엔드 쪽에서 APIM이 아닌 곳에서 들어온 백엔드 자격 증명 사용도 확인. 공개 IOC는 확인하지 못했다."
+    },
+    "deepDive": null
+  },
+  {
     "cve": "CVE-2026-140025",
     "date": "2026-12-01",
     "grade": "green",
@@ -10160,6 +10284,258 @@
       "exploitation": "별도 프리미티브 없음. 보안 경고 생략만 일어난다.",
       "patch": "수정 버전 확인 못 함. 완화는 IDM 항목과 동일.",
       "detection": "Sysmon 15로 ADS 생성 유무 확인."
+    },
+    "deepDive": null
+  },
+  {
+    "cve": "CVE-2026-144480",
+    "date": "2026-12-05",
+    "grade": "orange",
+    "title": "VLC CEA-708 자막 좌우 스크롤 경계 비교에 ROWS를 써서 힙 범위 밖 쓰기",
+    "product": "VLC media player 3.0.0 ~ 3.0.21 (3.0.22 수정)",
+    "summary": "VLC의 CEA-708 폐쇄 자막 디코더가 왼쪽에서 오른쪽으로 스크롤하는 창에서 마지막 열 검사를 CEA708_WINDOW_MAX_ROWS - 1과 비교하고, 열 계산 헬퍼도 엉뚱한 행을 보는 바람에 이미 끝 열에 닿은 행을 오른쪽으로 더 밀어 힙 배열 끝 너머에 쓴다. 조작된 미디어 파일이나 스트림의 자막 트랙만 디코딩되면 된다. CVE가 2026-12-03 발행됐고 3.0.22에서 수정. 학교 PC에 흔한 플레이어라 업데이트 대상.",
+    "cvss": 6.9,
+    "kev": false,
+    "poc": false,
+    "tags": [
+      "vlc",
+      "videolan",
+      "media",
+      "heap-overflow",
+      "cea-708",
+      "school-pc"
+    ],
+    "links": [
+      {
+        "label": "VideoLAN 보안 공지 SB-VLC3022",
+        "url": "https://www.videolan.org/security/sb-vlc3022.html"
+      },
+      {
+        "label": "VLC 커밋 6e585a4d (LTR 경계 수정)",
+        "url": "https://code.videolan.org/videolan/vlc/-/commit/6e585a4d3cef23c05bd3322b1c8eb372b41d37b0"
+      },
+      {
+        "label": "VLC 커밋 e5d01c1a (MinCol, MaxCol 인덱스)",
+        "url": "https://code.videolan.org/videolan/vlc/-/commit/e5d01c1ae85b6db59ed7c508c88477cbdc3baf50"
+      },
+      {
+        "label": "VLC 이슈 29375",
+        "url": "https://code.videolan.org/videolan/vlc/-/issues/29375"
+      },
+      {
+        "label": "NVD",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-144480"
+      },
+      {
+        "label": "CVE.org",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-144480"
+      }
+    ],
+    "history": [],
+    "detail": {
+      "rootCause": "modules/codec/cea708.c의 CEA708_Window_Scroll()은 LTR 방향 창을 스크롤할 때 각 행의 characters[], styles[] 배열 내용을 한 칸 오른쪽으로 옮긴다. 옮기기 전에 '가장 오른쪽 사용 열이 마지막 열이면 Truncate'로 공간을 만들어야 하는데, 비교 상수가 CEA708_WINDOW_MAX_COLS - 1이 아니라 CEA708_WINDOW_MAX_ROWS - 1이었다(행 수 상수가 열 수보다 훨씬 작음). 게다가 CEA708_Window_MaxCol()/MinCol()은 루프 변수 i 대신 현재 커서 행 p_w->row를 매 반복 참조해 창 전체가 아닌 한 행만 보고, CEA708_Window_Truncate()는 2글자 이상 행의 마지막 열을 버리지 않았다. 세 결함이 겹쳐 '마지막 열까지 찬 행'이 Truncate 없이 오른쪽으로 밀리고 lastcol이 배열 크기를 넘는다. CWE-122 힙 버퍼 오버플로.",
+      "trigger": "사용자 상호작용 필요. 조작된 CEA-708 자막 데이터를 담은 파일(TS 등)이나 네트워크 스트림을 VLC로 재생하고 자막 트랙이 디코딩되면 된다. 자막 트랙이 기본 활성인지 여부는 컨테이너와 설정에 따라 다르다.",
+      "exploitation": "공격자가 자막 명령으로 쓰기 길이와 내용(문자, 스타일)을 일부 통제하는 힙 선형 범위 밖 쓰기. 크래시는 확실하고, 코드 실행까지 가려면 힙 배치 제어와 ASLR 우회가 더 필요하다(이론상 가능). 공개 PoC와 악용 보고는 확인하지 못했다.",
+      "patch": "3.0.22에서 4개 커밋(브랜치별 중복 포함)으로 수정: 비교 상수를 MAX_COLS로 바꾸고, MinCol/MaxCol이 rows[i]를 보게 하고, Truncate가 마지막 열을 제대로 버리게 하고, NULL 행을 건너뛰게 했다. 4.x 개발 브랜치에도 같은 수정(1a9556cd). 임시 완화는 자막 디코딩 비활성화 정도.",
+      "detection": "엔드포인트에서 vlc.exe 크래시(WER 이벤트 ID 1000, 모듈 libcea708_plugin.dll 또는 libvlccore), 재생 직후 vlc.exe의 비정상 자식 프로세스 생성(Sysmon 1) 정도. 파일 쪽에서는 CEA-708 창 정의에 LTR 스크롤 방향과 최대 폭 창이 반복되는 스트림이 지표가 될 수 있다(추정). 학교 PC 일괄 점검은 VLC 버전 인벤토리가 현실적.",
+      "code": [
+        {
+          "kind": "vuln",
+          "label": "videolan/vlc 커밋 6e585a4d, e5d01c1a 발췌 (수정 전)",
+          "lang": "c",
+          "code": "/* CEA708_Window_MaxCol */\nconst cea708_text_row_t *p_row = p_w->rows[p_w->row]; // i가 아니라 현재 행만 봄\n\n/* CEA708_Window_Scroll, LTR */\nif( CEA708_Window_MaxCol( p_w ) == CEA708_WINDOW_MAX_ROWS - 1 ) // 열과 행 상수 혼동\n    CEA708_Window_Truncate( p_w, CEA708_WA_DIRECTION_LTR );\n/* 이후 각 행을 한 칸 오른쪽으로 memmove, lastcol++ */"
+        },
+        {
+          "kind": "fix",
+          "label": "videolan/vlc 커밋 6e585a4d, e5d01c1a 발췌 (수정 후)",
+          "lang": "c",
+          "code": "const cea708_text_row_t *p_row = p_w->rows[i];          // 창 전체 행 검사\n\nif( CEA708_Window_MaxCol( p_w ) == CEA708_WINDOW_MAX_COLS - 1 ) // 열 상한과 비교\n    CEA708_Window_Truncate( p_w, CEA708_WA_DIRECTION_LTR );\nfor( int i=p_w->i_firstrow; i <= p_w->i_lastrow; i++ ) {\n    cea708_text_row_t *row = p_w->rows[i];\n    if( !row ) continue;                                 // 빈 행 건너뜀"
+        }
+      ]
+    },
+    "deepDive": null
+  },
+  {
+    "cve": "CVE-2026-144481",
+    "date": "2026-12-05",
+    "grade": "orange",
+    "title": "VLC CEA-708 자막 우좌 스크롤에서 firstcol 0 검사 없이 memmove, 힙 언더라이트",
+    "product": "VLC media player 3.0.0 ~ 3.0.21 (3.0.22 수정)",
+    "summary": "같은 CEA708_Window_Scroll()의 오른쪽에서 왼쪽(RTL) 분기가 각 행을 한 칸 왼쪽으로 옮길 때 firstcol이 0보다 큰지 확인하지 않아, 0열에서 시작하는 행이면 characters[-1]에 쓰고 uint8_t 열 인덱스가 255로 감긴다. 조작된 자막 트랙 재생만으로 트리거되며 3.0.22에서 수정됐다.",
+    "cvss": 6.9,
+    "kev": false,
+    "poc": false,
+    "tags": [
+      "vlc",
+      "videolan",
+      "media",
+      "heap-underwrite",
+      "cea-708",
+      "school-pc"
+    ],
+    "links": [
+      {
+        "label": "VideoLAN 보안 공지 SB-VLC3022",
+        "url": "https://www.videolan.org/security/sb-vlc3022.html"
+      },
+      {
+        "label": "VLC 커밋 96f32bb6 (RTL 스크롤 수정)",
+        "url": "https://code.videolan.org/videolan/vlc/-/commit/96f32bb67d9930128a6360d96f69b594269245be"
+      },
+      {
+        "label": "VLC 이슈 29323",
+        "url": "https://code.videolan.org/videolan/vlc/-/issues/29323"
+      },
+      {
+        "label": "NVD",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-144481"
+      },
+      {
+        "label": "CVE.org",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-144481"
+      }
+    ],
+    "history": [],
+    "detail": {
+      "rootCause": "CEA708_Window_Scroll()의 CEA708_WA_DIRECTION_RTL 분기는 각 행에 대해 memmove(&row->characters[row->firstcol - 1], &row->characters[row->firstcol], ...)로 내용을 왼쪽으로 한 칸 옮기고 firstcol, lastcol을 1씩 줄인다. firstcol이 0이면 목적지가 characters[-1], styles[-1]이 되어 힙 할당 시작 앞(행 구조체 안의 앞쪽 필드 또는 앞 청크)에 쓰고, uint8_t인 firstcol은 255로, lastcol도 감겨서 이후 접근이 배열 밖을 가리킨다. 불변식 'firstcol >= 1일 때만 왼쪽 이동 가능'이 검사되지 않은 CWE-124 버퍼 언더라이트. LTR 분기(CVE-2026-144480)와 대칭인 결함이다.",
+      "trigger": "사용자 상호작용 필요. RTL 스크롤 창에 0열부터 텍스트가 있는 CEA-708 자막을 담은 미디어 재생.",
+      "exploitation": "앞쪽으로 한 단위(문자 4바이트, 스타일 구조체 크기) 쓰는 언더라이트와 그 뒤 감긴 인덱스로 인한 2차 범위 밖 접근. 크래시는 확실, 코드 실행은 이론상 가능 수준. 공개 PoC, 악용 보고 없음.",
+      "patch": "3.0.22에서 NULL 행 건너뛰기와 if( row->firstcol > 0 ) 가드를 추가(커밋 96f32bb6, 4.x는 0fc607e0). 0열 행은 이동하지 않는다.",
+      "detection": "144480과 동일: vlc.exe 크래시 WER 이벤트, 비정상 자식 프로세스. 버전 인벤토리로 3.0.22 미만 탐지.",
+      "code": [
+        {
+          "kind": "vuln",
+          "label": "videolan/vlc 커밋 96f32bb6 발췌 (수정 전)",
+          "lang": "c",
+          "code": "cea708_text_row_t *row = p_w->rows[i];\nif( row->lastcol < row->firstcol ) continue;\nmemmove( &row->characters[row->firstcol - 1],   // firstcol == 0 이면 [-1]\n         &row->characters[row->firstcol],\n         (row->lastcol - row->firstcol + 1) * 4U );\nrow->firstcol--;                                 // uint8_t 0 -> 255\nrow->lastcol--;"
+        },
+        {
+          "kind": "fix",
+          "label": "videolan/vlc 커밋 96f32bb6 발췌 (수정 후)",
+          "lang": "c",
+          "code": "if( !row ) continue;\nif( row->lastcol < row->firstcol ) continue;\nif( row->firstcol > 0 )                          // 왼쪽 공간이 있을 때만 이동\n{\n    memmove( &row->characters[row->firstcol - 1], ... );\n    row->firstcol--; row->lastcol--;\n}"
+        }
+      ]
+    },
+    "deepDive": null
+  },
+  {
+    "cve": "CVE-2026-144606",
+    "date": "2026-12-05",
+    "grade": "green",
+    "title": "Arq Backup Windows 에이전트 설정 파일 권한으로 로컬 HMAC API 키 유출",
+    "product": "Arq Backup for Windows 7.50.0.0 이전",
+    "summary": "Arq Backup의 LocalSystem 에이전트 설정 파일 arqagentconfig.json을 일반 사용자도 읽을 수 있어 derivedAppPassword가 노출된다. 여기서 나온 AES-256, HMAC-SHA256 키로 localhost:49050 에이전트 API에 서명된 요청을 보내 머신 전체 에이전트 설정을 복호화해 읽을 수 있다. 로컬 IPC를 공유 비밀로 지키는데 그 비밀의 파일 ACL이 열려 있는 전형적 패턴.",
+    "cvss": 6.8,
+    "kev": false,
+    "poc": false,
+    "tags": [
+      "windows",
+      "backup",
+      "local-ipc",
+      "acl",
+      "credential",
+      "hmac"
+    ],
+    "links": [
+      {
+        "label": "Arq 7 Windows 릴리스 노트",
+        "url": "https://www.arqbackup.com/download/arqbackup/arq7windows_release_notes.html"
+      },
+      {
+        "label": "VulnCheck 권고",
+        "url": "https://www.vulncheck.com/advisories/arq-backup-for-windows-before-7.50.0.0-credential-exposure-via-arqagentconfig-json"
+      },
+      {
+        "label": "NVD",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-144606"
+      },
+      {
+        "label": "CVE.org",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-144606"
+      }
+    ],
+    "history": [],
+    "detail": {
+      "rootCause": "Arq7Agent(LocalSystem 서비스)는 localhost 49050 포트에 HTTP API를 열고, 요청마다 X-Arq-Date, X-Arq-HMAC 헤더 서명을 검증해 호출자를 인증한다. 서명 키와 응답 암호화 키는 arqagentconfig.json의 derivedAppPassword에서 유도되는데 이 파일이 비관리자에게 읽기 가능한 ACL로 저장됐다(CWE-276 잘못된 기본 권한). 결국 '키를 가진 자 = 관리자 UI'라는 인증 모델이 파일 ACL 하나에 의존했고 그 ACL이 틀렸다. 루프백 바인딩은 원격만 막을 뿐 같은 PC의 다른 사용자는 막지 못한다.",
+      "trigger": "로컬, 비관리자 사용자. 다중 사용자 PC(학교 공용 PC 등)에서 의미가 있다.",
+      "exploitation": "키 획득 후 에이전트 API로 머신 전체 설정(백업 대상, 저장소 자격 증명 포함 가능)을 복호화해 읽는다. 권고는 설정 읽기까지 기술하며, API로 설정 변경이나 복원 실행까지 가능한지는 공개되지 않았다(추정 범위). 공개 PoC 확인 못 함.",
+      "patch": "7.50.0.0에서 수정(릴리스 노트). 구체적으로 파일 ACL을 SYSTEM, Administrators로 제한했는지 키 저장 방식을 DPAPI 등으로 바꿨는지는 확인 못 함. 업데이트 후 백업 저장소 자격 증명 교체 권장.",
+      "detection": "Microsoft-Windows-Kernel-File ETW나 파일 감사(4663)로 비관리자 프로세스의 arqagentconfig.json 읽기 탐지. 127.0.0.1:49050 연결을 Arq UI 이외 프로세스가 맺는지 Sysmon 3으로 확인.",
+      "code": [
+        {
+          "kind": "vuln",
+          "label": "재구성, 실제 소스 아님 (권고 설명 기반 설정 형태)",
+          "lang": "text",
+          "code": "C:\\ProgramData\\Arq\\...\\arqagentconfig.json\n  BUILTIN\\Users:(R)          <- 일반 사용자 읽기 가능\n  { \"derivedAppPassword\": \"...\" }  // HMAC, AES 키 유도 원천"
+        },
+        {
+          "kind": "fix",
+          "label": "재구성, 실제 소스 아님 (수정 방향, 추정)",
+          "lang": "text",
+          "code": "arqagentconfig.json\n  NT AUTHORITY\\SYSTEM:(F)\n  BUILTIN\\Administrators:(F)  <- Users 항목 제거\n  // 키는 DPAPI(머신 범위) 등으로 보호"
+        }
+      ]
+    },
+    "deepDive": null
+  },
+  {
+    "cve": "CVE-2026-145050",
+    "date": "2026-12-05",
+    "grade": "green",
+    "title": "FreeRDP Windows 클라이언트 클립보드 형식 맵 realloc 후 미초기화 슬롯을 free",
+    "product": "FreeRDP 3.31.1 ~ 3.33.0 Windows 클라이언트 (wfreerdp), 3.33.1 수정",
+    "summary": "FreeRDP Windows 클라이언트의 wf_cliprdr.c가 형식 매핑 배열을 realloc으로 키울 때 새 슬롯을 0으로 초기화하지 않고, 다음 형식 목록 수신 시 clear_format_map()이 capacity 전체를 돌며 name 포인터를 free해 쓰레기 포인터를 해제한다. 악성 RDP 서버가 32개 형식 목록 뒤에 또 목록을 보내면 된다. 2026-12-04 3.33.1 묶음 수정과 함께 CVE가 발행됐다.",
+    "cvss": 6.0,
+    "kev": false,
+    "poc": false,
+    "tags": [
+      "freerdp",
+      "rdp",
+      "windows",
+      "clipboard",
+      "uninitialized",
+      "invalid-free"
+    ],
+    "links": [
+      {
+        "label": "FreeRDP GHSA-ch3p-5r9r-w86p",
+        "url": "https://github.com/FreeRDP/FreeRDP/security/advisories/GHSA-ch3p-5r9r-w86p"
+      },
+      {
+        "label": "VulnCheck 권고",
+        "url": "https://www.vulncheck.com/advisories/freerdp-from-3.31.1-before-3.33.1-windows-cliprdr-invalid-free-via-format-map-growth"
+      },
+      {
+        "label": "NVD",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-145050"
+      },
+      {
+        "label": "CVE.org",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-145050"
+      }
+    ],
+    "history": [],
+    "detail": {
+      "rootCause": "wfClipboard는 format_mappings 배열을 map_capacity = 32로 시작한다. wf_cliprdr_server_format_list()는 서버가 보낸 형식마다 mapping[i]를 채우고 map_size++ 뒤에 map_ensure_capacity()를 부르는데, 이 함수는 realloc으로 128칸씩 늘리기만 하고 늘어난 영역 [map_size, new_size)를 초기화하지 않는다. 다음 FormatList가 오면 clear_format_map()이 map_size가 아니라 map_capacity까지 순회하며 free(map->name)을 하므로 realloc이 남긴 쓰레기 값을 해제한다. '용량 영역 전체가 유효한 포인터 또는 NULL'이라는 불변식이 깨진 CWE-763(잘못된 포인터 해제), 원인은 미초기화. 또한 수정 전에는 용량 확보가 쓰기 뒤에 와서 realloc 실패 시 범위 밖 쓰기 여지도 있었다.",
+      "trigger": "원격, 사용자 상호작용 필요(악성 또는 장악된 RDP 서버에 wfreerdp로 접속, 클립보드 리디렉션 활성). 32개 이상 형식을 담은 CLIPRDR Format List 다음에 다른 목록.",
+      "exploitation": "쓰레기 포인터 free로 힙 손상. 쓰레기 값이 이전 힙 내용이라 서버가 간접적으로 영향을 줄 수 있는지는 공개 자료에 없고, 권고는 크래시까지만 기술한다(코드 실행은 이론상).",
+      "patch": "3.33.1: map_ensure_capacity()가 BOOL을 반환하고 늘어난 구간을 memset 0, 오버플로 검사를 WINPR_ASSERT에서 실제 반환으로 바꿨으며, 루프에서 쓰기 전에 용량을 확보하게 순서를 바꿨다. 같은 릴리스에 location 채널 콜백 테이블 오캐스팅(CVE-2026-145084), RDPEWA FIDO2 워커 UAF(CVE-2026-145059), RDP2TCP UAF(CVE-2026-145027) 등도 함께 수정.",
+      "detection": "wfreerdp.exe 크래시(WER 1000, 힙 손상 0xc0000374). 접속 대상 RDP 서버 목록 관리가 실질 방어. 공개 IOC 없음.",
+      "code": [
+        {
+          "kind": "vuln",
+          "label": "FreeRDP 3.33.0 -> 3.33.1 diff 발췌 (수정 전)",
+          "lang": "c",
+          "code": "formatMapping* new_map = realloc(clipboard->format_mappings,\n                                 sizeof(formatMapping) * new_size);\nclipboard->format_mappings = new_map;   // [map_size, new_size) 미초기화\nclipboard->map_capacity = new_size;\n...\nfor (size_t i = 0; i < clipboard->map_capacity; i++)\n    free(clipboard->format_mappings[i].name); // 쓰레기 포인터 free"
+        },
+        {
+          "kind": "fix",
+          "label": "FreeRDP 3.33.0 -> 3.33.1 diff 발췌 (수정 후)",
+          "lang": "c",
+          "code": "if (new_size > (SIZE_MAX - 128ull) / sizeof(formatMapping))\n    return FALSE;                        // 곱셈 오버플로 방지\nconst size_t diff = new_size - clipboard->map_size;\n...\nmemset(&new_map[clipboard->map_size], 0, sizeof(formatMapping) * diff); // 새 슬롯 NULL\n/* 루프: 쓰기 전에 map_ensure_capacity() 호출 */"
+        }
+      ]
     },
     "deepDive": null
   },
@@ -11155,6 +11531,199 @@
           "label": "재구성, 실제 소스 아님 (수정 방향)",
           "lang": "c",
           "code": "ImpersonateNamedPipeClient(hPipe);\nBOOL ok = CallerIsAdminOrService();   // 토큰 그룹, 무결성 수준 확인\nRevertToSelf();\nif (!ok) return ERROR_ACCESS_DENIED;\nDispatchPrivilegedCommand(&cmd);\n// 파이프 DACL도 SYSTEM, Administrators로 제한"
+        }
+      ]
+    },
+    "deepDive": null
+  },
+  {
+    "cve": "CVE-2026-80325",
+    "date": "2026-12-05",
+    "grade": "red",
+    "title": "PingIDM 정책 객체 검증 경로로 인증 사용자가 IDM 서버에서 임의 스크립트 실행",
+    "product": "Ping Identity PingIDM 7.5.0~7.5.3, 8.0.0~8.0.2, 8.1.0~8.1.1",
+    "summary": "PingIDM(구 ForgeRock IDM)에서 인증된 사용자가 정책 객체 검증 기능을 통해 IDM 서버에서 임의 스크립트를 실행할 수 있다(CWE-732). 2026-12-02 공개 후 2026-12-04 CISA KEV에 추가됐고, 보도에 따르면 연방 기관에 3일 조치 기한이 걸렸다. 수정 버전 신규 설치는 기본 안전하지만 업그레이드만으로는 부족하고 설정 갱신이 필요하다.",
+    "cvss": 9.3,
+    "kev": true,
+    "poc": false,
+    "tags": [
+      "ping-identity",
+      "pingidm",
+      "forgerock",
+      "identity",
+      "script-execution",
+      "kev"
+    ],
+    "links": [
+      {
+        "label": "Ping Identity 권고 SECADV202607",
+        "url": "https://support.pingidentity.com/s/article/PingIDM-SECADV202607"
+      },
+      {
+        "label": "CISA KEV 카탈로그",
+        "url": "https://www.cisa.gov/known-exploited-vulnerabilities-catalog"
+      },
+      {
+        "label": "Rescana, PingIDM 두 건 악용 정리",
+        "url": "https://www.rescana.com/post/pingidm-cve-2026-80325-and-cve-2026-80326-script-execution-and-access-control-bypass-exploited-update-now"
+      },
+      {
+        "label": "MLQ, CISA 3일 조치 기한 보도",
+        "url": "https://mlq.ai/news/cisa-issues-3-day-emergency-order-for-two-pingidm-zero-days/"
+      },
+      {
+        "label": "NVD",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-80325"
+      },
+      {
+        "label": "CVE.org",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-80325"
+      }
+    ],
+    "history": [],
+    "detail": {
+      "rootCause": "PingIDM은 관리 객체에 대한 정책(policy)을 JavaScript, Groovy 스크립트로 정의하고, 객체 생성, 수정 시와 별도의 정책 검증 엔드포인트에서 이 정책을 평가한다. CVE 설명은 '중요 리소스에 대한 잘못된 권한 할당(CWE-732)으로 인증된 사용자가 정책 객체 검증을 이용해 IDM 서버에서 임의 스크립트를 실행'이라고 한다. 즉 정책 검증 요청에 실려 오는 정책 정의(스크립트 포함)를 일반 사용자가 지정할 수 있도록 접근 권한이 열려 있었고, 서버는 그것을 관리자 정의와 같은 신뢰 수준으로 실행한 것으로 읽힌다(추정). 어느 엔드포인트, 어떤 access.json 규칙이 문제였는지는 공개 권고 요약에 나오지 않았다. 신규 설치는 안전한데 업그레이드는 설정 갱신이 필요하다는 점에서, 근본 원인이 코드보다 기본 접근 설정(access 규칙)에 있다는 걸 알 수 있다.",
+      "trigger": "원격, 인증 필요(일반 사용자 수준). PingIDM REST 엔드포인트에 닿아야 하며 관리자 권한은 필요 없다.",
+      "exploitation": "실제 악용 확인(CISA KEV). 스크립트는 IDM 서버 프로세스 권한으로 실행되므로 IDM이 연결된 디렉터리, 커넥터 자격 증명, 관리 객체 전체로 이어질 수 있다. 공개된 공격 체인 세부는 확인하지 못했다.",
+      "patch": "8.1.2, 8.0.3, 7.5.4에서 수정. 신규 설치만 기본 안전하고, 기존 설치를 이 버전으로 올릴 때는 권고에 따른 설정(접근 규칙) 갱신을 별도로 해야 한다. 업그레이드 후 설정을 그대로 두면 여전히 취약할 수 있다는 점이 함정.",
+      "detection": "IDM 감사 로그(access, activity)에서 일반 사용자 세션의 정책 검증 엔드포인트 호출, 요청 본문에 스크립트 타입(text/javascript, groovy) 정책 정의가 포함된 경우를 확인. IDM JVM 자식 프로세스 생성, 커넥터 자격 증명 접근도 점검. 공개 IOC는 확인 못 함.",
+      "code": [
+        {
+          "kind": "vuln",
+          "label": "재구성, 실제 소스 아님 (추정, 접근 규칙 형태)",
+          "lang": "json",
+          "code": "{ \"pattern\": \"policy/*\",\n  \"roles\": \"internal/role/openidm-authorized\",  // 일반 인증 사용자\n  \"methods\": \"action\",\n  \"actions\": \"validateObject,validateProperty\" }\n// 요청에 실린 정책 정의(스크립트)까지 평가됨"
+        },
+        {
+          "kind": "fix",
+          "label": "재구성, 실제 소스 아님 (추정)",
+          "lang": "json",
+          "code": "{ \"pattern\": \"policy/*\",\n  \"roles\": \"internal/role/openidm-admin\",  // 관리자만\n  \"methods\": \"action\",\n  \"actions\": \"validateObject,validateProperty\" }\n// 사용자 쪽 검증은 서버에 저장된 정책만 평가"
+        }
+      ]
+    },
+    "deepDive": null
+  },
+  {
+    "cve": "CVE-2026-80326",
+    "date": "2026-12-05",
+    "grade": "red",
+    "title": "PingIDM 관리 객체 복사로 필드 수준 접근 제어 우회",
+    "product": "Ping Identity PingIDM 7.5.0~7.5.3, 8.0.0~8.0.2, 8.1.0~8.1.1",
+    "summary": "PingIDM에서 관리 객체를 복사하는 경로가 원본 필드의 보호 속성을 보존하지 않아(CWE-281), 낮은 권한 사용자가 필드 수준 접근 제어를 우회해 권한을 높일 수 있다. CVE-2026-80325와 같은 권고로 공개됐고 2026-12-04 함께 CISA KEV에 추가됐다.",
+    "cvss": 9.3,
+    "kev": true,
+    "poc": false,
+    "tags": [
+      "ping-identity",
+      "pingidm",
+      "forgerock",
+      "identity",
+      "access-control",
+      "kev"
+    ],
+    "links": [
+      {
+        "label": "Ping Identity 권고 SECADV202607",
+        "url": "https://support.pingidentity.com/s/article/PingIDM-SECADV202607"
+      },
+      {
+        "label": "CISA KEV 카탈로그",
+        "url": "https://www.cisa.gov/known-exploited-vulnerabilities-catalog"
+      },
+      {
+        "label": "Brandefense, CVE-2026-80326 정리",
+        "url": "https://brandefense.io/knowledge-hub/vulnerabilities/cve-2026-80326/"
+      },
+      {
+        "label": "NVD",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-80326"
+      },
+      {
+        "label": "CVE.org",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-80326"
+      }
+    ],
+    "history": [],
+    "detail": {
+      "rootCause": "PingIDM 관리 객체 스키마는 필드마다 viewable, userEditable 같은 속성과 역할 기반 접근 규칙으로 읽기, 쓰기를 제한한다. CVE 설명은 '관리 객체 복사를 통해 필드 수준 접근 제어를 우회하는 권한 보존 실패(CWE-281)'다. 복사(또는 복제 후 생성) 경로가 원본에서 새 객체로 값을 옮길 때 일반 수정 경로가 적용하는 필드별 쓰기 제한을 다시 검사하지 않아, 사용자가 직접 쓸 수 없는 필드(역할, 권한 관련 속성 등)를 가진 객체를 만들어낼 수 있는 구조로 읽힌다(추정). 정확한 엔드포인트와 필드는 공개되지 않았다.",
+      "trigger": "원격, 인증 필요(낮은 권한 사용자).",
+      "exploitation": "실제 악용 확인(CISA KEV). 권한 관련 필드를 조작한 객체로 상승된 역할을 얻고, 80325와 결합하면 서버 스크립트 실행까지 이어질 수 있다(추정, 체인 사용 여부는 확인 못 함).",
+      "patch": "8.1.2, 8.0.3, 7.5.4에서 수정. 80325와 마찬가지로 업그레이드 시 권고에 따른 설정 갱신 필요.",
+      "detection": "감사 로그에서 일반 사용자가 수행한 객체 생성 중 보호 필드(역할, 권한 속성)에 값이 들어간 경우, 최근 역할 부여 변경 내역을 대조. 공개 IOC 없음.",
+      "code": [
+        {
+          "kind": "vuln",
+          "label": "재구성, 실제 소스 아님 (추정)",
+          "lang": "javascript",
+          "code": "function copyObject(src, caller) {\n  var dst = clone(src);           // 모든 필드 복사\n  return create(dst, caller);     // 필드별 userEditable 검사 생략\n}"
+        },
+        {
+          "kind": "fix",
+          "label": "재구성, 실제 소스 아님 (추정)",
+          "lang": "javascript",
+          "code": "function copyObject(src, caller) {\n  var dst = {};\n  for (var f in src)\n    if (canWrite(caller, f)) dst[f] = src[f]; // 필드 권한을 복사에도 적용\n  return create(dst, caller);\n}"
+        }
+      ]
+    },
+    "deepDive": null
+  },
+  {
+    "cve": "CVE-2026-8146",
+    "date": "2026-12-05",
+    "grade": "green",
+    "title": "Thermaltake CtiIo64.sys, DACL 없는 디바이스로 일반 사용자가 SMBus 트랜잭션 발행",
+    "product": "Thermaltake TT RGB PLUS 번들 CtiIo64.sys 1.1",
+    "summary": "RGB 조명 소프트웨어 TT RGB PLUS가 설치하는 커널 드라이버 CtiIo64.sys가 제한적인 DACL 없이 디바이스 객체를 노출하고, 공개 IOCTL에서 호출자가 지정한 SMBus 주소로 트랜잭션을 그대로 수행한다(CWE-782). 일반 사용자가 플랫폼 SMBus 장치(SPD, 센서 등)를 읽거나 교란할 수 있다. LOLDrivers에 등재돼 있고, 앞서 다룬 WinRing0, NTIOLib과 같은 RGB, 하드웨어 유틸 드라이버 계열이다.",
+    "cvss": 5.8,
+    "kev": false,
+    "poc": false,
+    "tags": [
+      "windows",
+      "driver",
+      "byovd",
+      "loldrivers",
+      "ioctl",
+      "smbus",
+      "dacl"
+    ],
+    "links": [
+      {
+        "label": "Fluid Attacks 권고 peppers",
+        "url": "https://fluidattacks.com/advisories/peppers"
+      },
+      {
+        "label": "LOLDrivers 항목",
+        "url": "https://github.com/magicsword-io/LOLDrivers/blob/main/yaml/de365e80-45cb-48fb-af6e-0a96a5ad7777.yaml"
+      },
+      {
+        "label": "NVD",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-8146"
+      },
+      {
+        "label": "CVE.org",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-8146"
+      }
+    ],
+    "history": [],
+    "detail": {
+      "rootCause": "CtiIo64.sys는 IoCreateDevice(또는 보안 설명자 없이 IoCreateDeviceSecure를 쓰지 않는 방식)로 디바이스 객체를 만들어, 기본 보안 설명자 아래 일반 사용자도 CreateFile로 핸들을 열 수 있다. IOCTL 핸들러는 입력 버퍼의 SMBus 슬레이브 주소, 명령, 데이터를 검증 없이 SMBus 호스트 컨트롤러 I/O로 실행한다. 즉 '하드웨어 버스 접근은 관리자 이상'이라는 경계가 디바이스 ACL에도 IOCTL 인자 검증에도 없다(CWE-782, 접근 제어 부족한 IOCTL 노출). 권고 설명상 임의 물리 메모리, MSR 접근은 언급되지 않아 영향은 SMBus 장치 범위로 한정된다.",
+      "trigger": "로컬, 일반 사용자. 드라이버가 로드돼 있거나, BYOVD 시나리오라면 공격자가 관리자 권한으로 직접 로드.",
+      "exploitation": "SMBus 장치 정보 노출과 SMBus 소비자(팬, 센서, 메모리 SPD 관련 펌웨어) 교란까지가 공개된 범위다. 커널 코드 실행이나 EDR 무력화로 이어진다는 공개 근거는 없어 BYOVD 가치는 제한적이다. PoC 공개 여부는 확인 못 함.",
+      "patch": "공개 자료에서 수정 버전을 확인하지 못했다. 필요 없으면 TT RGB PLUS 제거, Microsoft 취약 드라이버 차단 목록(HVCI, WDAC)이나 LOLDrivers 해시 기반 차단 적용.",
+      "detection": "Sysmon 6(드라이버 로드)에서 CtiIo64.sys 로드, Microsoft-Windows-Kernel-PnP와 서비스 생성(System 7045) 이벤트. LOLDrivers YAML의 해시로 매칭. 일반 사용자 프로세스가 \\\\.\\ 디바이스 핸들을 여는 건 Microsoft-Windows-Kernel-File ETW(Create 이벤트)로 관찰 가능.",
+      "code": [
+        {
+          "kind": "vuln",
+          "label": "재구성, 실제 소스 아님 (권고 설명 기반)",
+          "lang": "c",
+          "code": "IoCreateDevice(drv, 0, &name, FILE_DEVICE_UNKNOWN, 0, FALSE, &dev); // 제한 DACL 없음\n...\ncase IOCTL_SMBUS_XFER:\n  in = Irp->AssociatedIrp.SystemBuffer;\n  SmbusTransact(in->SlaveAddr, in->Cmd, in->Data); // 주소 검증 없음"
+        },
+        {
+          "kind": "fix",
+          "label": "재구성, 실제 소스 아님 (수정 방향)",
+          "lang": "c",
+          "code": "IoCreateDeviceSecure(drv, 0, &name, FILE_DEVICE_UNKNOWN, 0, FALSE,\n    &SDDL_DEVOBJ_SYS_ALL_ADM_ALL, &guid, &dev); // SYSTEM, 관리자만\n...\nif (!IsAllowedSlave(in->SlaveAddr)) return STATUS_ACCESS_DENIED; // 허용 장치만"
         }
       ]
     },

@@ -190,5 +190,11 @@
     "note": "CISA 12/03 KEV 1건(kev-data repo는 11/30판, CVE 레코드 ADP로 확인): Acronis Backup cPanel, Plesk 플러그인 인가 결함 정보 노출. TeamViewer 15.84 일괄 수정(TV_Audio.sys IOCTL 임의 커널 쓰기 LPE, 서비스 IPC 로그 경로 LPE, 뷰어 프레임 디코더 OOB 쓰기, Linux 파일 전송 심볼릭 링크). Veeam B&R 13.1.2 무인증 EM 썸프린트 신뢰 관리자 획득과 역직렬화, Synology MailPlus CVSS 10 인가 결함, Zimbra iCalendar RESOURCE 저장형 XSS. Salt Windows 루프백 이벤트 버스 무인증(실제 diff). IDM, FDM MotW 미기록은 과장 점검.",
     "count": 12,
     "deepDive": null
+  },
+  {
+    "date": "2026-12-05",
+    "note": "CISA 12/04 KEV 3건: Azure API Management Classic 인가 결함(서비스 측 수정, 시크릿 교체 필요), PingIDM 정책 검증 스크립트 실행과 객체 복사 필드 ACL 우회(업그레이드 후 설정 갱신 필요). VLC 3.0.22 CEA-708 자막 스크롤 힙 OOB 쓰기, 언더라이트 2건(실제 diff), HP Realtek 오디오 패키지 Fortemedia APO 서비스 LPE 3건. Thermaltake CtiIo64.sys DACL 없는 SMBus IOCTL, FreeRDP 3.33.1 Windows 클립보드 미초기화 free(실제 diff), Arq Backup 설정 파일 ACL로 로컬 API 키 유출.",
+    "count": 9,
+    "deepDive": null
   }
 ]
