@@ -8472,10 +8472,10 @@
   {
     "cve": "CVE-2026-136858",
     "date": "2026-12-03",
-    "grade": "orange",
+    "grade": "red",
     "title": "JetBrains TeamCity 에이전트 등록 인증 우회로 인가된 빌드 에이전트 탈취",
     "product": "JetBrains TeamCity 2026.3, 2026.2.3, 2026.1.7 미만 (온프레미스)",
-    "summary": "TeamCity 서버가 빌드 에이전트 등록 과정에서 이미 인가된 에이전트의 신원을 제대로 검증하지 않아, 공격자가 그 에이전트를 가로챌 수 있어. 빌드 에이전트를 쥐면 빌드 작업에 전달되는 비밀값과 산출물에 손댈 수 있어 공급망 위험이 커. 공개 PoC, 악용 보고 없음(TeamCity는 과거 CVE-2023-42793, CVE-2024-27198이 대규모 악용된 전력이 있어).",
+    "summary": "TeamCity 서버가 빌드 에이전트 등록 과정에서 이미 인가된 에이전트의 신원을 제대로 검증하지 않아, 공격자가 그 에이전트를 가로챌 수 있어. 공개 하루 만에 인터넷에서 인가된 에이전트를 사칭하려는 공격 시도가 관측됐다는 보도가 나왔어(성공한 침해 사례와 CISA KEV 등재는 아직 확인 못 함). 빌드 에이전트를 쥐면 빌드 비밀값과 산출물에 손댈 수 있어 공급망 위험이 커.",
     "cvss": 9.1,
     "kev": false,
     "poc": false,
@@ -8485,12 +8485,21 @@
       "authentication-bypass",
       "teamcity",
       "jetbrains",
-      "cwe-639"
+      "cwe-639",
+      "in-the-wild"
     ],
     "links": [
       {
         "label": "JetBrains 보안 수정 목록",
         "url": "https://www.jetbrains.com/privacy-security/issues-fixed/"
+      },
+      {
+        "label": "SecurityWeek 악용 보도",
+        "url": "https://www.securityweek.com/jetbrains-teamcity-vulnerability-exploited-one-day-after-disclosure/"
+      },
+      {
+        "label": "Security Affairs 악용 보도",
+        "url": "https://securityaffairs.com/204721/hacking/hackers-exploit-critical-jetbrains-teamcity-flaw-one-day-after-disclosure.html"
       },
       {
         "label": "NVD",
@@ -8501,11 +8510,16 @@
         "url": "https://www.cve.org/CVERecord?id=CVE-2026-136858"
       }
     ],
-    "history": [],
+    "history": [
+      {
+        "date": "2026-12-06",
+        "note": "공개 하루 만에 인가된 빌드 에이전트 사칭 공격 시도 관측 보도. orange에서 red로 상향. CISA KEV 미등재, 침해 성공 사례 미확인."
+      }
+    ],
     "detail": {
       "rootCause": "CWE-639(사용자가 제어하는 키를 통한 인가 우회)로 분류돼 있어. 에이전트 등록 요청에서 에이전트를 식별하는 값(에이전트 이름, ID 또는 인증 토큰 계열)을 서버가 요청자가 실제로 그 에이전트를 소유하는지 확인하지 않고 받아들여, 기존에 인가된 에이전트 레코드에 공격자 연결을 묶을 수 있는 구조로 보여(구체 필드는 공개 안 됨, 추정).",
       "trigger": "원격. TeamCity 서버의 에이전트 등록 엔드포인트에 도달 가능해야 해. 인증 필요 여부는 '인증 우회'라는 표현상 불필요로 보이나 세부 확인 못 함.",
-      "exploitation": "인가된 에이전트를 탈취하면 그 에이전트에 배정되는 빌드를 받아 빌드 파라미터의 비밀값(배포 키, 토큰)을 읽거나 산출물을 변조할 수 있어(개념 수준).",
+      "exploitation": "실제 악용 시도 관측(공개 다음 날, SecurityWeek, Security Affairs 보도). 공개 PoC 저장소는 확인 못 함. 인가된 에이전트를 탈취하면 그 에이전트에 배정되는 빌드를 받아 빌드 파라미터의 비밀값(배포 키, 토큰)을 읽거나 산출물을 변조할 수 있어(개념 수준).",
       "patch": "2026.3, 2026.2.3, 2026.1.7로 수정. JetBrains 보안 수정 목록 외 세부 비공개. 인터넷에 노출된 서버는 우선 패치.",
       "detection": "공개 지표 없음. TeamCity 서버 로그(teamcity-server.log, teamcity-agents 관련 로그)에서 같은 에이전트 이름이 다른 IP에서 재등록되는 기록이 단서(추정).",
       "code": [
@@ -10540,6 +10554,278 @@
     "deepDive": null
   },
   {
+    "cve": "CVE-2026-145489",
+    "date": "2026-12-06",
+    "grade": "orange",
+    "title": "tar-fs 중첩 심볼릭 링크와 .. 조합으로 추출 디렉터리 탈출",
+    "product": "tar-fs (npm) 2.1.6 미만, 3.x 3.1.4 미만",
+    "summary": "tar-fs가 링크 대상 경로를 문자열로만 검사해서, 앞 엔트리가 만든 심볼릭 링크를 뒤 엔트리의 .. 경로가 통과하면 OS는 실제 부모 기준으로 해석해 추출 디렉터리 밖으로 나가. 악성 tarball 하나로 대상 밖 파일 쓰기, 읽기가 가능해. 의존성으로 널리 깔린 패키지라 영향 범위가 커. 공개 PoC 확인 못 함.",
+    "cvss": 6.5,
+    "kev": false,
+    "poc": false,
+    "tags": [
+      "npm",
+      "nodejs",
+      "path-traversal",
+      "symlink",
+      "archive",
+      "supply-chain",
+      "cwe-59"
+    ],
+    "links": [
+      {
+        "label": "tar-fs 커밋 1a39c7d",
+        "url": "https://github.com/mafintosh/tar-fs/commit/1a39c7dcaa88d595f3d14e8c56eddc890af2cc8c"
+      },
+      {
+        "label": "tar-fs 커밋 85e0ebb (2.x 백포트)",
+        "url": "https://github.com/mafintosh/tar-fs/commit/85e0ebb886219d7c38a5eca7bf33d21d8e3189d2"
+      },
+      {
+        "label": "VulnCheck 권고",
+        "url": "https://www.vulncheck.com/advisories/tar-fs-before-2.1.6-and-3-x-before-3.1.4-symlink-validation-bypass-via-nested-symlinks"
+      },
+      {
+        "label": "NVD",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-145489"
+      },
+      {
+        "label": "CVE.org",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-145489"
+      }
+    ],
+    "history": [],
+    "detail": {
+      "rootCause": "CWE-59(링크 따라가기). extract()의 onsymlink()는 path.resolve(path.dirname(name), header.linkname)으로 링크 대상을 '어휘적으로' 계산해 inCwd()로 검사했어. 그런데 OS는 a/../b를 해석할 때 a가 심볼릭 링크면 a의 실제 대상의 부모로 올라가. 즉 검사기는 경로 문자열을, 커널은 실제 파일 시스템을 보는 불일치(TOCTOU라기보다 의미 불일치)가 깨진 불변식이야. 디렉터리 엔트리도 이미 존재하는 심볼릭 링크를 통해 mkdir, chmod를 수행해서 같은 계열 탈출이 가능했어. 하드링크는 cwd 자체가 심볼릭 링크 뒤에 있는 경우 realpath 비교가 어긋났어.",
+      "trigger": "사용자 상호작용 또는 자동 처리: 공격자가 만든 tarball을 tar-fs로 추출하는 모든 경로(패키지 설치 도구, 컨테이너 이미지 레이어 처리, 업로드 아카이브 처리). Windows에서는 심볼릭 링크 엔트리를 건너뛰어(win32면 next()) 영향이 사실상 Unix 계열에 한정돼.",
+      "exploitation": "이론상 가능. 추출 디렉터리 밖에 링크를 만들고 그 링크를 통해 파일을 쓰면 추출 프로세스 권한으로 설정 파일, 스크립트 덮어쓰기까지 가능(개념 수준). 공개 PoC, 악용 보고 없음.",
+      "patch": "3.1.4, 2.1.6. 1a39c7d에서 validPath()를 도입해 엔트리 이름은 .. 금지(DOTDOT_NONE), 심볼릭 링크 대상은 검증 모드에서 선행 .. 만 허용(DOTDOT_LEADING), 하드링크 대상은 .. 금지. 디렉터리 엔트리는 lstat로 기존 심볼릭 링크면 unlink 후 mkdir. 하드링크는 realpath(cwd)를 루트로 비교. 검사 순서도 unlink 이후가 아니라 검증 후 unlink, symlink로 바꿨어.",
+      "detection": "공개 지표 없음. 추출 대상 디렉터리 밖의 새 심볼릭 링크, 빌드 에이전트나 CI에서 node 프로세스가 홈 디렉터리, /etc 아래에 파일을 쓰는 이벤트(Linux auditd, Sysmon for Linux 11)가 단서.",
+      "code": [
+        {
+          "kind": "vuln",
+          "label": "mafintosh/tar-fs 커밋 1a39c7d 이전 onsymlink() 발췌",
+          "lang": "javascript",
+          "code": "xfs.unlink(name, function () {\n  const dst = path.resolve(path.dirname(name), header.linkname) // 어휘적 해석\n  if (!inCwd(dst) && (validateSymLinks || opts.strip)) return next(err)\n  // a/../b 에서 a가 링크면 OS는 실제 부모로 올라감: 검사와 해석이 어긋남\n  validateNotSymlink(xfs, dst, cwd, ...)"
+        },
+        {
+          "kind": "fix",
+          "label": "mafintosh/tar-fs 커밋 1a39c7d 발췌",
+          "lang": "javascript",
+          "code": "// .. 는 선행 접두사로만 허용 (../../a 는 되고 a/../b 는 거부)\nif (!validPath(header.linkname, (validateSymLinks || opts.strip) ? DOTDOT_LEADING : DOTDOT_ANY))\n  return next(new Error(name + ' is not a valid symlink'))\n// 디렉터리: 기존 심볼릭 링크를 통해 mkdir, chmod 하지 않음\nif (!err && st.isSymbolicLink()) return xfs.unlink(name, onmkdir)"
+        }
+      ]
+    },
+    "deepDive": null
+  },
+  {
+    "cve": "CVE-2026-145552",
+    "date": "2026-12-06",
+    "grade": "green",
+    "title": "ProFTPD 익명 로그인 거부 뒤 남은 chroot_path로 DefaultRoot 감금 탈출",
+    "product": "ProFTPD 1.3.9f 이하, 1.3.10rc1 ~ rc6",
+    "summary": "익명 로그인이 거부돼도 setup_env()가 세팅한 session.chroot_path가 정리되지 않아, 같은 제어 연결에서 일반 계정으로 다시 USER/PASS를 하면 DefaultRoot 해석이 '이미 chroot됨'으로 오판해 감금이 안 걸려. 유효한 일반 계정이 있으면 DenyAll로 막은 디렉터리까지 OS 권한 범위에서 읽고 쓸 수 있어. 공개 PoC 확인 못 함.",
+    "cvss": 6.8,
+    "kev": false,
+    "poc": false,
+    "tags": [
+      "proftpd",
+      "ftp",
+      "chroot",
+      "state-confusion",
+      "access-control",
+      "cwe-459"
+    ],
+    "links": [
+      {
+        "label": "proftpd 커밋 695a8cd",
+        "url": "https://github.com/proftpd/proftpd/commit/695a8cd7fd68746ecc4bc4aa38ea92c2f3312217"
+      },
+      {
+        "label": "proftpd 커밋 f39d3d7 (1.3.9 백포트)",
+        "url": "https://github.com/proftpd/proftpd/commit/f39d3d711edc135843692f0634645eafe747900b"
+      },
+      {
+        "label": "proftpd PR 2535",
+        "url": "https://github.com/proftpd/proftpd/pull/2535"
+      },
+      {
+        "label": "VulnCheck 권고",
+        "url": "https://www.vulncheck.com/advisories/proftpd-through-1.3-9f-and-1.3-10rc6-defaultroot-and-limit-bypass-via-mod-auth-c"
+      },
+      {
+        "label": "NVD",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-145552"
+      },
+      {
+        "label": "CVE.org",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-145552"
+      }
+    ],
+    "history": [],
+    "detail": {
+      "rootCause": "CWE-459(불완전한 정리). modules/mod_auth.c의 setup_env()는 <Anonymous> 블록 처리 중 session.chroot_path, session.anon_config 같은 세션 전역 상태를 채우는데, 이후 Limit 검사로 익명 로그인이 거부돼 auth_failure로 빠질 때 user, group만 지우고 chroot_path, anon_config, login_uid/gid는 남겨 뒀어. 같은 연결의 다음 로그인에서 get_default_root()와 chroot 경로 판단이 이 남은 값을 '이미 감금 상태'로 읽어 DefaultRoot를 적용하지 않고, <Limit> 설정이 붙은 dir_config도 어긋나. 인증 실패 경로의 상태 리셋 누락이라는 고전적인 상태 머신 버그야.",
+      "trigger": "원격, 유효한 일반 계정 필요. 서버에 <Anonymous> 섹션과 DefaultRoot가 함께 설정돼 있어야 의미가 있어. 같은 제어 연결에서 익명 로그인 실패 후 재로그인.",
+      "exploitation": "이론상 가능, PoC 미확인. 결과는 chroot 밖 파일 시스템 접근(해당 계정의 OS 권한 한도)으로, 권한 상승 자체는 아니야. 공용 FTP에서 다른 사용자 홈 열람 정도가 현실적인 영향.",
+      "patch": "695a8cd(1.3.10 계열), f39d3d7(1.3.9 백포트). auth_failure에서 chroot_path, login_uid, login_gid, anon_config, dir_config, anon_user를 모두 초기화하고, get_default_root()에서 DefaultRoot를 해석하는 순간 chroot_path를 NULL로 강제해 이중으로 막았어. mod_sftp의 인증 실패 경로도 같이 수정됐어.",
+      "detection": "ProFTPD 로그에서 같은 세션 ID로 'ANON ... Login failed: Limit access denies login' 직후 일반 계정 로그인 성공이 이어지는 패턴. 이후 TransferLog에 홈 밖 절대 경로 전송.",
+      "code": [
+        {
+          "kind": "vuln",
+          "label": "proftpd/proftpd 커밋 695a8cd 이전 mod_auth.c auth_failure 발췌",
+          "lang": "c",
+          "code": "auth_failure:\n  reset_authenticated_without_pass(cmd);\n  session.user = session.user_homedir = session.group = NULL;\n  session.gids = session.groups = NULL;\n  session.wtmp_log = FALSE;\n  /* chroot_path, anon_config 는 그대로 남음 -> 다음 로그인이 감금 생략 */"
+        },
+        {
+          "kind": "fix",
+          "label": "proftpd/proftpd 커밋 695a8cd 발췌",
+          "lang": "c",
+          "code": "  session.chroot_path = NULL;               /* 실패 시 세션 상태 전부 리셋 */\n  session.login_uid = 0;\n  session.login_gid = 0;\n  session.anon_config = session.dir_config = NULL;\n  session.anon_user = NULL;\n/* get_default_root(): DefaultRoot 해석 시점엔 chroot 전이므로 */\n  session.chroot_path = NULL;"
+        }
+      ]
+    },
+    "deepDive": null
+  },
+  {
+    "cve": "CVE-2026-145576",
+    "date": "2026-12-06",
+    "grade": "green",
+    "title": "SQLite zipfile 확장, 파일 이름 내 NUL로 길이 불일치, 힙 최대 64KiB 과다 읽기",
+    "product": "SQLite 3.23.0 이상 3.53.2 미만 (zipfile 확장 사용 시)",
+    "summary": "zipfile 가상 테이블이 ZIP 엔트리 파일 이름을 sqlite3_mprintf(\"%.*s\")로 복사해서, 이름 중간에 NUL이 있으면 실제 할당은 짧아지는데 기록된 길이 nFile은 그대로 남아. 이후 아카이브를 수정해 커밋하면 zipfileSerializeCDS()가 nFile만큼 복사하면서 인접 힙을 최대 64KiB 새 아카이브에 담아. 공개 PoC 있음.",
+    "cvss": 3.3,
+    "kev": false,
+    "poc": true,
+    "tags": [
+      "sqlite",
+      "zip",
+      "heap-over-read",
+      "info-leak",
+      "length-mismatch",
+      "cwe-126"
+    ],
+    "links": [
+      {
+        "label": "SQLite 커밋 1cd9eb3 (GitHub 미러)",
+        "url": "https://github.com/sqlite/sqlite/commit/1cd9eb3811e48f7e01474608500b789e5b8bf6bc"
+      },
+      {
+        "label": "SQLite 버그 리포트",
+        "url": "https://sqlite.org/bugs/info/2026-05-31T11:43:05Z"
+      },
+      {
+        "label": "SQLite 3.53.2 릴리스 노트",
+        "url": "https://sqlite.org/releaselog/3_53_2.html"
+      },
+      {
+        "label": "공개 PoC 저장소",
+        "url": "https://github.com/Rat5ak/sqlite-zipfile-nul-infoleak"
+      },
+      {
+        "label": "NVD",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-145576"
+      },
+      {
+        "label": "CVE.org",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-145576"
+      }
+    ],
+    "history": [],
+    "detail": {
+      "rootCause": "CWE-126(버퍼 과다 읽기). ext/misc/zipfile.c의 zipfileGetEntry()는 중앙 디렉터리의 파일 이름(길이 nFile)을 sqlite3_mprintf(\"%.*s\", nFile, aRead)로 C 문자열로 만들었는데, %.*s는 NUL을 만나면 멈춰서 할당 크기가 NUL 위치까지로 줄어. 반면 엔트리 구조체의 cds.nFile은 원래 값이라, 직렬화 시 zipfileSerializeCDS()가 짧은 버퍼에서 nFile(16비트, 최대 65535)바이트를 memcpy해 할당 경계를 넘어 읽어. '문자열 길이'와 '바이트 길이' 두 진실이 공존한 게 깨진 불변식이야.",
+      "trigger": "공격자 ZIP을 zipfile 가상 테이블로 열고 수정, 커밋하는 앱(sqlite3 CLI의 .archive -z, zipfile 확장을 쓰는 도구). 읽기만 하면 유출이 새 아카이브로 나오지 않아.",
+      "exploitation": "PoC 공개. 다시 써진 ZIP 안에 인접 힙 바이트가 담겨 정보 노출. 쓰기 프리미티브는 아니야.",
+      "patch": "3.53.2. 1cd9eb3에서 mprintf 대신 sqlite3_malloc64(nFile+1) 후 memcpy로 nFile바이트 전체를 복사하고 끝에 NUL을 붙여, 버퍼 크기와 nFile을 일치시켰어.",
+      "detection": "OS 지표 없음. 앱이 생성한 ZIP의 파일 이름 필드에 NUL과 비정상 바이너리가 섞였는지 검사하는 정도.",
+      "code": [
+        {
+          "kind": "vuln",
+          "label": "sqlite/sqlite 커밋 1cd9eb3 이전 zipfile.c 발췌",
+          "lang": "c",
+          "code": "/* %.*s 는 NUL에서 멈춤: 할당 크기 < nFile 가능 */\npNew->cds.zFile = sqlite3_mprintf(\"%.*s\", nFile, aRead);\n/* cds.nFile 은 원래 길이 그대로 -> 직렬화 때 nFile 바이트 memcpy */"
+        },
+        {
+          "kind": "fix",
+          "label": "sqlite/sqlite 커밋 1cd9eb3 발췌",
+          "lang": "c",
+          "code": "pNew->cds.zFile = sqlite3_malloc64(nFile+1);\nif( pNew->cds.zFile!=0 ){\n  memcpy(pNew->cds.zFile, aRead, nFile);  /* NUL 포함 전체 바이트 복사 */\n  pNew->cds.zFile[nFile] = 0;\n}"
+        }
+      ]
+    },
+    "deepDive": null
+  },
+  {
+    "cve": "CVE-2026-145577",
+    "date": "2026-12-06",
+    "grade": "green",
+    "title": "SQLite xfer 최적화가 authorizer 검사를 건너뛰어 금지된 테이블 복사",
+    "product": "SQLite 3.54.0 미만 (sqlite3_set_authorizer 사용 앱)",
+    "summary": "INSERT INTO dst SELECT * FROM src가 스키마 호환이면 SQLite는 행 단위 SELECT를 만들지 않고 b-tree 페이지 수준으로 바로 복사하는 xferOptimization()을 쓰는데, 이 경로가 authorizer의 SQLITE_SELECT, SQLITE_READ 콜백을 한 번도 부르지 않았어. 신뢰 못 할 SQL을 authorizer로 샌드박싱하는 앱에서 읽기 금지 테이블 내용을 다른 테이블로 옮겨 읽을 수 있어. 공개 PoC 있음.",
+    "cvss": 2.5,
+    "kev": false,
+    "poc": true,
+    "tags": [
+      "sqlite",
+      "authorizer",
+      "sandbox-bypass",
+      "fast-path",
+      "cwe-862"
+    ],
+    "links": [
+      {
+        "label": "SQLite 커밋 6ae9949 (GitHub 미러)",
+        "url": "https://github.com/sqlite/sqlite/commit/6ae99493992cd05bcbae9734d6974d2405070593"
+      },
+      {
+        "label": "SQLite 버그 리포트",
+        "url": "https://sqlite.org/bugs/info/2026-05-21T03:31:22Z"
+      },
+      {
+        "label": "SQLite 3.54.0 릴리스 노트",
+        "url": "https://sqlite.org/releaselog/3_54_0.html"
+      },
+      {
+        "label": "공개 PoC 저장소",
+        "url": "https://github.com/Rat5ak/sqlite-authorizer-xfer-poc"
+      },
+      {
+        "label": "VulnCheck 권고",
+        "url": "https://www.vulncheck.com/advisories/sqlite-before-3.54.0-authorizer-bypass-via-insert-into-select-transfer-optimization"
+      },
+      {
+        "label": "NVD",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-145577"
+      },
+      {
+        "label": "CVE.org",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-145577"
+      }
+    ],
+    "history": [],
+    "detail": {
+      "rootCause": "CWE-862(인가 누락). authorizer 콜백은 파서가 SELECT를 코드 생성할 때 sqlite3AuthCheck(SQLITE_SELECT)와 컬럼별 sqlite3AuthReadCol(SQLITE_READ)을 호출하는 방식으로 붙어 있어. 그런데 src/insert.c의 xferOptimization()은 INSERT INTO t1 SELECT * FROM t2를 일반 SELECT 코드 생성 없이 OP_RowData, OP_Insert로 레코드를 통째로 옮기는 빠른 경로라, 읽기 인가 훅이 걸리는 지점을 아예 지나치지 않았어. 최적화 경로가 보안 훅을 우회하는 전형적인 fast-path 버그 클래스야.",
+      "trigger": "공격자가 SQL 문을 넣을 수 있고, 앱이 sqlite3_set_authorizer로 특정 테이블 읽기를 막는 구조여야 해(예: 사용자 SQL을 받는 도구, 브라우저 확장 계열, 플러그인 DB). 쓰기 가능한 스키마 호환 대상 테이블도 필요해.",
+      "exploitation": "PoC 공개. 금지 테이블 행을 허용 테이블로 옮긴 뒤 일반 SELECT로 읽는 정보 노출. 메모리 손상은 아니야.",
+      "patch": "3.54.0. 6ae9949에서 db->xAuth가 등록돼 있으면 xferOptimization() 시작부에서 SQLITE_SELECT와 소스 테이블 모든 컬럼의 SQLITE_READ를 검사하고, 하나라도 거부면 최적화를 포기(return 0)해 일반 경로로 떨어지게 했어. 일반 경로에서는 기존 authorizer가 정상 동작하니 완결적인 수정으로 보여.",
+      "detection": "앱 수준 문제라 OS 지표 없음. 감사 로그에 INSERT INTO ... SELECT * FROM <금지 테이블> 형태의 쿼리가 남는지 확인.",
+      "code": [
+        {
+          "kind": "vuln",
+          "label": "sqlite/sqlite 커밋 6ae9949 이전 insert.c 흐름 요약",
+          "lang": "c",
+          "code": "static int xferOptimization(Parse *pParse, Table *pDest, Select *pSelect, ...){\n  ...\n  if( (db->flags & SQLITE_CountRows)!=0 ) return 0;\n  /* 여기서 바로 레코드 복사 코드 생성: SELECT 코드 생성을 안 거치니\n     SQLITE_SELECT, SQLITE_READ authorizer 콜백이 한 번도 안 불림 */"
+        },
+        {
+          "kind": "fix",
+          "label": "sqlite/sqlite 커밋 6ae9949 발췌",
+          "lang": "c",
+          "code": "#ifndef SQLITE_OMIT_AUTHORIZATION\n  if( db->xAuth ){\n    int iDb = sqlite3SchemaToIndex(db, pSrc->pSchema);\n    if( sqlite3AuthCheck(pParse, SQLITE_SELECT, 0, 0, 0) ) return 0;\n    for(i=0; i<pSrc->nCol; i++){            /* 소스 컬럼마다 READ 검사 */\n      if( sqlite3AuthReadCol(pParse, pSrc->zName, pSrc->aCol[i].zCnName, iDb) )\n        return 0;                            /* 거부면 최적화 포기 */\n    }\n  }\n#endif"
+        }
+      ]
+    },
+    "deepDive": null
+  },
+  {
     "cve": "CVE-2026-19868",
     "date": "2026-11-07",
     "grade": "red",
@@ -10856,6 +11142,60 @@
     "deepDive": null
   },
   {
+    "cve": "CVE-2026-48963",
+    "date": "2026-12-06",
+    "grade": "green",
+    "title": "Apache Solr RuleBasedAuthorizationPlugin 엔드포인트 권한 매핑 오류로 read 권한이 쓰기 수행",
+    "product": "Apache Solr 6.0.0 ~ 9.10.1, 10.0.0",
+    "summary": "RuleBasedAuthorizationPlugin이 몇몇 엔드포인트에 잘못된 미리 정의 권한을 연결해서, 두 가지 경우에 read 권한만 가진 사용자가 쓰기 작업을 하는 엔드포인트를 호출할 수 있었어. read 권한만 있는 역할을 따로 운용하는 배포에서만 영향이 있어. PoC, 악용 보고 없음.",
+    "cvss": null,
+    "kev": false,
+    "poc": false,
+    "tags": [
+      "apache-solr",
+      "authorization",
+      "permission-mapping",
+      "cwe-732"
+    ],
+    "links": [
+      {
+        "label": "Apache Solr 보안 공지 (lists.apache.org)",
+        "url": "https://lists.apache.org/thread/q899sfm3ox0komg8ksjzz71r6f8dmc49"
+      },
+      {
+        "label": "NVD",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-48963"
+      },
+      {
+        "label": "CVE.org",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-48963"
+      }
+    ],
+    "history": [],
+    "detail": {
+      "rootCause": "CWE-732(중요 리소스 권한 잘못 지정). Solr의 RuleBasedAuthorizationPlugin은 각 요청 핸들러가 스스로 신고하는 권한 이름(PermissionNameProvider)을 security.json의 미리 정의 권한(read, update, collection-admin-edit 등)과 대조해 인가해. 일부 엔드포인트가 실제로는 상태를 바꾸는데 read로 신고돼 있어서, 권한 표는 맞게 써도 엔진이 엔드포인트를 잘못 분류한 거야. 어느 두 엔드포인트인지는 공지에 명시되지 않았어.",
+      "trigger": "원격, 인증된 사용자 중 read만 가진 역할. 영향 조건: RuleBasedAuthorizationPlugin 사용, 권한 목록이 미리 정의된 read에 의존, read는 있고 update나 collection-admin-edit는 없는 역할 존재.",
+      "exploitation": "이론상 가능. 읽기 전용 계정으로 일부 쓰기 동작 수행. 범위는 엔드포인트 두 곳에 한정.",
+      "patch": "영향 범위 밖 버전으로 업그레이드(공지는 9.10.1 이후 버전, 10.0.0 이후). 업그레이드가 어려우면 미리 정의 read 대신 path 기반 커스텀 권한으로 읽기 엔드포인트를 명시 나열하는 권한 재구성이 완화책. diff는 확인 못 함.",
+      "detection": "Solr 요청 로그에서 read 역할 사용자의 쓰기성 요청(POST, 관리 핸들러) 확인.",
+      "code": [
+        {
+          "kind": "vuln",
+          "label": "재구성, 실제 소스 아님: 취약한 security.json 구성 예",
+          "lang": "json",
+          "code": "\"permissions\": [\n  {\"name\": \"read\",   \"role\": \"reader\"},  // 미리 정의 read에 의존\n  {\"name\": \"update\", \"role\": \"writer\"}\n]\n// 일부 쓰기 엔드포인트가 내부적으로 read로 분류돼 reader도 통과"
+        },
+        {
+          "kind": "fix",
+          "label": "재구성, 실제 소스 아님: 업그레이드 전 완화 방향",
+          "lang": "json",
+          "code": "\"permissions\": [\n  {\"name\": \"reader-paths\", \"collection\": \"*\",\n   \"path\": [\"/select\", \"/get\"], \"role\": \"reader\"}, // 읽기 경로를 명시 나열\n  {\"name\": \"all\", \"role\": \"admin\"}             // 나머지는 기본 거부에 가깝게\n]"
+        }
+      ]
+    },
+    "deepDive": null
+  },
+  {
     "cve": "CVE-2026-5202",
     "date": "2026-12-01",
     "grade": "green",
@@ -10909,6 +11249,139 @@
           "label": "재구성, 실제 소스 아님 (권고 설명 기반)",
           "lang": "cpp",
           "code": "// 로드 중에는 자리표시자만, 실제 fetch는 동의 뒤\nif (linkUpdateMode == ALWAYS || askUserUpdateLinks())\n    for (auto& link : doc.externalLinks()) link.fetch();"
+        }
+      ]
+    },
+    "deepDive": null
+  },
+  {
+    "cve": "CVE-2026-58072",
+    "date": "2026-12-06",
+    "grade": "red",
+    "title": "Veeam Service Provider Console 경로 조작 임의 파일 쓰기에서 RCE, 악용 확인",
+    "product": "Veeam Service Provider Console 9.3 미만",
+    "summary": "인증된 사용자가 VSPC 관리 서버에 임의 경로로 파일을 쓸 수 있어 원격 코드 실행으로 이어지는 경로 조작 취약점이야. CVE-2026-58073과 함께 8월 9.3에서 패치됐고, 캐나다 사이버보안센터가 실제 악용을 경고했어. CISA KEV 미등재, 공개 PoC 확인 못 함.",
+    "cvss": 9.0,
+    "kev": false,
+    "poc": false,
+    "tags": [
+      "veeam",
+      "backup",
+      "msp",
+      "path-traversal",
+      "arbitrary-file-write",
+      "in-the-wild",
+      "cwe-22"
+    ],
+    "links": [
+      {
+        "label": "Veeam KB4893",
+        "url": "https://www.veeam.com/kb4893"
+      },
+      {
+        "label": "SecurityWeek In Other News (Veeam 악용)",
+        "url": "https://www.securityweek.com/in-other-news-exploited-veeam-bugs-ai-assisted-linux-hacking-plc2shell-vulnerabilities/"
+      },
+      {
+        "label": "Field Effect 분석",
+        "url": "https://fieldeffect.com/blog/veeam-service-provider-console-vulnerabilities"
+      },
+      {
+        "label": "NVD",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-58072"
+      },
+      {
+        "label": "CVE.org",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-58072"
+      }
+    ],
+    "history": [],
+    "detail": {
+      "rootCause": "CWE-22(경로 조작). VSPC 관리 서버가 클라이언트가 보낸 파일 이름이나 경로를 정규화, 기준 디렉터리 포함 검사 없이 서버 쪽 쓰기 경로에 이어 붙여, ..\\ 같은 구성 요소로 의도한 디렉터리 밖에 파일을 쓸 수 있어. 어느 API(업로드, 로그 수집, 에이전트 패키지 등)인지는 공개 안 됐어. 쓰기 위치를 고를 수 있으면 웹 루트나 서비스가 로드하는 경로에 파일을 놓아 실행으로 바꿀 수 있어서 벤더도 RCE로 분류해.",
+      "trigger": "원격, 낮은 권한의 인증 필요(PR:L), AT:P(공격 전제 조건 있음). 인증은 58073으로 얻은 에이전트 자격 증명으로 채워질 수 있어(추정).",
+      "exploitation": "실제 악용됨(캐나다 사이버보안센터). 임의 파일 쓰기에서 실행 가능한 위치에 파일 배치, 서비스 계정 권한 코드 실행으로 이어지는 흐름(개념 수준).",
+      "patch": "VSPC 9.3(KB4893)에서 수정. diff 비공개. 업그레이드가 유일한 해결책으로 안내돼.",
+      "detection": "VSPC 설치 경로와 IIS 웹 루트 아래 예상 밖 .aspx, .dll 생성(Sysmon 11), w3wp.exe나 VSPC 서비스 아래 cmd.exe, powershell.exe 생성(Sysmon 1, Security 4688). 공개 IoC는 확인 못 함.",
+      "code": [
+        {
+          "kind": "vuln",
+          "label": "재구성, 실제 소스 아님: CWE-22 분류 기반",
+          "lang": "csharp",
+          "code": "var dst = Path.Combine(baseDir, req.FileName); // FileName에 ..\\ 포함 가능\nFile.WriteAllBytes(dst, req.Data);             // baseDir 밖에 쓰기"
+        },
+        {
+          "kind": "fix",
+          "label": "재구성, 실제 소스 아님: 수정 방향",
+          "lang": "csharp",
+          "code": "var dst = Path.GetFullPath(Path.Combine(baseDir, req.FileName));\nif (!dst.StartsWith(Path.GetFullPath(baseDir) + Path.DirectorySeparatorChar))\n    throw new UnauthorizedAccessException(); // 정규화 후 기준 디렉터리 포함 검사\nFile.WriteAllBytes(dst, req.Data);"
+        }
+      ]
+    },
+    "deepDive": null
+  },
+  {
+    "cve": "CVE-2026-58073",
+    "date": "2026-12-06",
+    "grade": "red",
+    "title": "Veeam Service Provider Console 무인증 관리 에이전트 사칭으로 에이전트 자격 증명 탈취, 악용 확인",
+    "product": "Veeam Service Provider Console 9.3 미만 (MSP용 관리 서버)",
+    "summary": "VSPC 서버가 관리 에이전트의 신원을 제대로 확인하지 않아, 인증 없는 공격자가 관리 대상 에이전트를 사칭해 그 에이전트에 연결된 자격 증명을 받아낼 수 있어. 8월(KB4893, 9.3)에 패치된 취약점인데 캐나다 사이버보안센터가 12월 초 실제 악용을 경고했어. CISA KEV에는 아직 미등재, 공개 PoC 확인 못 함.",
+    "cvss": 9.5,
+    "kev": false,
+    "poc": false,
+    "tags": [
+      "veeam",
+      "backup",
+      "msp",
+      "authentication-bypass",
+      "in-the-wild",
+      "cwe-288"
+    ],
+    "links": [
+      {
+        "label": "Veeam KB4893",
+        "url": "https://www.veeam.com/kb4893"
+      },
+      {
+        "label": "SecurityWeek In Other News (Veeam 악용)",
+        "url": "https://www.securityweek.com/in-other-news-exploited-veeam-bugs-ai-assisted-linux-hacking-plc2shell-vulnerabilities/"
+      },
+      {
+        "label": "Field Effect 분석",
+        "url": "https://fieldeffect.com/blog/veeam-service-provider-console-vulnerabilities"
+      },
+      {
+        "label": "Ostorlab 분석",
+        "url": "https://blog.ostorlab.co/veeam-service-provider-console-rce-cve-2026-58073.html"
+      },
+      {
+        "label": "NVD",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-58073"
+      },
+      {
+        "label": "CVE.org",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-58073"
+      }
+    ],
+    "history": [],
+    "detail": {
+      "rootCause": "CWE-288(대체 경로나 채널을 통한 인증 우회). VSPC는 고객사 백업 서버와 엔드포인트에 설치된 관리 에이전트를 원격으로 관리하는데, 에이전트가 서버에 붙는 채널에서 '이 연결이 정말 그 에이전트인가'를 증명하는 단계가 우회 가능했어. 그 결과 공격자가 등록된 에이전트로 행세하면 서버가 그 에이전트용으로 보관하던 자격 증명을 내려준다. 구체 엔드포인트, 메시지 필드는 Veeam이 공개하지 않았어. CVSS 4.0 AC:H로 매겨져 있어 사칭에 추가 조건(대상 에이전트 식별 정보 등)이 필요한 것으로 보여(추정).",
+      "trigger": "원격, 인증 불필요(PR:N). VSPC 서버의 에이전트 연결 포트에 도달 가능해야 해. MSP 구조상 이 포트는 고객 사이트 에이전트가 접속하도록 인터넷에 열린 경우가 많아.",
+      "exploitation": "실제 악용됨(캐나다 사이버보안센터 경고, 12월 초 보도). 에이전트 자격 증명을 얻으면 그 계정 권한으로 관리 대상 고객 환경에 접근할 수 있고, 같은 서버의 CVE-2026-58072(인증 사용자 임의 파일 쓰기에서 RCE)와 이으면 VSPC 서버 자체 장악까지 가는 흐름이 성립해(개념 수준, 실제 공격 체인은 공개 안 됨).",
+      "patch": "VSPC 9.3(2026년 8월, KB4893)에서 수정. diff 비공개. 9.3 미만 전부 영향. 패치 전에 노출됐던 서버는 에이전트, 관리 계정 자격 증명 교체가 필요해(유출 가능성).",
+      "detection": "공개 IoC 확인 못 함. VSPC 서버 로그에서 같은 에이전트 ID가 평소와 다른 IP에서 연결된 기록, 짧은 시간에 여러 에이전트 연결 시도가 단서(추정). 이후 VSPC 서비스 프로세스의 비정상 자식 프로세스(Sysmon 1)와 웹 루트, 설치 경로의 새 파일 생성(Sysmon 11)을 함께 봐.",
+      "code": [
+        {
+          "kind": "vuln",
+          "label": "재구성, 실제 소스 아님: CWE-288 분류 기반, 추정",
+          "lang": "csharp",
+          "code": "var agent = db.FindAgent(msg.AgentId);   // 요청자가 보낸 ID로 조회\nif (agent != null)\n    Send(agent.StoredCredentials);       // 소유 증명 없이 자격 증명 반환"
+        },
+        {
+          "kind": "fix",
+          "label": "재구성, 실제 소스 아님: 수정 방향",
+          "lang": "csharp",
+          "code": "var agent = db.FindAgent(msg.AgentId);\nif (agent == null || !VerifyAgentCert(conn, agent.CertThumbprint))\n    throw new UnauthorizedAccessException(); // 에이전트 인증서로 신원 확인\nSend(agent.StoredCredentials);"
         }
       ]
     },

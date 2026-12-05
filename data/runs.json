@@ -196,5 +196,11 @@
     "note": "CISA 12/04 KEV 3건: Azure API Management Classic 인가 결함(서비스 측 수정, 시크릿 교체 필요), PingIDM 정책 검증 스크립트 실행과 객체 복사 필드 ACL 우회(업그레이드 후 설정 갱신 필요). VLC 3.0.22 CEA-708 자막 스크롤 힙 OOB 쓰기, 언더라이트 2건(실제 diff), HP Realtek 오디오 패키지 Fortemedia APO 서비스 LPE 3건. Thermaltake CtiIo64.sys DACL 없는 SMBus IOCTL, FreeRDP 3.33.1 Windows 클립보드 미초기화 free(실제 diff), Arq Backup 설정 파일 ACL로 로컬 API 키 유출.",
     "count": 9,
     "deepDive": null
+  },
+  {
+    "date": "2026-12-06",
+    "note": "CISA KEV 신규 없음(kev-data 12/04판 이후 갱신 없음). 캐나다 사이버보안센터가 Veeam Service Provider Console CVE-2026-58072(임의 파일 쓰기 RCE), CVE-2026-58073(무인증 에이전트 사칭) 실제 악용 경고(8월 9.3 패치). TeamCity CVE-2026-136858 공개 하루 만에 공격 시도 관측으로 red 상향. tar-fs 중첩 심볼릭 링크 추출 탈출, SQLite xfer 최적화 authorizer 우회와 zipfile NUL 길이 불일치 과다 읽기, ProFTPD 익명 로그인 실패 후 chroot 상태 잔존(모두 실제 diff), Solr read 권한 매핑 오류. OpenMage LTS 미디어 API 파일 쓰기 제로데이 악용은 CVE 미할당이라 브리핑에만.",
+    "count": 7,
+    "deepDive": null
   }
 ]
