@@ -202,5 +202,11 @@
     "note": "CISA KEV 신규 없음(kev-data 12/04판 이후 갱신 없음). 캐나다 사이버보안센터가 Veeam Service Provider Console CVE-2026-58072(임의 파일 쓰기 RCE), CVE-2026-58073(무인증 에이전트 사칭) 실제 악용 경고(8월 9.3 패치). TeamCity CVE-2026-136858 공개 하루 만에 공격 시도 관측으로 red 상향. tar-fs 중첩 심볼릭 링크 추출 탈출, SQLite xfer 최적화 authorizer 우회와 zipfile NUL 길이 불일치 과다 읽기, ProFTPD 익명 로그인 실패 후 chroot 상태 잔존(모두 실제 diff), Solr read 권한 매핑 오류. OpenMage LTS 미디어 API 파일 쓰기 제로데이 악용은 CVE 미할당이라 브리핑에만.",
     "count": 7,
     "deepDive": null
+  },
+  {
+    "date": "2026-12-07",
+    "note": "CISA KEV 신규 없음(kev-data 12/04판 이후 갱신 없음), 주말이라 악용 보고도 없음. pnpm 12 전역 가상 스토어 version 경로 탈출(CVSS 10, 실제 diff), OpenSAML C++ ECP 위조 어설션 SSO 우회, LiteLLM Enterprise 콜백 파라미터 무인증 파일 유출. 연구용으로 Zephyr BBRAM 시스템 콜 offset+size 랩어라운드, less OSC 8 중첩 이스케이프 회귀, gensio mux 길이 언더플로(모두 실제 diff), TF2 SetPropString 고정 512바이트 오버플로.",
+    "count": 7,
+    "deepDive": null
   }
 ]

@@ -10826,6 +10826,385 @@
     "deepDive": null
   },
   {
+    "cve": "CVE-2026-145650",
+    "date": "2026-12-07",
+    "grade": "orange",
+    "title": "pnpm 12 전역 가상 스토어 version 문자열 경로 탈출",
+    "product": "pnpm 12.0.0 이상 12.10.0 미만 (enable-global-virtual-store 사용 시)",
+    "summary": "pnpm 12가 전역 가상 스토어(GVS) 슬롯 경로를 의존성 매니페스트의 version 값으로 조립하면서 그 값을 검증하지 않아, ../ 를 품은 version을 가진 악성 패키지가 스토어 밖에 파일을 쓸 수 있어. git hook 같은 파일을 덮어쓰면 코드 실행으로 이어져. CVSS 10이지만 enable-global-virtual-store가 켜진 경우에만 해당. PoC 공개 보도가 있으나 직접 확인 못 함.",
+    "cvss": 10.0,
+    "kev": false,
+    "poc": false,
+    "tags": [
+      "npm",
+      "pnpm",
+      "rust",
+      "path-traversal",
+      "supply-chain",
+      "cwe-22"
+    ],
+    "links": [
+      {
+        "label": "pnpm 권고 GHSA-jg5c-8mvg-5wph",
+        "url": "https://github.com/pnpm/pnpm/security/advisories/GHSA-jg5c-8mvg-5wph"
+      },
+      {
+        "label": "pnpm PR 16595 (수정)",
+        "url": "https://github.com/pnpm/pnpm/pull/16595"
+      },
+      {
+        "label": "VulnCheck 권고",
+        "url": "https://www.vulncheck.com/advisories/pnpm-from-12.0.0-before-12.10.0-path-traversal-via-global-virtual-store-version"
+      },
+      {
+        "label": "SecurityOnline (PoC 공개 보도)",
+        "url": "https://securityonline.info/cve-2026-145650-pnpm-path-traversal-vulnerability/"
+      },
+      {
+        "label": "NVD",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-145650"
+      },
+      {
+        "label": "CVE.org",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-145650"
+      }
+    ],
+    "history": [],
+    "detail": {
+      "rootCause": "CWE-22. pnpm 12(Rust 재작성판)의 GVS 모드는 패키지 슬롯을 <store>/<name>/<version>/<hash> 형태로 만드는데, 신규 설치나 재해석(fresh, resolving install) 경로에서 version 세그먼트를 레지스트리 메타데이터가 아니라 의존성의 package.json version 필드(explicit_version())에서 그대로 가져왔어. 기존 검사 is_single_gvs_path_component()는 슬래시 포함 여부와 첫 컴포넌트가 Normal인지 정도만 봤고, 슬롯 전체 경로에 대한 포함 검사는 store 루트(package_store_dir) 기준 is_subdir 하나뿐이라 패키지 디렉터리 밖, 다른 패키지 슬롯이나 스토어 구조 밖으로 나가는 경우를 충분히 막지 못했어. 깨진 불변식은 '슬롯 경로는 반드시 <store>/<name>/<유효한 semver>/<hash> 정확히 두 단계'라는 것. 버전 문자열을 신뢰된 식별자로 취급한 게 핵심 결함이야.",
+      "trigger": "공급망: 공격자가 배포한 패키지(직접 또는 전이 의존성)를 enable-global-virtual-store가 켜진 pnpm 12.x로 설치할 때. 사용자 상호작용은 install 실행뿐. 기본값 여부는 공개 자료로 확인 못 함.",
+      "exploitation": "PoC 공개 보도(직접 확인 못 함). 설치 프로세스 권한으로 스토어 밖 임의 위치에 파일 생성, 덮어쓰기가 가능하고, 권고는 .git/hooks 같은 실행되는 파일을 덮어써 다음 git 동작 때 코드 실행으로 이어진다고 설명해(개념 수준). 실제 악용 보고는 없음.",
+      "patch": "12.10.0. PR 16595: explicit_version()에서 is_valid_package_version()을 통과한 version만 쓰도록 필터 추가, is_single_gvs_path_component()를 semver 유효성 검사로 교체, VirtualStoreLayout::is_slot_contained()를 새로 만들어 GVS 모드에서는 슬롯이 해당 패키지 디렉터리 아래 정확히 version/hash 두 컴포넌트인지 확인. SlotPaths 생성 시와 lockfile 검증(validate_virtual_store_slot_containment) 양쪽에서 같은 검사를 쓰도록 통일했어. 임시 완화: enable-global-virtual-store 끄기.",
+      "detection": "공개 지표 없음. 설치 직후 스토어 경로 밖에 새로 생긴 파일, 특히 .git/hooks 아래 변경을 파일 무결성 감시로 보는 게 현실적. lockfile에서 version 필드에 / 나 .. 가 들어간 항목도 단서. Windows라면 Sysmon 11(FileCreate)에서 node/pnpm 프로세스가 .git\\hooks에 쓰는 이벤트.",
+      "code": [
+        {
+          "kind": "vuln",
+          "label": "pnpm/pnpm PR 16595 커밋 c610f49 이전 발췌",
+          "lang": "rust",
+          "code": "// packages.rs: 매니페스트 version을 그대로 슬롯 경로 재료로 사용\nmanifest\n    .and_then(|m| m.get(\"version\"))\n    .and_then(Value::as_str)\n    .map(ToString::to_string)  // 검증 없음\n\n// 포함 검사는 store 루트 기준 하나뿐\nif !is_subdir(layout.package_store_dir(), &layout.slot_dir(key)) { ... }"
+        },
+        {
+          "kind": "fix",
+          "label": "pnpm/pnpm PR 16595 커밋 c610f49 발췌",
+          "lang": "rust",
+          "code": "    .and_then(Value::as_str)\n    .filter(|v| pnpm_package_name::is_valid_package_version(v)) // semver만 허용\n\npub fn is_slot_contained(&self, key: &PackageKey) -> bool {\n    if !is_subdir(&self.package_store_dir, &slot_dir) { return false; }\n    if self.enable_global_virtual_store() {\n        // <store>/<name>/ 아래 정확히 version/hash 두 단계여야 함\n        return is_gvs_slot_contained(&self.package_store_dir, key, &slot_dir);\n    }\n    true\n}"
+        }
+      ]
+    },
+    "deepDive": null
+  },
+  {
+    "cve": "CVE-2026-145672",
+    "date": "2026-12-07",
+    "grade": "orange",
+    "title": "LiteLLM Enterprise 프록시 콜백 파라미터로 무인증 로컬 파일 유출",
+    "product": "BerriAI LiteLLM 1.103.10 미만, 1.104.x 1.104.8 미만, 1.105.x 1.105.6 미만, 1.106.x 1.106.5 미만 (Enterprise 라이선스 프록시)",
+    "summary": "LLM 라우트 요청에 실린 콜백 파라미터(gcs_path_service_account 등)가 프록시가 읽을 로컬 파일 경로를 지정하고, 그 내용을 공격자가 고른 URL로 보내. /proc/self/environ을 빼내면 LITELLM_MASTER_KEY와 공급자 API 키를 얻어 관리자 권한까지 가. Enterprise 라이선스 프록시에만 해당. 공개 PoC, 악용 보고 확인 못 함.",
+    "cvss": 10.0,
+    "kev": false,
+    "poc": false,
+    "tags": [
+      "llm",
+      "ai-gateway",
+      "python",
+      "file-read",
+      "ssrf",
+      "secret-exposure",
+      "cwe-73"
+    ],
+    "links": [
+      {
+        "label": "LiteLLM 권고 GHSA-w4c7-34wj-hqm8",
+        "url": "https://github.com/BerriAI/litellm/security/advisories/GHSA-w4c7-34wj-hqm8"
+      },
+      {
+        "label": "VulnCheck 권고",
+        "url": "https://www.vulncheck.com/advisories/berriai-litellm-before-1.103.10-unauthenticated-file-read-on-enterprise-proxy"
+      },
+      {
+        "label": "NVD",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-145672"
+      },
+      {
+        "label": "CVE.org",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-145672"
+      }
+    ],
+    "history": [],
+    "detail": {
+      "rootCause": "CWE-73(외부에서 파일 경로 제어). LiteLLM은 요청 본문에 로깅, 콜백 설정을 요청 단위로 덮어쓰는 기능이 있는데, GCS 버킷 로거 같은 콜백의 서비스 계정 파일 경로(gcs_path_service_account)까지 요청에서 받아들였어. 콜백은 그 경로의 파일을 읽어 자격 증명으로 쓰고 로그를 공격자 지정 목적지로 보내므로, '서버 설정에서만 오는 값'이어야 할 파일 경로와 전송 목적지가 신뢰 경계 밖 입력이 된 게 깨진 불변식이야. 무인증으로 LLM 라우트에 도달 가능한 구성에서 문제가 돼.",
+      "trigger": "원격, 무인증(권고 기준). Enterprise 라이선스가 활성화된 LiteLLM 프록시에 LLM 라우트 요청을 보낼 수 있으면 됨.",
+      "exploitation": "이론상 가능(공개 PoC 확인 못 함). 프로세스 환경변수 파일을 외부로 유출해 마스터 키, 공급자 API 키를 획득하고, 마스터 키로 관리 API를 써서 프록시 전체를 장악하는 흐름(개념 수준).",
+      "patch": "1.103.10, 1.104.8, 1.105.6, 1.106.5. 수정 diff는 확인 못 함(권고 기준으로 요청 단위 콜백 파라미터에서 파일 경로성 키를 거부하는 방향, 추정). 패치 후에도 노출 가능성이 있었다면 LITELLM_MASTER_KEY와 공급자 키 교체 필요.",
+      "detection": "프록시 접근 로그에서 요청 본문에 gcs_path_service_account 같은 콜백 설정 키가 들어간 요청, 프록시에서 예상 밖 외부 도메인으로 나가는 연결, 공급자 쪽 API 키 사용 이상(낯선 IP)이 단서.",
+      "code": [
+        {
+          "kind": "vuln",
+          "label": "재구성, 실제 소스 아님",
+          "lang": "python",
+          "code": "# 요청 본문의 콜백 설정을 그대로 콜백 인스턴스에 전달\ncb_params = request_body.get(\"metadata\", {})\nlogger = GCSBucketLogger(\n    path_service_account=cb_params.get(\"gcs_path_service_account\"),  # 요청이 파일 경로 결정\n    bucket=cb_params.get(\"gcs_bucket_name\"),                          # 요청이 목적지 결정\n)"
+        },
+        {
+          "kind": "fix",
+          "label": "재구성, 실제 소스 아님",
+          "lang": "python",
+          "code": "FORBIDDEN_DYNAMIC_KEYS = {\"gcs_path_service_account\", ...}\nif FORBIDDEN_DYNAMIC_KEYS & cb_params.keys():\n    raise HTTPException(400, \"callback credential params not allowed per-request\")\n# 자격 증명 경로는 서버 설정(config.yaml, 환경변수)에서만 읽음"
+        }
+      ]
+    },
+    "deepDive": null
+  },
+  {
+    "cve": "CVE-2026-145754",
+    "date": "2026-12-07",
+    "grade": "green",
+    "title": "less -R OSC 8 URI 안 중첩 이스케이프로 필터 우회 (CVE-2022-46663 회귀)",
+    "product": "less 669 이상 713 미만",
+    "summary": "less -R은 안전한 이스케이프 시퀀스만 터미널로 넘기는데, 허용된 OSC 8 하이퍼링크의 URI 필드 안에 다른 이스케이프를 넣으면 그 시퀀스가 원문 그대로 터미널로 나가. 실제 효과는 터미널이 그 시퀀스를 어떻게 처리하느냐에 달려 있어. 상태 머신 파서의 한 전이가 틀려서 생긴 회귀라 파서 버그 공부용으로 좋아. 공개 PoC 확인 못 함.",
+    "cvss": 5.3,
+    "kev": false,
+    "poc": false,
+    "tags": [
+      "terminal",
+      "escape-sequence",
+      "parser",
+      "regression",
+      "linux",
+      "cwe-794"
+    ],
+    "links": [
+      {
+        "label": "gwsw/less 커밋 7590475",
+        "url": "https://github.com/gwsw/less/commit/7590475ba0e060f6812dec1cef00233dcc9a5713"
+      },
+      {
+        "label": "NVD",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-145754"
+      },
+      {
+        "label": "CVE.org",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-145754"
+      }
+    ],
+    "history": [],
+    "detail": {
+      "rootCause": "CWE-794(여러 인스턴스의 불완전한 필터링). line.c의 ansi_step2()는 OSC 시퀀스를 상태 머신으로 파싱하는데, OSC 8 URI 안에서 ESC를 만나고 그 뒤가 백슬래시(ST 종결자)가 아니면 오류로 끝내지 않고 OSC8_URI 또는 OSC_STRING 상태로 되돌아가 ANSI_MID(계속 진행)를 반환했어. 그래서 URI 안에 박힌 두 번째 ESC 시퀀스가 바깥 OSC 8의 일부로 취급돼 통째로 '허용된 시퀀스'로 출력됐어. 깨진 불변식은 '필터를 통과한 바이트열 안에는 검사되지 않은 ESC가 없다'는 것. CVE-2022-46663 수정 이후 OSC 8 지원을 넣으며 생긴 회귀야.",
+      "trigger": "로컬, 사용자 상호작용. 사용자가 공격자가 만든 텍스트(로그, git 출력, 파일)를 less -R로 볼 때. LESS 환경변수에 -R이 들어간 환경(git pager 기본 등)이 흔해.",
+      "exploitation": "이론상 가능. 필터를 통과한 임의 이스케이프 시퀀스가 터미널에 전달돼, 터미널 기능에 따라 화면 위조, 클립보드 쓰기(OSC 52), 창 제목 조작 등으로 이어질 수 있어(개념 수준). 실제 위험도는 터미널 에뮬레이터에 좌우돼.",
+      "patch": "less 713. 커밋 7590475에서 OSC 8 URI 안의 ESC 뒤가 백슬래시가 아니면 OSC_END, ANSI_ERR로 즉시 오류 처리. 즉 URI 안 중첩 이스케이프 자체를 거부. 한 줄 수정이라 완결성은 높아 보이나 다른 OSC 유형의 유사 전이는 이 커밋에서 다루지 않았어.",
+      "detection": "공개 지표 없음. 로그나 저장소 파일에서 ESC ] 8 ; 뒤 URI 안에 0x1B가 다시 나오는 패턴을 grep으로 찾는 정도.",
+      "code": [
+        {
+          "kind": "vuln",
+          "label": "gwsw/less 커밋 7590475 이전 line.c 발췌",
+          "lang": "c",
+          "code": "if (ch == '\\\\')\n\treturn osc_return(pansi, OSC_END, valid_osc_type(...) ? ANSI_END : ANSI_ERR);\n/* ESC 뒤가 백슬래시가 아님: 오류가 아니라 계속 진행 */\nreturn osc_return(pansi, pansi->ostate == OSC8_URI_CSI ? OSC8_URI : OSC_STRING,\n                  ANSI_MID);   // 중첩 시퀀스가 바깥 OSC 8 일부로 통과"
+        },
+        {
+          "kind": "fix",
+          "label": "gwsw/less 커밋 7590475 발췌",
+          "lang": "c",
+          "code": "if (ch == '\\\\')\n\treturn osc_return(pansi, OSC_END, valid_osc_type(...) ? ANSI_END : ANSI_ERR);\n/* ESC not followed by backslash: 중첩 이스케이프는 즉시 오류 */\nreturn osc_return(pansi, OSC_END, ANSI_ERR);"
+        }
+      ]
+    },
+    "deepDive": null
+  },
+  {
+    "cve": "CVE-2026-145755",
+    "date": "2026-12-07",
+    "grade": "orange",
+    "title": "OpenSAML C++ ECP 엔드포인트 위조 SAML 어설션 수용",
+    "product": "OpenSAML C++ 3.3.2 미만, Shibboleth SP (Windows 3.6.1 미만 등)",
+    "summary": "OpenSAML C++가 메시지 처리와 보안(서명 검증) 기능을 조합하는 방식의 결함으로, 기본 활성화된 SAML 2 ECP 엔드포인트에 무인증 공격자가 위조 어설션을 보내면 신뢰된 IdP가 발행한 것처럼 받아들여 세션이 생겨. SOAP 엔드포인트에서도 로그아웃 요청 같은 위조 메시지가 통해. 대학, 연구기관 SSO에서 흔한 구성이라 영향이 커. 공개 PoC, 악용 보고 확인 못 함.",
+    "cvss": 9.1,
+    "kev": false,
+    "poc": false,
+    "tags": [
+      "saml",
+      "sso",
+      "shibboleth",
+      "signature-bypass",
+      "authentication-bypass",
+      "windows",
+      "cwe-347"
+    ],
+    "links": [
+      {
+        "label": "Shibboleth 보안 권고 2026-11-30",
+        "url": "https://shibboleth.net/community/advisories/secadv_20261130.txt"
+      },
+      {
+        "label": "cpp-opensaml 커밋 ba8fb40",
+        "url": "https://codeberg.org/Shibboleth/cpp-opensaml/commit/ba8fb40945176567b50a01c77787f432ddb662cf"
+      },
+      {
+        "label": "Shibboleth announce 메일",
+        "url": "https://shibboleth.net/pipermail/announce/2026-November/000407.html"
+      },
+      {
+        "label": "NVD",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-145755"
+      },
+      {
+        "label": "CVE.org",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-145755"
+      }
+    ],
+    "history": [],
+    "detail": {
+      "rootCause": "CWE-347(서명 검증 부적절). CVE 설명에 따르면 OpenSAML C++가 메시지 디코딩과 보안 정책 규칙(서명, 발행자 신뢰 판단)을 결합하는 방식에 결함이 있어, ECP(PAOS 기반 SAML 2 Enhanced Client/Proxy) 경로로 들어온 응답이 실제로 신뢰된 IdP 키로 서명 검증되지 않았는데도 '인증된 메시지'로 표시됐어. 깨진 불변식은 '세션을 만드는 어설션은 반드시 IdP 메타데이터의 키로 검증된 서명을 가진다'는 것. 어느 정책 규칙, 어느 함수에서 어긋났는지는 수정 커밋(codeberg)을 이 환경에서 직접 받지 못해 확인 못 함.",
+      "trigger": "원격, 무인증. 대상 SP의 ECP 엔드포인트(기본 활성)에 HTTP로 접근 가능하면 충분. SOAP 엔드포인트(백채널 로그아웃 등)도 유사 영향.",
+      "exploitation": "이론상 가능(공개 PoC 확인 못 함). 임의의 신뢰 IdP를 사칭해 공격자가 고른 속성(사용자 ID, 소속 등)을 담은 어설션으로 SP 세션을 만들고, 그 SP가 보호하는 자원의 접근 통제를 우회해(개념 수준).",
+      "patch": "OpenSAML C++ 3.3.2, Windows용 Shibboleth SP 3.6.1(번들 라이브러리 포함). 리눅스 배포판 패키지도 갱신 중(Ubuntu opensaml 3.3.1-4ubuntu0.26.10.1 등). 패치 상세 diff는 확인 못 함. ECP를 쓰지 않는 SP라면 설정에서 ECP 핸들러를 끄는 것이 임시 완화로 보이지만(추정) 권고 원문으로 확인 못 함.",
+      "detection": "공개 지표 확인 못 함. SP 로그(shibd.log, transaction.log)에서 ECP 핸들러(/Shibboleth.sso/SAML2/ECP)로 들어온 세션 생성, 평소 ECP를 쓰지 않는데 그 경로로 생긴 세션, IdP 측 로그에 대응 발행 기록이 없는 세션이 단서.",
+      "code": [
+        {
+          "kind": "vuln",
+          "label": "재구성, 실제 소스 아님 (추정)",
+          "lang": "cpp",
+          "code": "// 디코더가 메시지를 읽은 뒤 보안 정책을 평가\npolicy.evaluate(*msg, &request);\n// 일부 규칙 조합에서 서명 검증 없이 isAuthenticated()가 true가 됨\nif (policy.isAuthenticated()) {\n    createSession(assertion);   // 위조 어설션으로 세션 생성\n}"
+        },
+        {
+          "kind": "fix",
+          "label": "재구성, 실제 소스 아님 (추정)",
+          "lang": "cpp",
+          "code": "policy.evaluate(*msg, &request);\n// 어설션 자체의 서명이 신뢰 IdP 키로 검증됐는지 별도로 요구\nif (!policy.isAuthenticated() || !assertionSignatureVerified(assertion, policy.getIssuerMetadata()))\n    throw SecurityPolicyException(\"unauthenticated assertion\");\ncreateSession(assertion);"
+        }
+      ]
+    },
+    "deepDive": null
+  },
+  {
+    "cve": "CVE-2026-145801",
+    "date": "2026-12-07",
+    "grade": "green",
+    "title": "gensio mux 전송 중 채널 닫기로 길이 언더플로, 힙 64KB 유출",
+    "product": "gensio 2.1.2 ~ 2.8.15, 3.0.0 이상 3.0.5 미만",
+    "summary": "gensio mux에서 원격 피어가 MUX_CLOSE_CHANNEL을 보내면 write_data_len만 0으로 만들고 현재 전송 중인 메시지 길이 cur_msg_len은 남겨둬서, 이후 길이 계산이 언더플로해 최대 64KB 힙 메모리가 피어로 전송된 뒤 assert로 죽어. 원격 무인증 정보 노출과 DoS. 버퍼 회계 변수 두 개 중 하나만 리셋한 상태 불일치 버그야. 공개 PoC 확인 못 함.",
+    "cvss": 8.2,
+    "kev": false,
+    "poc": false,
+    "tags": [
+      "network",
+      "protocol",
+      "integer-underflow",
+      "heap",
+      "info-leak",
+      "dos",
+      "cwe-191"
+    ],
+    "links": [
+      {
+        "label": "gensio 권고 GHSA-wj9x-vf3p-jwx4",
+        "url": "https://github.com/cminyard/gensio/security/advisories/GHSA-wj9x-vf3p-jwx4"
+      },
+      {
+        "label": "gensio 커밋 fb51d16",
+        "url": "https://github.com/cminyard/gensio/commit/fb51d16b01210f25e69324b58562deb0b306b2c4"
+      },
+      {
+        "label": "gensio 3.0.5 릴리스",
+        "url": "https://github.com/cminyard/gensio/releases/tag/v3.0.5"
+      },
+      {
+        "label": "NVD",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-145801"
+      },
+      {
+        "label": "CVE.org",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-145801"
+      }
+    ],
+    "history": [],
+    "detail": {
+      "rootCause": "CWE-191. lib/gensio_mux.c의 채널 송신 상태는 write_data_len(버퍼에 쌓인 송신 데이터 총량)과 cur_msg_len(지금 보내고 있는 메시지 길이) 두 값으로 관리돼. mux_child_read()가 MUX_CLOSE_CHANNEL을 받으면 '더 보내지 않는다'며 write_data_len만 0으로 리셋하고 cur_msg_len은 그대로 둬서, 송신 경로가 남은 길이를 write_data_len - cur_msg_len 식으로 계산할 때 부호 없는 언더플로가 나. 깨진 불변식은 cur_msg_len <= write_data_len. 결과적으로 링 버퍼 밖 힙 내용이 메시지 본문으로 전송돼.",
+      "trigger": "원격, 무인증(mux 연결의 상대 피어). 상대가 읽기를 지연시켜 메시지가 송신 중인 상태를 만든 뒤 채널 닫기를 보내면 됨. gensio mux를 네트워크에 노출한 서비스(ser2net 등 gensio 기반 도구)가 대상.",
+      "exploitation": "이론상 가능. 최대 64KB 힙 메모리 유출 후 assert로 프로세스 종료. 유출 내용에 다른 채널 데이터나 키가 섞일 수 있어(개념 수준). 코드 실행 경로는 공개 자료에 없음.",
+      "patch": "3.0.5 (2.x는 2.8.15까지 영향, 별도 수정판 여부 확인 못 함). 커밋 fb51d16은 close 수신 시 cur_msg_len = 0을 한 줄 추가. 송신 경로 쪽 방어적 검사(언더플로 체크)는 이 커밋에 없음.",
+      "detection": "공개 지표 없음. gensio 기반 데몬의 assert 크래시(core dump, journald의 abort)가 연결 종료 직후 반복되면 단서.",
+      "code": [
+        {
+          "kind": "vuln",
+          "label": "cminyard/gensio 커밋 fb51d16 이전 lib/gensio_mux.c 발췌",
+          "lang": "c",
+          "code": "case MUX_CLOSE_CHANNEL:\n\t...\n\t/* If we receive a close, don't send any more data. */\n\tchan->write_data_len = 0;\n\t/* cur_msg_len은 그대로: 송신 경로에서 길이 언더플로 */\n\tbreak;"
+        },
+        {
+          "kind": "fix",
+          "label": "cminyard/gensio 커밋 fb51d16 발췌",
+          "lang": "c",
+          "code": "\t/* If we receive a close, don't send any more data. */\n\tchan->write_data_len = 0;\n\tchan->cur_msg_len = 0;   // 두 회계 값을 함께 리셋\n\tbreak;"
+        }
+      ]
+    },
+    "deepDive": null
+  },
+  {
+    "cve": "CVE-2026-145832",
+    "date": "2026-12-07",
+    "grade": "green",
+    "title": "TF2 VScript NetProps.SetPropString 512바이트 고정 길이로 엔티티 필드 힙 오버플로",
+    "product": "Valve Team Fortress 2 빌드 26876676 미만 (Source SDK 2013 코드 공유)",
+    "summary": "VScript의 NetProps.SetPropString이 SendProp 문자열의 길이를 실제 필드 크기와 무관하게 DT_MAX_STRING_BUFFERSIZE(512)로 잡아서, 그보다 작은 필드(m_szMaterialVarValue 등)를 넘쳐 쓸 수 있어. 커뮤니티 맵이나 엔티티 명령으로 스크립트를 넣어 클라이언트, 서버에서 힙 누출과 코드 실행이 가능하다고 해. 메타데이터(네트워크 직렬화 길이)를 메모리 레이아웃 길이로 착각한 전형적 버그야. 공개 PoC 확인 못 함(VulnCheck 참조에 스크린샷만).",
+    "cvss": 8.8,
+    "kev": false,
+    "poc": false,
+    "tags": [
+      "game",
+      "scripting",
+      "heap-overflow",
+      "source-engine",
+      "windows",
+      "cwe-131"
+    ],
+    "links": [
+      {
+        "label": "VulnCheck 권고",
+        "url": "https://www.vulncheck.com/advisories/team-fortress-2-before-build-26876676-heap-overflow-via-vscript-netprops-setpropstring"
+      },
+      {
+        "label": "source-sdk-2013 netpropmanager.cpp",
+        "url": "https://github.com/ValveSoftware/source-sdk-2013/blob/c98767b329f07c086281d787cc0e1c4d9a6b1410/src/game/server/netpropmanager.cpp#L305"
+      },
+      {
+        "label": "source-sdk-2013 MaterialModifyControl.cpp",
+        "url": "https://github.com/ValveSoftware/source-sdk-2013/blob/c98767b329f07c086281d787cc0e1c4d9a6b1410/src/game/server/MaterialModifyControl.cpp#L16"
+      },
+      {
+        "label": "NVD",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-145832"
+      },
+      {
+        "label": "CVE.org",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-145832"
+      }
+    ],
+    "history": [],
+    "detail": {
+      "rootCause": "CWE-131(버퍼 크기 계산 오류). src/game/server/netpropmanager.cpp에서 프로퍼티 정보를 SendProp(네트워크 테이블) 기준으로 구성할 때 문자열 타입이면 propInfo.m_nPropLen = DT_MAX_STRING_BUFFERSIZE로 고정해. 이 값은 네트워크 직렬화 상한(512)이지 엔티티 클래스 안 char 배열의 실제 크기가 아니야. 예를 들어 CMaterialModifyControl의 m_szMaterialVarValue는 MATERIAL_MODIFY_STRING_SIZE(255) 기반 배열인데, SetPropString이 m_nPropLen까지 복사하면 객체 뒤쪽 필드와 인접 힙을 덮어. 반대로 datamap(typedescription_t) 경로는 fieldSizeInBytes를 알 수 있어서, 같은 API가 경로에 따라 다른 크기 근거를 쓰는 불일치가 깨진 불변식이야.",
+      "trigger": "원격, 사용자 상호작용. 피해자가 악성 VScript가 들어 있는 커뮤니티 맵을 받거나 그런 서버에 접속할 때. 서버 측은 맵, 엔티티 입력으로 스크립트가 실행되는 경우.",
+      "exploitation": "이론상 가능(공개 PoC 확인 못 함). 길이 초과 쓰기로 엔티티 객체 뒤 필드와 인접 힙 손상, 문자열 필드 읽기로 힙 데이터 누출, 이 둘을 엮어 코드 실행까지 간다고 권고가 기술(개념 수준).",
+      "patch": "TF2 빌드 26876676에서 수정(바이너리 업데이트, Steam 자동 업데이트). 공개 SDK의 수정 diff는 확인 못 함. 같은 엔진, VScript를 쓰는 다른 Source 게임(커뮤니티 서버 포함)의 영향 여부도 확인 못 함.",
+      "detection": "공개 지표 없음. 클라이언트 크래시 덤프가 특정 커뮤니티 맵 로딩 직후 반복되는지, 맵 BSP 안 포함된 .nut 스크립트에서 SetPropString 사용을 정적으로 찾는 정도.",
+      "code": [
+        {
+          "kind": "vuln",
+          "label": "ValveSoftware/source-sdk-2013 c98767b netpropmanager.cpp 발췌",
+          "lang": "cpp",
+          "code": "propInfo.m_bIsSendProp = true;\npropInfo.m_eType       = ePropType;\n...\nif ( propInfo.m_eType == Type_String )\n\tpropInfo.m_nPropLen = DT_MAX_STRING_BUFFERSIZE; // 512, 실제 필드 크기 아님\n\n// MaterialModifyControl.cpp: #define MATERIAL_MODIFY_STRING_SIZE 255"
+        },
+        {
+          "kind": "fix",
+          "label": "재구성, 실제 소스 아님",
+          "lang": "cpp",
+          "code": "if ( propInfo.m_eType == Type_String ) {\n\t// 데이터맵에서 실제 바이트 크기를 구해 더 작은 값을 사용\n\tint nField = GetFieldSizeInBytes( pEntity, pszProp );\n\tpropInfo.m_nPropLen = MIN( nField, DT_MAX_STRING_BUFFERSIZE );\n}\n// SetPropString은 m_nPropLen - 1까지만 복사하고 NUL 종료"
+        }
+      ]
+    },
+    "deepDive": null
+  },
+  {
     "cve": "CVE-2026-19868",
     "date": "2026-11-07",
     "grade": "red",
@@ -12675,6 +13054,72 @@
       "exploitation": "Oracle 분류상 서버 장악(takeover)과 범위 변경(S:C)까지 가능. 공개 PoC, 악용 보고 없음. WebLogic은 과거 패치 공개 후 diff 분석으로 수일에서 수주 내 익스플로잇이 나온 이력이 많아.",
       "patch": "Oracle 2026년 11월 CSPU 패치. 세부 변경 내용은 비공개. 임시로는 WebLogic 관리 및 애플리케이션 포트를 신뢰 구간으로 제한.",
       "detection": "공개된 지표 없음. WebLogic 액세스 로그의 비정상 요청과 java 프로세스가 cmd.exe, powershell.exe, /bin/sh를 자식으로 띄우는 프로세스 트리(Sysmon EID 1, Linux auditd execve)를 일반 지표로 봐."
+    },
+    "deepDive": null
+  },
+  {
+    "cve": "CVE-2026-93466",
+    "date": "2026-12-07",
+    "grade": "green",
+    "title": "Zephyr BBRAM 시스템 콜 offset+size 랩어라운드로 커널 메모리 읽기 쓰기",
+    "product": "Zephyr RTOS (CONFIG_USERSPACE와 BBRAM 드라이버 사용 빌드)",
+    "summary": "Zephyr의 BBRAM 시스템 콜 검증 함수가 디바이스 객체와 사용자 버퍼만 검사하고 offset, size 범위는 드라이버에 맡겼는데, 드라이버들은 offset + size > capacity로 검사해서 큰 offset에서 덧셈이 랩어라운드해. 사용자 스레드가 BBRAM 영역 아래 커널 메모리나 주변 레지스터를 읽고 쓸 수 있어. 시스템 콜 경계에서 검증 책임이 어디 있느냐를 보여주는 교과서적 사례야. 리포터 PoC는 qemu_x86에서 동작했다고 기술됐지만 공개 링크는 없음.",
+    "cvss": 7.8,
+    "kev": false,
+    "poc": false,
+    "tags": [
+      "rtos",
+      "embedded",
+      "syscall",
+      "integer-overflow",
+      "kernel",
+      "oob-read",
+      "oob-write",
+      "cwe-190"
+    ],
+    "links": [
+      {
+        "label": "Zephyr 권고 GHSA-727q-63v2-99pw",
+        "url": "https://github.com/zephyrproject-rtos/zephyr/security/advisories/GHSA-727q-63v2-99pw"
+      },
+      {
+        "label": "zephyr 커밋 8438d3b (read 경로)",
+        "url": "https://github.com/zephyrproject-rtos/zephyr/commit/8438d3b9c1a939b91afa7a9a74beca4ca84e282a"
+      },
+      {
+        "label": "zephyr 커밋 c3ea409 (write 경로)",
+        "url": "https://github.com/zephyrproject-rtos/zephyr/commit/c3ea409fc4a0840283d305cfc148cdc16857be0a"
+      },
+      {
+        "label": "NVD",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-93466"
+      },
+      {
+        "label": "CVE.org",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-93466"
+      }
+    ],
+    "history": [],
+    "detail": {
+      "rootCause": "CWE-190 후 CWE-125, CWE-787. drivers/bbram/bbram_handlers.c의 z_vrfy_bbram_read(), z_vrfy_bbram_write()는 K_SYSCALL_OBJ로 디바이스 객체 권한을, K_SYSCALL_MEMORY_WRITE/READ로 사용자 버퍼를 검사하지만 offset과 size는 검사하지 않고 z_impl_*로 넘겼어. 범위 검사를 맡은 각 드라이버(bbram_emul, it8xxx2, npcx, rts5912, stm32, xec)는 모두 offset + size > config->size 형태라서, size_t 덧셈이 랩어라운드하면 검사가 통과하고 base + offset 역시 랩어라운드해 BBRAM 영역 아래 주소를 가리켜. 깨진 불변식은 '사용자 모드에서 온 정수 범위는 시스템 콜 경계에서 오버플로 안전하게 검증된다'는 것. Zephyr의 verify 함수가 포인터만 보고 정수 인자는 하위 계층을 믿은 신뢰 경계 오류야.",
+      "trigger": "로컬, 사용자 모드 스레드. 해당 BBRAM 디바이스 객체에 대한 접근 권한이 부여돼 있어야 하고, CONFIG_USERSPACE 빌드에서 bbram.h가 시스템 콜 헤더로 등록돼 있어야 해(릴리스판은 CONFIG_EMIT_ALL_SYSCALLS=y 또는 앱 수준 등록, 개발판은 기본 등록).",
+      "exploitation": "이론상 가능, 리포터 PoC는 비공개. bbram_read로 BBRAM 창 아래 메모리를 사용자 버퍼로 복사(정보 노출), bbram_write로 공격자 바이트를 덮어쓰기. 에뮬 드라이버에서는 그 영역이 커널 RAM이라 인접 커널 포인터 손상, 실제 하드웨어에서는 주변장치 레지스터 영역 접근으로 이어져(개념 수준).",
+      "patch": "8438d3b(read), c3ea409(write). 시스템 콜 핸들러에 bbram_verify_range()를 추가해 z_impl_bbram_get_size()로 용량을 구한 뒤 size == 0, size > capacity, offset > capacity - size를 거부(덧셈 대신 뺄셈으로 비교해 랩어라운드 없음). 드라이버 쪽 검사는 그대로 남아 있어 커널 내부 호출 경로는 여전히 드라이버 검사에 의존해.",
+      "detection": "임베디드 RTOS라 표준 로깅 없음. 사용자 스레드 fault(K_OOPS, 치명적 예외 로그)가 BBRAM 호출 직후에 발생하는 패턴이 단서. 빌드 측면에서는 CONFIG_USERSPACE와 BBRAM 시스템 콜 노출 여부 점검.",
+      "code": [
+        {
+          "kind": "vuln",
+          "label": "zephyrproject-rtos/zephyr drivers/bbram/bbram_emul.c 발췌 (8438d3b 시점)",
+          "lang": "c",
+          "code": "// 시스템 콜 경계는 이 검사를 믿고 offset, size를 그대로 넘김\nif (size < 1 || offset + size > config->size ||   // size_t 덧셈 랩어라운드\n    bbram_emul_check_invalid(dev)) {\n\treturn -EFAULT;\n}\nmemcpy(data, dev_data->data + offset, size);    // base + offset도 랩 -> 영역 아래"
+        },
+        {
+          "kind": "fix",
+          "label": "zephyrproject-rtos/zephyr 커밋 8438d3b 발췌",
+          "lang": "c",
+          "code": "ret = z_impl_bbram_get_size(dev, &capacity);\nif (ret != 0) return ret;\n/* 뺄셈으로 비교해서 오버플로 없음 */\nif (size == 0U || size > capacity || offset > capacity - size) {\n\treturn -EFAULT;\n}\n// z_vrfy_bbram_read()에서 z_impl 호출 전에 bbram_verify_range() 실행"
+        }
+      ]
     },
     "deepDive": null
   },
