@@ -208,5 +208,11 @@
     "note": "CISA KEV 신규 없음(kev-data 12/04판 이후 갱신 없음), 주말이라 악용 보고도 없음. pnpm 12 전역 가상 스토어 version 경로 탈출(CVSS 10, 실제 diff), OpenSAML C++ ECP 위조 어설션 SSO 우회, LiteLLM Enterprise 콜백 파라미터 무인증 파일 유출. 연구용으로 Zephyr BBRAM 시스템 콜 offset+size 랩어라운드, less OSC 8 중첩 이스케이프 회귀, gensio mux 길이 언더플로(모두 실제 diff), TF2 SetPropString 고정 512바이트 오버플로.",
     "count": 7,
     "deepDive": null
+  },
+  {
+    "date": "2026-12-08",
+    "note": "CISA 12/07 KEV 1건: Exchange Server OWA 저장형 XSS 제로데이 CVE-2026-145693(패치 없음, EEMS 완화만). 지니언스 Genian ZTNA(NAC 6.0) 무인증 인증 우회 9.3, WhatsUp Gold 26.1.0 무인증 역직렬화 RCE 9.8. 연구용으로 Linux 중첩 터널 디캡슐레이션 skb 16비트 오프셋 절단(실제 diff), WD 설치 관리자 UAC 대기 중 TEMP 복사본 교체 TOCTOU, p7zip SquashFS, QCOW2 힙 오버플로 2건(실제 diff, 현행 Windows 7-Zip은 무관).",
+    "count": 7,
+    "deepDive": null
   }
 ]
