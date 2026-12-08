@@ -214,5 +214,11 @@
     "note": "CISA 12/07 KEV 1건: Exchange Server OWA 저장형 XSS 제로데이 CVE-2026-145693(패치 없음, EEMS 완화만). 지니언스 Genian ZTNA(NAC 6.0) 무인증 인증 우회 9.3, WhatsUp Gold 26.1.0 무인증 역직렬화 RCE 9.8. 연구용으로 Linux 중첩 터널 디캡슐레이션 skb 16비트 오프셋 절단(실제 diff), WD 설치 관리자 UAC 대기 중 TEMP 복사본 교체 TOCTOU, p7zip SquashFS, QCOW2 힙 오버플로 2건(실제 diff, 현행 Windows 7-Zip은 무관).",
     "count": 7,
     "deepDive": null
+  },
+  {
+    "date": "2026-12-09",
+    "note": "12월 Patch Tuesday(약 1,300여 건): 악용 2건은 기존 기록(Exchange OWA XSS는 여전히 패치 없음, APIM은 서비스 측 수정). 신규 KEV 없음. Defender 힙 오버플로 RCE 9.8, Kerberos OOB 쓰기 RCE 9.8, 사전 공개된 내레이터 잠금 화면 우회(물리), Ivanti ITSM 역직렬화 10.0. 연구용으로 glibc OUTPUT_CHARSET setuid 미제거, orjson debug_assert 용량 검사 릴리스 소멸(실제 소스 발췌).",
+    "count": 6,
+    "deepDive": null
   }
 ]

@@ -3087,6 +3087,76 @@
     "deepDive": null
   },
   {
+    "cve": "CVE-2026-120506",
+    "date": "2026-12-09",
+    "grade": "green",
+    "title": "orjson 압축 직렬화기 debug_assert 용량 검사가 릴리스에서 사라져 힙 오버플로",
+    "product": "orjson 3.10.6 ~ 3.13.0, 일부 3.8.x 휠 (Python JSON 라이브러리)",
+    "summary": "Rust로 짠 Python JSON 라이브러리 orjson이 닫는 대괄호 ']'를 쓰기 전 버퍼 남은 용량을 debug_assert!로만 확인해서, 릴리스 빌드에서는 검사 자체가 없어져. 중첩 배열이 미리 예약한 공간을 다 쓰면 ']'가 버퍼 끝을 넘어 써지는 힙 오버플로야(CERT/CC VU#691395). 'unsafe 블록의 전제 조건을 debug 전용 assert로만 지키면 안 된다'는 Rust 버그 클래스의 교과서 사례.",
+    "cvss": null,
+    "kev": false,
+    "poc": false,
+    "tags": [
+      "python",
+      "rust",
+      "orjson",
+      "heap-overflow",
+      "unsafe",
+      "debug-assert",
+      "json",
+      "supply-chain"
+    ],
+    "links": [
+      {
+        "label": "CERT/CC VU#691395",
+        "url": "https://kb.cert.org/vuls/id/691395"
+      },
+      {
+        "label": "orjson GitHub",
+        "url": "https://github.com/ijl/orjson"
+      },
+      {
+        "label": "orjson Codeberg",
+        "url": "https://codeberg.org/ijl/orjson"
+      },
+      {
+        "label": "PyPI orjson",
+        "url": "https://pypi.org/project/orjson/"
+      },
+      {
+        "label": "NVD",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-120506"
+      },
+      {
+        "label": "CVE.org",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-120506"
+      }
+    ],
+    "history": [],
+    "detail": {
+      "rootCause": "src/serialize/writer/byteswriter.rs의 BytesWriter는 put_u8에서 core::ptr::write로 경계 검사 없이 쓰고, 안전성은 '호출 전에 reserve로 충분한 공간을 확보했다'는 전제에만 기대. CompactFormatter::array_close(3.11.9 이하는 Formatter::end_array)는 이 전제를 debug_assert!(writer.remaining_mut() > 8)로만 확인하고 reserve를 부르지 않아. debug_assert!는 release 빌드에서 컴파일되지 않으니 PyPI 휠에서는 검사가 0이야. reserve_array가 원소 수 기반으로 예약한 공간을 중첩 배열의 자식들이 먼저 소모하면, 바깥 배열의 ']'가 cap을 넘는 위치에 써져(CWE-787 성격). IndentFormatter::array_close는 쓰기 전에 writer.reserve를 부르기 때문에 같은 문제가 없다는 게 대비 포인트야.",
+      "trigger": "orjson.dumps로 공격자가 구조를 정할 수 있는 중첩 리스트를 압축(기본) 모드로 직렬화하는 서버면 원격 입력으로도 닿을 수 있어(예: 받은 JSON을 loads 후 다시 dumps). 정확한 중첩 깊이나 형태 조건은 공개 자료로 확인 못 함.",
+      "exploitation": "공개 PoC 확인 못 함. 쓰이는 값이 ']' 한 바이트(0x5D)로 고정이라 임의 쓰기라기보다 제한된 선형 오버플로지만, 반복되면 인접 힙 청크 메타데이터를 덮어 크래시나 그 이상으로 이어질 수 있어(개념 수준, 추정).",
+      "patch": "수정 버전과 커밋은 GitHub 미러 master(3.13.0, 2026-10-07)에 아직 없어서 diff 확인 못 함(개발이 Codeberg로 옮겨간 것으로 보임). 수정 방향은 array_close에서 쓰기 전 reserve를 보장하는 것. 패치 버전은 CERT/CC 노트와 PyPI 릴리스 확인 필요. 3.8.x 일부 휠은 검사 자체가 없었다고 CVE 설명에 명시.",
+      "detection": "pip show orjson으로 버전 확인. 의존성 스캐너(pip-audit 등)로 3.10.6~3.13.0 탐지. 런타임 크래시는 Python 프로세스 SIGSEGV/SIGABRT(glibc malloc 무결성 오류 메시지) 형태로 나타날 수 있어.",
+      "code": [
+        {
+          "kind": "vuln",
+          "label": "ijl/orjson 3.13.0 (bd00937) src/serialize/writer/byteswriter.rs 발췌",
+          "lang": "rust",
+          "code": "fn array_close(writer: &mut BytesWriter) {\n    debug_assert!(writer.remaining_mut() > 8); // release 빌드에서 사라짐\n    writer.put_u8(b']');                      // reserve 없이 바로 씀\n}\nfn put_u8(&mut self, value: u8) {\n    unsafe { core::ptr::write(self.buffer_ptr(), value); // 경계 검사 없음\n             self.advance_mut(1); }\n}"
+        },
+        {
+          "kind": "fix",
+          "label": "같은 파일 IndentFormatter::array_close 발췌 (비교용, 쓰기 전 reserve)",
+          "lang": "rust",
+          "code": "fn array_close(writer: &mut BytesWriter) {\n    writer.dedent();\n    writer.reserve(OVERALLOCATION + writer.indent); // 먼저 공간 확보\n    writer.put_u8(b'\\n');\n    writer.put_indent();\n    writer.put_u8(b']');\n}"
+        }
+      ]
+    },
+    "deepDive": null
+  },
+  {
     "cve": "CVE-2026-120705",
     "date": "2026-11-28",
     "grade": "red",
@@ -4953,6 +5023,62 @@
           "label": "DOCTYPE 금지 (재구성, 실제 소스 아님)",
           "lang": "Java",
           "code": "f.setFeature(\"http://apache.org/xml/features/disallow-doctype-decl\", true);\nf.setXIncludeAware(false); f.setExpandEntityReferences(false); // 엔티티 확장 차단"
+        }
+      ]
+    },
+    "deepDive": null
+  },
+  {
+    "cve": "CVE-2026-126124",
+    "date": "2026-12-09",
+    "grade": "orange",
+    "title": "Ivanti IT Service Management 무인증 역직렬화 RCE (10.0)",
+    "product": "Ivanti IT Service Management 2026.3.1.3 미만, On-Prem 2025.3, 2025.4, 2026.1, 2026.2 (각 Nov 2026 Security Patch 미적용)",
+    "summary": "Ivanti ITSM에서 신뢰할 수 없는 데이터 역직렬화(CWE-502)로 무인증 원격 코드 실행, CVSS 10.0(S:C)이야. 같은 권고에 SQL 인젝션 8.8 세 건(CVE-2026-126125~126127)도 묶여 있어. Ivanti 제품은 패치 직후 역분석과 악용이 빨랐던 이력이 있어서 노출된 인스턴스는 바로 패치 대상. 악용, PoC 보고는 확인 못 함.",
+    "cvss": 10.0,
+    "kev": false,
+    "poc": false,
+    "tags": [
+      "ivanti",
+      "itsm",
+      "deserialization",
+      "rce",
+      "unauthenticated",
+      "cwe-502"
+    ],
+    "links": [
+      {
+        "label": "Ivanti 보안 권고 ITSM Multiple CVEs",
+        "url": "https://hub.ivanti.com/s/article/Security-Advisory-Ivanti-ITSM-Multiple-CVEs"
+      },
+      {
+        "label": "NVD",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-126124"
+      },
+      {
+        "label": "CVE.org",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-126124"
+      }
+    ],
+    "history": [],
+    "detail": {
+      "rootCause": "CWE-502 신뢰할 수 없는 데이터 역직렬화. 원격 무인증 입력이 역직렬화기에 그대로 들어가 공격자가 객체 그래프(타입)를 고를 수 있는 구조로 보여. 어떤 엔드포인트, 어떤 직렬화 포맷(.NET BinaryFormatter, Json.NET TypeNameHandling 등)인지는 권고에 공개되지 않았어(CVE 설명 기준).",
+      "trigger": "원격, 무인증, 상호작용 없음. 웹 인터페이스가 네트워크에서 닿기만 하면 됨(CVSS AV:N/PR:N/UI:N, S:C).",
+      "exploitation": "이론상 가능, 공개 익스플로잇과 악용 보고는 확인 못 함. 역직렬화 버그는 가젯 체인으로 서버 프로세스 권한 코드 실행에 바로 이어지는 게 일반적이야(개념 수준).",
+      "patch": "클라우드 2026.3.1.3, On-Prem은 2025.3, 2025.4, 2026.1, 2026.2 각각의 Nov 2026 Security Patch. 완결성 판단 근거는 공개 안 됨. 임시책은 관리 인터페이스 외부 노출 차단.",
+      "detection": "공개 IOC 없음. 웹 서버 프로세스(w3wp.exe 등) 아래에 cmd.exe, powershell.exe 자식 생성(Sysmon 1), 비정상적으로 큰 POST 본문을 받은 무인증 요청 로그 확인.",
+      "code": [
+        {
+          "kind": "vuln",
+          "label": "재구성, 실제 소스 아님 (추정, 포맷과 엔드포인트 미공개)",
+          "lang": "csharp",
+          "code": "// 무인증 엔드포인트 어딘가\nvar data = Request.InputStream;            // 공격자 제어\nvar obj = formatter.Deserialize(data);     // 타입을 입력이 결정 -> 가젯 체인 실행"
+        },
+        {
+          "kind": "fix",
+          "label": "재구성, 실제 소스 아님 (수정 방향)",
+          "lang": "csharp",
+          "code": "// 인증 먼저, 그리고 타입 고정 역직렬화\nif (!User.Identity.IsAuthenticated) return Unauthorized();\nvar obj = JsonSerializer.Deserialize<KnownDto>(data); // 허용 타입만"
         }
       ]
     },
@@ -7193,6 +7319,80 @@
     "deepDive": null
   },
   {
+    "cve": "CVE-2026-132566",
+    "date": "2026-12-09",
+    "grade": "orange",
+    "title": "Windows Kerberos 범위 밖 쓰기 무인증 원격 코드 실행 (9.8)",
+    "product": "Windows 10/11 전 지원 버전, Windows Server 2016~2025",
+    "summary": "Windows Kerberos 구현의 범위 밖 쓰기(CWE-787)로 무인증 원격 코드 실행, CVSS 9.8이야. Kerberos는 도메인 컨트롤러(KDC)의 핵심 서비스라 교육청이나 학교 AD 서버가 있으면 우선순위가 가장 높은 패치야. 악용, PoC 보고 없음.",
+    "cvss": 9.8,
+    "kev": false,
+    "poc": false,
+    "tags": [
+      "windows",
+      "kerberos",
+      "active-directory",
+      "domain-controller",
+      "oob-write",
+      "rce",
+      "patch-tuesday",
+      "cwe-787"
+    ],
+    "links": [
+      {
+        "label": "MSRC CVE-2026-132566",
+        "url": "https://msrc.microsoft.com/update-guide/vulnerability/CVE-2026-132566"
+      },
+      {
+        "label": "Talos 12월 Patch Tuesday",
+        "url": "https://blog.talosintelligence.com/microsoft-patch-tuesday-for-december-2026/"
+      },
+      {
+        "label": "Qualys 12월 Patch Tuesday",
+        "url": "https://blog.qualys.com/vulnerabilities-threat-research/2026/12/08/microsoft-patch-tuesday-december-2026-security-update-review"
+      },
+      {
+        "label": "ZDI December 2026 Security Update Review",
+        "url": "https://www.zerodayinitiative.com/blog/2026/12/8/the-december-2026-security-update-review"
+      },
+      {
+        "label": "BleepingComputer 12월 Patch Tuesday",
+        "url": "https://www.bleepingcomputer.com/news/microsoft/microsoft-december-2026-patch-tuesday-fixes-1-541-flaws-four-zero-days/"
+      },
+      {
+        "label": "NVD",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-132566"
+      },
+      {
+        "label": "CVE.org",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-132566"
+      }
+    ],
+    "history": [],
+    "detail": {
+      "rootCause": "CWE-787 범위 밖 쓰기. Windows Kerberos 코드 어디(KDC 쪽 kdcsvc.dll인지, 클라이언트 SSP kerberos.dll인지, 어떤 ASN.1 메시지 처리인지)는 MS가 공개하지 않았어. Kerberos 메시지(AS-REQ, TGS-REQ, AP-REQ 등)는 ASN.1 DER로 인코딩된 가변 길이 구조라 길이 필드와 실제 버퍼 크기가 어긋나는 류가 이 클래스의 전형이야(추정).",
+      "trigger": "원격, 무인증, 상호작용 없음(CVSS AV:N/PR:N/UI:N). 대상이 KDC라면 88/tcp, 88/udp 도달 가능성만 있으면 되는 구조(추정, 컴포넌트 미공개). 클라이언트 측 버그라면 악성 KDC 응답이 필요할 수 있어 조건이 달라져.",
+      "exploitation": "이론상 가능. MS 레코드 E:U, 공개 익스플로잇 없음. KDC 쪽이면 lsass.exe(SYSTEM) 문맥 코드 실행이라 도메인 장악으로 직결되는 최악의 조합이야. 다만 lsass는 CFG, 힙 보호 등이 걸려 있어 쓰기 프리미티브만으로 안정적 RCE까지는 거리가 있을 수 있어(추정).",
+      "patch": "12월 누적 업데이트. 고정 빌드 예: Windows 11 24H2/25H2 10.0.26100/26200.10248, Windows 10 22H2 10.0.19045.7940(ESU), Server 2022 10.0.20348.6016, Server 2025 10.0.26100.34029. 공개 임시 완화책 없음(88번 포트는 도메인 기능에 필수라 막을 수 없어).",
+      "detection": "공개된 탐지 지표 없음. 크래시나 비정상은 DC의 lsass.exe 비정상 종료(System 로그 이벤트 1074/6008 류, WER), Security 로그 4768/4769의 비정상 패턴, Microsoft-Windows-Security-Kerberos ETW 프로바이더로 관찰 가능. 경계에서 88 포트가 외부에 열려 있는지 먼저 확인.",
+      "code": [
+        {
+          "kind": "vuln",
+          "label": "재구성, 실제 소스 아님 (추정, MS 세부 미공개)",
+          "lang": "c",
+          "code": "// Kerberos 메시지 디코드 어딘가 (컴포넌트 미공개)\nlen = asn1_get_length(p);              // 공격자 제어 DER 길이\nout = LocalAlloc(LMEM_FIXED, expected); // 다른 기준으로 크기 결정\nmemcpy(out, p, len);                   // len > expected 검증 없음 -> OOB write"
+        },
+        {
+          "kind": "fix",
+          "label": "재구성, 실제 소스 아님 (수정 방향)",
+          "lang": "c",
+          "code": "len = asn1_get_length(p);\nif (len > expected || p + len > end)   // 할당 크기와 입력 끝 모두 검증\n    return KRB_ERR_GENERIC;\nmemcpy(out, p, len);"
+        }
+      ]
+    },
+    "deepDive": null
+  },
+  {
     "cve": "CVE-2026-132856",
     "date": "2026-11-24",
     "grade": "green",
@@ -8332,6 +8532,152 @@
     "deepDive": null
   },
   {
+    "cve": "CVE-2026-135312",
+    "date": "2026-12-09",
+    "grade": "orange",
+    "title": "Windows 내레이터 대체 경로 인증 우회, 물리 접근 권한 상승 (사전 공개)",
+    "product": "Windows 11 24H2, 25H2, 26H1, 26H2, Windows Server 2025",
+    "summary": "내레이터(Narrator)를 통한 대체 경로 인증 우회(CWE-288)로, 물리적으로 PC 앞에 있는 사람이 로그인 없이 권한을 얻는 버그야(AV:P, PR:N, CVSS 6.8). 이번 달 '사전 공개(publicly disclosed)' 제로데이 2건 중 하나라 세부가 이미 돌았다는 뜻이고, 학생이 직접 만지는 교실 PC에 딱 맞는 위협 모델이야. 실제 악용 보고는 없음.",
+    "cvss": 6.8,
+    "kev": false,
+    "poc": false,
+    "tags": [
+      "windows",
+      "narrator",
+      "lock-screen",
+      "accessibility",
+      "physical",
+      "auth-bypass",
+      "publicly-disclosed",
+      "patch-tuesday",
+      "cwe-288",
+      "school-pc"
+    ],
+    "links": [
+      {
+        "label": "MSRC CVE-2026-135312",
+        "url": "https://msrc.microsoft.com/update-guide/vulnerability/CVE-2026-135312"
+      },
+      {
+        "label": "Threadlinqs 사전 공개 제로데이 정리",
+        "url": "https://intel.threadlinqs.com/threat/TL-2026-7718"
+      },
+      {
+        "label": "Action1 12월 Patch Tuesday",
+        "url": "https://www.action1.com/patch-tuesday/patch-tuesday-december-2026/"
+      },
+      {
+        "label": "ZDI December 2026 Security Update Review",
+        "url": "https://www.zerodayinitiative.com/blog/2026/12/8/the-december-2026-security-update-review"
+      },
+      {
+        "label": "BleepingComputer 12월 Patch Tuesday",
+        "url": "https://www.bleepingcomputer.com/news/microsoft/microsoft-december-2026-patch-tuesday-fixes-1-541-flaws-four-zero-days/"
+      },
+      {
+        "label": "NVD",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-135312"
+      },
+      {
+        "label": "CVE.org",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-135312"
+      }
+    ],
+    "history": [],
+    "detail": {
+      "rootCause": "CWE-288(대체 경로나 채널을 통한 인증 우회). 내레이터는 잠금 화면과 로그인 화면(Winlogon 보안 데스크톱)에서도 Win+Ctrl+Enter로 켤 수 있는 접근성 도구라, 인증 전 문맥에서 돌아가는 기능 중 일부가 인증 후에만 허용돼야 할 동작(설정 창, 파일 대화 상자, 브라우저 연결 등)으로 새는 게 이 계열의 전형이야(추정). 어떤 내레이터 기능이 어떤 경로로 새는지는 MS가 공개하지 않았어. 같은 달 별개로 내레이터 신뢰할 수 없는 포인터 역참조 권한 상승(CVE-2026-122916, 로컬, 인증 필요)도 고쳐졌어.",
+      "trigger": "물리 접근(AV:P), 계정 불필요(PR:N), 피해자 상호작용 불필요. 잠긴 PC나 로그인 화면 앞에 앉을 수 있으면 됨. 영향은 Windows 11 24H2 이상과 Server 2025뿐이고 Windows 10은 레코드에 없어.",
+      "exploitation": "사전 공개됨, 실제 악용 보고 없음(MS 레코드 E:U). 잠금 화면 접근성 우회는 보통 보안 데스크톱의 SYSTEM 문맥 프로세스에서 사용자 UI로 탈출해 SYSTEM 권한 셸이나 파일 접근을 얻는 흐름이야(개념 수준). 공개된 세부 기법은 검색 결과로 확인 못 함.",
+      "patch": "12월 누적 업데이트: Windows 11 24H2/25H2 10.0.26100/26200.10248, 26H1 10.0.28000.3779, 26H2 10.0.26300.10248, Server 2025 10.0.26100.34029. 패치 전 임시책으로 BIOS 부팅 순서 잠금, BitLocker는 이 클래스와 무관(이미 부팅된 잠금 상태라서)하니 물리 보안과 업데이트가 전부야.",
+      "detection": "잠금 상태에서 Narrator.exe가 실행되고 그 아래로 예상 밖 자식 프로세스(cmd.exe, powershell.exe, explorer.exe 등)가 생기면 강한 신호. Sysmon 이벤트 1에서 ParentImage가 Narrator.exe 이고 User가 NT AUTHORITY\\SYSTEM인 프로세스 생성을 찾으면 돼. 보안 로그 4688(프로세스 생성 감사 켠 경우)도 동일.",
+      "code": [
+        {
+          "kind": "vuln",
+          "label": "재구성, 실제 소스 아님 (추정, 신뢰 경계 개념도)",
+          "lang": "text",
+          "code": "[잠금 화면, Winlogon 보안 데스크톱, SYSTEM 문맥]\n  Win+Ctrl+Enter -> Narrator 실행 (인증 전 허용)\n    -> Narrator 기능 X (미공개) 가 인증 후 전용 UI/동작을 연다\n       // 인증 여부 확인 없이 SYSTEM 문맥 그대로 노출 = 대체 경로"
+        },
+        {
+          "kind": "fix",
+          "label": "재구성, 실제 소스 아님 (수정 방향)",
+          "lang": "text",
+          "code": "Narrator 기능 X 진입 시:\n  if (현재 데스크톱 == 보안 데스크톱 || 세션 잠김)\n      -> 인증 후 전용 동작 차단 (허용 목록 기능만)"
+        }
+      ]
+    },
+    "deepDive": null
+  },
+  {
+    "cve": "CVE-2026-135332",
+    "date": "2026-12-09",
+    "grade": "orange",
+    "title": "Microsoft Defender 힙 오버플로 원격 코드 실행 (9.8)",
+    "product": "Microsoft Defender (CVE 레코드상 Windows Defender 1.1.26100.4 미만)",
+    "summary": "Defender 안의 힙 버퍼 오버플로(CWE-122)로 무인증 원격 코드 실행, CVSS 9.8(AV:N/PR:N/UI:N)이야. 백신은 파일을 받기만 해도 SYSTEM 권한 프로세스가 자동으로 파싱하기 때문에, 이 클래스는 메일 첨부나 다운로드만으로 트리거될 수 있는 구조적 위험이 있어. MS 레코드 기준 E:U(익스플로잇 미확인), 악용 보고 없음.",
+    "cvss": 9.8,
+    "kev": false,
+    "poc": false,
+    "tags": [
+      "windows",
+      "defender",
+      "antivirus",
+      "heap-overflow",
+      "rce",
+      "patch-tuesday",
+      "cwe-122",
+      "school-pc"
+    ],
+    "links": [
+      {
+        "label": "MSRC CVE-2026-135332",
+        "url": "https://msrc.microsoft.com/update-guide/vulnerability/CVE-2026-135332"
+      },
+      {
+        "label": "Talos 12월 Patch Tuesday",
+        "url": "https://blog.talosintelligence.com/microsoft-patch-tuesday-for-december-2026/"
+      },
+      {
+        "label": "ZDI December 2026 Security Update Review",
+        "url": "https://www.zerodayinitiative.com/blog/2026/12/8/the-december-2026-security-update-review"
+      },
+      {
+        "label": "BleepingComputer 12월 Patch Tuesday",
+        "url": "https://www.bleepingcomputer.com/news/microsoft/microsoft-december-2026-patch-tuesday-fixes-1-541-flaws-four-zero-days/"
+      },
+      {
+        "label": "NVD",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-135332"
+      },
+      {
+        "label": "CVE.org",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-135332"
+      }
+    ],
+    "history": [],
+    "detail": {
+      "rootCause": "CWE-122 힙 기반 버퍼 오버플로. MS는 어느 컴포넌트(스캔 엔진의 어떤 파서나 언패커, 에뮬레이터 등)인지 공개하지 않았어. 백신 엔진 버그의 전형은 파일 포맷 헤더의 길이나 개수 필드를 믿고 힙 버퍼에 복사하는 패턴인데, 이번 건이 그 패턴인지는 확인 못 함(추정). 영향 제품 버전이 OS 빌드가 아니라 Defender 자체 버전(1.1.26100.4 미만)으로 적혀 있어서 OS 누적 업데이트가 아닌 Defender 업데이트 채널로 고쳐지는 것으로 보여(추정).",
+      "trigger": "원격, 무인증, 사용자 상호작용 없음(CVSS 벡터 기준). 백신은 실시간 감시가 켜져 있으면 디스크에 쓰인 파일을 자동 검사하므로, 조작된 파일이 메일 첨부, 웹 다운로드, 공유 폴더 등으로 디스크에 닿는 것만으로 충분할 수 있어(이 클래스의 일반론, 이번 건 경로는 미공개).",
+      "exploitation": "이론상 가능. MS 레코드 E:U로 공개 익스플로잇 없음, 악용 보고 없음. 성공 시 스캔 프로세스(MsMpEng.exe, SYSTEM) 권한 코드 실행이 되는데, MsMpEng는 샌드박스 옵션이 있지만 기본 비활성이라(일반 사실) 곧바로 SYSTEM 장악으로 이어질 수 있어.",
+      "patch": "Defender 1.1.26100.4 이상(CVE 레코드). Defender 엔진과 플랫폼은 자동 업데이트되니 학교 PC에서 확인할 건 업데이트가 막혀 있지 않은지야. WSUS나 오프라인 환경에서 정의, 플랫폼 업데이트를 수동 승인하는 곳이면 늦어질 수 있어. 패치 세부(무엇을 고쳤는지)는 공개 안 됨.",
+      "detection": "PowerShell Get-MpComputerStatus의 AMEngineVersion, AMProductVersion으로 버전 확인. 크래시는 Application 로그 이벤트 1000(MsMpEng.exe 오류)과 Microsoft-Windows-Windows Defender/Operational 로그로 확인 가능. MsMpEng.exe 자식 프로세스 생성은 정상적으로 거의 없으니 Sysmon 이벤트 1에서 ParentImage가 MsMpEng.exe인 항목은 의심 신호(일반 헌팅 휴리스틱). 공개 IOC 없음.",
+      "code": [
+        {
+          "kind": "vuln",
+          "label": "재구성, 실제 소스 아님 (추정, MS 세부 미공개, 백신 파서 버그의 전형 패턴)",
+          "lang": "c",
+          "code": "// 스캔 엔진의 어떤 포맷 파서 (컴포넌트 미공개)\nhdr = (HDR*)file_data;                 // 공격자 파일\nbuf = malloc(hdr->declared_size);      // 헤더 값으로 할당\nmemcpy(buf, file_data + off, hdr->chunk_len); // 다른 필드로 복사 길이 결정\n// chunk_len > declared_size 검증 없음 -> 힙 오버플로 (SYSTEM 프로세스 안)"
+        },
+        {
+          "kind": "fix",
+          "label": "재구성, 실제 소스 아님 (수정 방향)",
+          "lang": "c",
+          "code": "if (hdr->chunk_len > hdr->declared_size ||\n    off + hdr->chunk_len > file_size)  // 할당 크기와 입력 경계 모두 검증\n    return SCAN_ERR_MALFORMED;\nmemcpy(buf, file_data + off, hdr->chunk_len);"
+        }
+      ]
+    },
+    "deepDive": null
+  },
+  {
     "cve": "CVE-2026-135452",
     "date": "2026-11-24",
     "grade": "orange",
@@ -8450,6 +8796,74 @@
           "label": "재구성, 실제 소스 아님: 일반적인 수정 방향",
           "lang": "c",
           "code": "/* 디바이스를 SYSTEM, Administrators만 열 수 있게 */\nIoCreateDeviceSecure(drv, 0, &name, FILE_DEVICE_UNKNOWN, 0, FALSE,\n                     &SDDL_DEVOBJ_SYS_ALL_ADM_ALL, &guid, &dev);\n/* 핸들은 호출자 권한으로 검사해서 만들기 */\nObOpenObjectByPointer(proc, 0, NULL, in->DesiredAccess,\n                      *PsProcessType, UserMode, &h); /* UserMode 접근 검사 */"
+        }
+      ]
+    },
+    "deepDive": null
+  },
+  {
+    "cve": "CVE-2026-136270",
+    "date": "2026-12-09",
+    "grade": "green",
+    "title": "glibc OUTPUT_CHARSET가 setuid 프로그램에 그대로 전달돼 권한 상승",
+    "product": "GNU C Library 2.2 ~ 2.44",
+    "summary": "glibc는 setuid, setgid 실행(AT_SECURE) 때 위험한 환경 변수(GCONV_PATH, LD_PRELOAD 등)를 지우는데, gettext가 출력 문자셋 변환에 쓰는 OUTPUT_CHARSET가 그 목록에 빠져 있었어. 로컬 사용자가 조작한 값을 setuid 프로그램에 넘겨 권한 상승이 가능하다는 게 권고 내용이야(CVSS 7.8). 2021년 pkexec(PwnKit)이 GCONV_PATH와 문자셋으로 간 것과 같은 계열의 '환경 변수 신뢰 경계' 버그라 연구용으로 볼 만해.",
+    "cvss": 7.8,
+    "kev": false,
+    "poc": false,
+    "tags": [
+      "linux",
+      "glibc",
+      "setuid",
+      "at-secure",
+      "environment-variable",
+      "gettext",
+      "gconv",
+      "lpe",
+      "cwe-270",
+      "cwe-184"
+    ],
+    "links": [
+      {
+        "label": "glibc 권고 GLIBC-SA-2026-0033",
+        "url": "https://sourceware.org/git/?p=glibc.git;a=blob_plain;f=advisories/GLIBC-SA-2026-0033;hb=HEAD"
+      },
+      {
+        "label": "glibc 수정 커밋 360590d3",
+        "url": "https://sourceware.org/git/?p=glibc.git;a=commitdiff;h=360590d3b2339f1418e82806c334a3dffc7313e7"
+      },
+      {
+        "label": "Ubuntu USN-9730-1",
+        "url": "https://ubuntu.com/security/notices/USN-9730-1"
+      },
+      {
+        "label": "NVD",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-136270"
+      },
+      {
+        "label": "CVE.org",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-136270"
+      }
+    ],
+    "history": [],
+    "detail": {
+      "rootCause": "CWE-184(불완전한 거부 목록)와 CWE-270. ld.so는 AT_SECURE 프로세스 시작 시 sysdeps/generic/unsecvars.h의 UNSECURE_ENVVARS 목록에 있는 변수를 환경에서 제거해 신뢰 경계를 만드는데, OUTPUT_CHARSET가 이 목록에 없었어. OUTPUT_CHARSET는 libintl(dcigettext)이 번역 문자열을 어떤 문자셋으로 변환할지 정할 때 읽고, 그 값은 iconv/gconv 변환기 선택으로 이어져. 즉 '권한 있는 프로세스가 비권한 사용자의 문자셋 이름을 믿는다'가 깨진 불변식이야. 문자셋 이름이 어떻게 코드 실행이나 메모리 오염으로 이어지는지 구체 경로는 권고 원문을 직접 읽지 못해 확인 못 함.",
+      "trigger": "로컬. 환경 변수를 정할 수 있는 사용자(일반 셸 사용자면 충분)가 gettext로 메시지를 출력하는 표준 setuid 프로그램(su, passwd 등 배포판 기본 바이너리)을 실행할 수 있어야 해(CVE 설명).",
+      "exploitation": "이론상 가능, 공개 PoC는 확인 못 함. 성공하면 setuid 대상 권한(대개 root)으로 상승. 구체적 프리미티브는 공개 자료로 확인 못 함.",
+      "patch": "수정 커밋 360590d3(sourceware)에서 AT_SECURE 프로세스에 대해 OUTPUT_CHARSET를 제거하도록 바뀐 것으로 보도됨(보도 제목 기준, diff 직접 확인 못 함: GitHub 미러 bminor/glibc가 2026년 1월에서 멈춰 있어 git으로 받을 수 없었어). Ubuntu USN-9730-1 등 배포판 패키지로 반영. 임시책은 불필요한 setuid 바이너리 제거.",
+      "detection": "setuid 바이너리 실행 시 환경에 OUTPUT_CHARSET가 있는 경우를 auditd execve 규칙이나 eBPF로 잡을 수 있어(정상 사용에서 거의 안 씀). 공개 IOC 없음.",
+      "code": [
+        {
+          "kind": "vuln",
+          "label": "재구성, 실제 소스 아님 (glibc unsecvars.h 구조 기반, 패치 전)",
+          "lang": "c",
+          "code": "/* sysdeps/generic/unsecvars.h : AT_SECURE 때 ld.so가 지우는 목록 */\n#define UNSECURE_ENVVARS \\\n  \"GCONV_PATH\\0\"      /* gconv 모듈 경로는 지움 */ \\\n  \"LD_PRELOAD\\0\"  ...  \\\n  \"LOCPATH\\0\"         \\\n  /* OUTPUT_CHARSET 없음 -> setuid 프로세스의 gettext가 그대로 읽음 */"
+        },
+        {
+          "kind": "fix",
+          "label": "재구성, 실제 소스 아님 (보도된 수정 방향)",
+          "lang": "c",
+          "code": "#define UNSECURE_ENVVARS \\\n  \"GCONV_PATH\\0\" ... \\\n  \"OUTPUT_CHARSET\\0\"  /* 추가: AT_SECURE면 환경에서 제거 */ \\\n  ..."
         }
       ]
     },
@@ -11376,14 +11790,23 @@
       {
         "label": "CVE.org",
         "url": "https://www.cve.org/CVERecord?id=CVE-2026-145693"
+      },
+      {
+        "label": "SecurityWeek 12월 패치, Exchange 제로데이 미포함",
+        "url": "https://www.securityweek.com/microsofts-december-patches-fix-1300-flaws-but-not-the-exchange-zero-day/"
       }
     ],
-    "history": [],
+    "history": [
+      {
+        "date": "2026-12-09",
+        "note": "12월 Patch Tuesday(12/08 미국 시간)에 정식 보안 업데이트 미포함으로 보도됨. 12/08 갱신된 CVE 레코드에도 수정 버전 없이 영향 버전만 유지, CVSS 9.3(E:F) 그대로. 같은 달 Exchange에는 별개 UAF RCE 9.8 2건(CVE-2026-118158, CVE-2026-132575)이 패치됨."
+      }
+    ],
     "detail": {
       "rootCause": "CWE-79(웹 페이지 생성 중 입력 무력화 실패). OWA가 수신 메일의 어떤 요소를 HTML로 렌더링할 때 공격자 입력을 이스케이프하지 않아 OWA 오리진에서 스크립트가 실행돼. 어느 필드(본문, 헤더, 첨부 메타데이터 등)와 어느 렌더링 코드 경로인지는 MS가 공개하지 않았어. MS 분류가 '스푸핑'인 건 결과가 서버 코드 실행이 아니라 피해자 세션으로 하는 행위 위조이기 때문이야. CVSS 벡터는 S:C(브라우저 쪽으로 범위 변경), UI:R(메일 열람 필요), E:F(기능하는 익스플로잇 존재).",
       "trigger": "원격, 무인증 발신자. 피해자가 OWA(브라우저 웹메일)에서 조작된 메일을 열어야 함(UI:R). 데스크톱 Outlook 클라이언트로만 읽는 경우 영향 여부는 공개 자료로 확인 못 함. 일부 보도는 Edge IE 모드 사용을 피하라는 권고를 언급하는데, 원문은 직접 확인 못 함.",
       "exploitation": "실제 악용됨. 스크립트가 피해자 OWA 세션 권한으로 돌기 때문에 메일 열람, 전달 규칙 생성, 추가 피싱 발송 같은 메일함 장악으로 이어져(개념 수준). 서버 자체 코드 실행으로 이어진다는 공개 근거는 없어. 공격 주체와 규모는 MS가 공개한 세부 없음.",
-      "patch": "정식 보안 업데이트 없음(12/08 KST 기준). Exchange 비상 완화 서비스(EEMS)가 자동으로 내려주는 완화(보도상 M2)가 적용돼 있는지 확인해야 하고, EEMS를 꺼둔 서버는 완화가 안 들어가 있어 관리자가 직접 적용해야 한다는 보도가 있어. 완화는 패턴 차단 성격이라 완결성은 보장 안 됨(추정).",
+      "patch": "정식 보안 업데이트 없음(12/09 KST 기준, 12월 Patch Tuesday에도 미포함). Exchange 비상 완화 서비스(EEMS)가 자동으로 내려주는 완화(보도상 M2)가 적용돼 있는지 확인해야 하고, EEMS를 꺼둔 서버는 완화가 안 들어가 있어 관리자가 직접 적용해야 한다는 보도가 있어. 완화는 패턴 차단 성격이라 완결성은 보장 안 됨(추정). 단, 12월 누적 업데이트에 포함된 다른 Exchange RCE(CVE-2026-118158, CVE-2026-132575)는 별도로 바로 적용해야 해.",
       "detection": "Get-Mitigations.ps1 또는 Get-ExchangeServer의 MitigationsApplied 속성으로 완화 적용 여부 확인. EEMS 이벤트는 Application 로그의 MSExchange Mitigation Service 소스. 침해 흔적은 메일함 감사 로그(New-InboxRule, Set-Mailbox 전달 설정), OWA IIS 로그(/owa/ 요청 후 비정상 규칙 생성 시점) 대조. 공개 IOC는 확인 못 함.",
       "code": [
         {
