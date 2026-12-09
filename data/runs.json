@@ -220,5 +220,11 @@
     "note": "12월 Patch Tuesday(약 1,300여 건): 악용 2건은 기존 기록(Exchange OWA XSS는 여전히 패치 없음, APIM은 서비스 측 수정). 신규 KEV 없음. Defender 힙 오버플로 RCE 9.8, Kerberos OOB 쓰기 RCE 9.8, 사전 공개된 내레이터 잠금 화면 우회(물리), Ivanti ITSM 역직렬화 10.0. 연구용으로 glibc OUTPUT_CHARSET setuid 미제거, orjson debug_assert 용량 검사 릴리스 소멸(실제 소스 발췌).",
     "count": 6,
     "deepDive": null
+  },
+  {
+    "date": "2026-12-10",
+    "note": "CISA가 12/09 KEV에 6건 추가(CVE 레코드의 CISA ADP 기준, kev-data 저장소는 아직 미반영): NemesIIS .NET Framework ASP.NET 런타임 컴파일 코드 주입 무인증 RCE(공개 PoC, 대량 악용), F5 BIG-IP APM VDI eval 주입, Cisco Secure Email 안티스팸 헤더 eval 주입 root, Linux reuseport cBPF RCU UAF(실제 diff), F5 AI Guardrails SSRF, WhatsApp 광고 답장 IP 노출. 주의로 iis2bleed http.sys HTTP/2 machineKey 유출, Chrome 159, FortiWeb 무인증 관리자 우회, FortiManager 경로 순회 RCE. 연구용으로 Hickory DNS 검증 캐시 64비트 해시 동등성(실제 diff).",
+    "count": 11,
+    "deepDive": null
   }
 ]

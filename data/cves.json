@@ -7034,6 +7034,73 @@
     "deepDive": null
   },
   {
+    "cve": "CVE-2026-131530",
+    "date": "2026-12-10",
+    "grade": "red",
+    "title": "Cisco Secure Email Gateway 안티스팸 엔진 SMTP 헤더 eval 주입, 메일 한 통으로 root",
+    "product": "Cisco AsyncOS for Secure Email Gateway (안티스팸 엔진)",
+    "summary": "안티스팸 엔진이 이메일 헤더를 파싱하는 로직이 특정 SMTP 헤더 안의 코드를 평가해서, 조작된 메일을 게이트웨이로 흘리기만 하면 root 명령 실행까지 가. CVSS는 6.5지만 Cisco는 여러 약점의 체인이라며 SIR을 Critical로 매겼어. 12/09 CISA KEV 등재.",
+    "cvss": 6.5,
+    "kev": true,
+    "poc": false,
+    "tags": [
+      "cisco",
+      "email-gateway",
+      "asyncos",
+      "eval-injection",
+      "pre-auth",
+      "rce",
+      "root",
+      "kev",
+      "exploited"
+    ],
+    "links": [
+      {
+        "label": "Cisco 권고 cisco-sa-esa-code-inj-8zUTerfW",
+        "url": "https://sec.cloudapps.cisco.com/security/center/content/CiscoSecurityAdvisory/cisco-sa-esa-code-inj-8zUTerfW"
+      },
+      {
+        "label": "CISA KEV",
+        "url": "https://www.cisa.gov/known-exploited-vulnerabilities-catalog?field_cve=CVE-2026-131530"
+      },
+      {
+        "label": "SecurityOnline 악용 보도",
+        "url": "https://securityonline.info/cisco-secure-email-gateway-cve-2026-131530-exploited/"
+      },
+      {
+        "label": "NVD",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-131530"
+      },
+      {
+        "label": "CVE.org",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-131530"
+      }
+    ],
+    "history": [],
+    "detail": {
+      "rootCause": "CWE-95. Cisco 설명: 이메일 헤더 파싱 로직의 보호가 불충분해 특정 SMTP 헤더에 숨긴 코드가 안티스팸 엔진에서 주입, 실행돼. 단일 버그가 아니라 개별로는 Medium인 약점들의 체인이라고 Cisco가 명시. 어떤 헤더인지, 어떤 평가기(규칙 엔진, 스크립트 인터프리터)인지는 공개되지 않았어.",
+      "trigger": "원격, 무인증, 사용자 상호작용 없음. 공격 메일이 해당 게이트웨이를 통과하기만 하면 됨(안티스팸 스캔 활성 기본 구성 추정).",
+      "exploitation": "실제 악용됨(CISA KEV). 공개 PoC 확인 못 함. 메일 게이트웨이 root는 모든 수신 메일 열람, 변조와 내부망 진입 거점이 돼(개념 수준).",
+      "patch": "Cisco 권고의 수정 AsyncOS 릴리스로 업그레이드. 권고상 우회책 여부는 원문 확인 필요(이번 실행에서 원문 직접 확인 못 함).",
+      "detection": "Cisco가 공개한 IOC는 확인 못 함. 메일 로그(mail_logs)에서 비정상적으로 긴, 스크립트 구문이 포함된 헤더, 안티스팸 엔진 프로세스의 비정상 자식 프로세스, 게이트웨이발 예상 밖 아웃바운드 연결을 점검.",
+      "code": [
+        {
+          "kind": "vuln",
+          "label": "재구성, 실제 소스 아님 (추정, 패턴 설명용)",
+          "lang": "python",
+          "code": "hdr = msg.get(\"X-Some-Header\")      # 외부 발신자가 제어\nrule = \"score += \" + hdr           # 헤더 값을 식 문자열에 접합\neval(rule)                          # 엔진이 식으로 평가, 코드 실행"
+        },
+        {
+          "kind": "fix",
+          "label": "재구성, 실제 소스 아님 (수정 방향)",
+          "lang": "python",
+          "code": "hdr = msg.get(\"X-Some-Header\")\nval = parse_number_strict(hdr)      # 값은 데이터로만 파싱\nscore += val                        # 평가기 경유 없음"
+        }
+      ]
+    },
+    "deepDive": null
+  },
+  {
     "cve": "CVE-2026-131827",
     "date": "2026-11-26",
     "grade": "orange",
@@ -10985,6 +11052,150 @@
     "deepDive": null
   },
   {
+    "cve": "CVE-2026-142383",
+    "date": "2026-12-10",
+    "grade": "orange",
+    "title": "FortiWeb 경로 순회로 무인증 관리자 권한 요청 실행 (9.8)",
+    "product": "Fortinet FortiWeb 8.0.2~8.0.5, 7.6.5~7.6.9, 7.4.10~7.4.12, 7.2.12",
+    "summary": "FortiWeb 관리 인터페이스의 경로 제한이 부족해 무인증 원격 공격자가 인증을 건너뛰고 관리자 권한으로 아무 요청이나 실행할 수 있어. 2025년 11월에 악용된 FortiWeb 경로 순회(CVE-2025-64446)와 같은 계열이라 빠른 무기화가 예상되지만, 현재 악용과 PoC 보고는 확인 못 함.",
+    "cvss": 9.8,
+    "kev": false,
+    "poc": false,
+    "tags": [
+      "fortinet",
+      "fortiweb",
+      "waf",
+      "path-traversal",
+      "auth-bypass",
+      "pre-auth",
+      "network-appliance"
+    ],
+    "links": [
+      {
+        "label": "FortiGuard PSIRT",
+        "url": "https://fortiguard.fortinet.com/psirt/"
+      },
+      {
+        "label": "Strix CVE 요약",
+        "url": "https://www.strix.ai/cve/CVE-2026-142383"
+      },
+      {
+        "label": "NVD",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-142383"
+      },
+      {
+        "label": "CVE.org",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-142383"
+      }
+    ],
+    "history": [],
+    "detail": {
+      "rootCause": "CWE-22. 요청 경로 정규화 이전에 인증 필요 여부를 판단하는 구조로 추정돼, 인증 불필요 경로 접두사 뒤에 상위 디렉터리 이동을 붙이면 실제로는 관리 API 핸들러로 라우팅되면서 인증 검사는 통과해(추정, Fortinet 설명은 '경로 순회로 인증 우회 후 관리자로 요청 실행'까지만).",
+      "trigger": "원격, 무인증. FortiWeb 관리 인터페이스(HTTP/HTTPS)에 도달 가능해야 함.",
+      "exploitation": "이론상 가능, PoC와 악용 확인 못 함. 관리자 권한 요청이면 계정 생성, 설정 변경으로 장비 장악까지(개념 수준).",
+      "patch": "Fortinet PSIRT의 수정 버전으로 업그레이드. 관리 인터페이스를 인터넷에서 분리하는 게 즉시 완화책.",
+      "detection": "FortiWeb 이벤트 로그에서 알 수 없는 관리자 계정 생성, 설정 변경. 웹 접근 로그에서 인증 불필요 경로 뒤 ../ 또는 인코딩된 경로 순회 문자열.",
+      "code": [
+        {
+          "kind": "vuln",
+          "label": "재구성, 실제 소스 아님 (추정)",
+          "lang": "c",
+          "code": "if (strncmp(raw_path, \"/public/\", 8) == 0)  /* 원본 경로로 인증 면제 판단 */\n    skip_auth = 1;\npath = normalize(raw_path);                /* 이후 ../ 해석 -> /api/admin/... */\ndispatch(path, skip_auth ? ADMIN_CTX : user_ctx);"
+        },
+        {
+          "kind": "fix",
+          "label": "재구성, 실제 소스 아님 (수정 방향)",
+          "lang": "c",
+          "code": "path = normalize(raw_path);                /* 먼저 정규화 */\nif (has_dotdot(raw_path)) return 400;\nskip_auth = is_public(path);               /* 정규화된 경로로 판단 */"
+        }
+      ]
+    },
+    "deepDive": null
+  },
+  {
+    "cve": "CVE-2026-142748",
+    "date": "2026-12-10",
+    "grade": "red",
+    "title": "NemesIIS: ASP.NET 런타임 컴파일 코드 주입, 요청 하나로 IIS 무인증 RCE",
+    "product": "Microsoft .NET Framework (IIS에서 ASP.NET 사이트를 호스팅하는 Windows Server, SharePoint, Exchange 포함)",
+    "summary": "IIS 위 ASP.NET Framework가 요청 경로에서 온 문자열을 런타임 컴파일 소스에 그대로 넣어, 인증 없는 GET 요청 하나로 VB.NET 코드가 w3wp.exe 안에서 실행돼. 12/08 .NET Framework 업데이트로 수정됐고 다음 날 공개 PoC와 대량 악용(Huntress 기준 수백 대)이 보고돼 12/09 CISA KEV 등재. 패치 후 재시작이 필요하고, 이미 털렸으면 machineKey까지 교체해야 해.",
+    "cvss": 9.8,
+    "kev": true,
+    "poc": true,
+    "tags": [
+      "windows",
+      "iis",
+      "asp.net",
+      "dotnet",
+      "code-injection",
+      "pre-auth",
+      "rce",
+      "kev",
+      "exploited"
+    ],
+    "links": [
+      {
+        "label": "MSRC CVE-2026-142748",
+        "url": "https://msrc.microsoft.com/update-guide/vulnerability/CVE-2026-142748"
+      },
+      {
+        "label": "CISA KEV",
+        "url": "https://www.cisa.gov/known-exploited-vulnerabilities-catalog?field_cve=CVE-2026-142748"
+      },
+      {
+        "label": "Searchlight Cyber NemesIIS 분석",
+        "url": "https://www.slcyber.io/research/nemesiis-writeup"
+      },
+      {
+        "label": "Huntress 악용 보고",
+        "url": "https://www.huntress.com/blog/nemesiis-exploitation-iis-aspnet"
+      },
+      {
+        "label": "Sophos machineKey 탈취 관찰",
+        "url": "https://www.sophos.com/en-us/blog/nemesiis-exploitation-targets-asp-net-machine-keys"
+      },
+      {
+        "label": "Kudelski Security 권고",
+        "url": "https://kudelskisecurity.com/research/nemesiis"
+      },
+      {
+        "label": "공개 PoC (dinosn)",
+        "url": "https://github.com/dinosn/CVE-2026-142748"
+      },
+      {
+        "label": "NVD",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-142748"
+      },
+      {
+        "label": "CVE.org",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-142748"
+      }
+    ],
+    "history": [],
+    "detail": {
+      "rootCause": "CWE-94 코드 주입. MSRC 설명은 '.NET Framework의 코드 생성 제어 부적절'이고, 연구자 글 제목 수준으로 확인되는 건 ASP.NET Framework의 런타임 컴파일(BuildManager가 페이지, 리소스를 CodeDom 소스로 만들어 vbc/csc로 컴파일하는 경로)에 요청 URL 경로에서 온 값이 들어가 생성 소스의 일부가 된다는 점이야. 깨진 불변식은 '컴파일되는 소스는 디스크의 신뢰된 파일에서만 온다'인데, 경로 문자열이 식별자나 문자열 리터럴로 이스케이프되지 않고 소스 텍스트로 섞여 들어가. 정확한 함수, 클래스 이름과 어떤 빌드 프로바이더 경로인지는 이번 실행에서 원문을 직접 확인하지 못했어.",
+      "trigger": "원격, 무인증, 사용자 상호작용 없음. IIS에 ASP.NET(.NET Framework 4.x) 사이트가 올라가 있으면 기본 구성에서 GET 요청 하나로 도달한다고 보고됨. ASP.NET Core만 쓰는 사이트는 해당 없음(.NET Framework 런타임 컴파일 경로 문제).",
+      "exploitation": "실제 악용됨. 공개 PoC는 주입한 VB.NET이 호스트 이름을 출력하는 수준이지만, 실제 공격에서는 w3wp.exe(앱 풀 ID) 권한 코드 실행 후 웹셸 설치와 web.config의 machineKey 탈취가 관찰됐어(Sophos). machineKey를 가져가면 패치 후에도 ViewState 역직렬화로 재진입할 수 있어 키 교체가 필수야.",
+      "patch": "2026-12-08 .NET Framework 보안 업데이트(KB는 OS, Framework 버전별로 다름)로 수정. 업데이트 후 IIS 재시작(또는 재부팅)해야 적용돼. 침해 흔적이 있으면 machineKey 재생성, 웹 루트와 Temporary ASP.NET Files 점검까지 해야 패치가 의미 있어. 임시 완화는 WAF, 요청 필터링으로 비정상 경로 차단 정도이고 근본 해결은 아냐.",
+      "detection": "프로세스 트리: w3wp.exe 아래 vbc.exe, csc.exe, cvtres.exe가 평소와 다른 시점에 생성되거나 w3wp.exe가 cmd.exe, powershell.exe를 띄우는 것(Sysmon 1, Microsoft-Windows-Kernel-Process ETW). 파일: %WINDIR%\\Microsoft.NET\\Framework64\\v4.0.30319\\Temporary ASP.NET Files 아래 새 어셈블리, 웹 루트의 새 .aspx/.ashx(Sysmon 11). 로그: IIS W3SVC 로그에서 경로에 VB 구문 조각이 들어간 GET 요청. .NET 런타임 ETW(Microsoft-Windows-DotNETRuntime) 어셈블리 로드 이벤트로 동적 컴파일 어셈블리 확인 가능.",
+      "code": [
+        {
+          "kind": "vuln",
+          "label": "재구성, 실제 소스 아님 (추정, 공개 원문의 개념만 반영)",
+          "lang": "csharp",
+          "code": "// 런타임 컴파일용 소스를 문자열로 조립\nstring virtualPath = request.Path;            // 공격자 제어\nsrc.Append(\"' generated for \" + virtualPath); // 이스케이프 없이 소스에 섞임\nsrc.Append(\"\\nClass Page_\" + Normalize(virtualPath)); // 줄바꿈 등이 살아남으면 코드가 됨\nCompileAndLoad(src.ToString());              // vbc로 컴파일 후 w3wp에 로드"
+        },
+        {
+          "kind": "fix",
+          "label": "재구성, 실제 소스 아님 (수정 방향 추정)",
+          "lang": "csharp",
+          "code": "// 경로 유래 값은 소스 텍스트가 아니라 검증된 식별자, 리터럴로만\nif (!IsSafeIdentifier(name)) throw new HttpException(400, \"bad path\");\nvar lit = new CodePrimitiveExpression(virtualPath); // CodeDom이 리터럴로 이스케이프\nunit.Types.Add(new CodeTypeDeclaration(name));"
+        }
+      ]
+    },
+    "deepDive": null
+  },
+  {
     "cve": "CVE-2026-142777",
     "date": "2026-12-04",
     "grade": "gray",
@@ -11084,6 +11295,66 @@
           "label": "torvalds/linux 커밋 b10c986f 발췌 (dev.c, skbuff.h)",
           "lang": "c",
           "code": "#define SKB_MAX_RX_HEADROOM\t(U16_MAX / 2)\n\n\torig_dev = skb->dev;\n\tif (unlikely(skb_headroom(skb) > SKB_MAX_RX_HEADROOM)) {\n\t\tdrop_reason = SKB_DROP_REASON_SKB_RX_HEADROOM; /* 32KiB 넘으면 버림 */\n\t\tgoto drop;\n\t}"
+        }
+      ]
+    },
+    "deepDive": null
+  },
+  {
+    "cve": "CVE-2026-144435",
+    "date": "2026-12-10",
+    "grade": "red",
+    "title": "F5 AI Guardrails and Red Team 관리자 기능 SSRF, 비기본 설정에서 악용",
+    "product": "F5 AI Guardrails and Red Team (CAI_MODERATOR_ALLOW_WORKFLOW_PRIVATE_URL=True일 때)",
+    "summary": "비기본 설정 CAI_MODERATOR_ALLOW_WORKFLOW_PRIVATE_URL을 True로 켠 환경에서 고권한 관리자가 웹 UI 워크플로로 내부망 HTTP 서비스에 요청을 보낼 수 있어. 전제가 무거워 영향은 작지만 F5가 악용을 확인했고 12/09 KEV에 올라 등급은 red. 관리자 계정이 이미 털린 상태에서 내부 확장에 쓰였을 가능성(추정).",
+    "cvss": 6.5,
+    "kev": true,
+    "poc": false,
+    "tags": [
+      "f5",
+      "ssrf",
+      "ai",
+      "config",
+      "kev",
+      "exploited"
+    ],
+    "links": [
+      {
+        "label": "F5 K000163962",
+        "url": "https://my.f5.com/manage/s/article/K000163962"
+      },
+      {
+        "label": "CISA KEV",
+        "url": "https://www.cisa.gov/known-exploited-vulnerabilities-catalog?field_cve=CVE-2026-144435"
+      },
+      {
+        "label": "NVD",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-144435"
+      },
+      {
+        "label": "CVE.org",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-144435"
+      }
+    ],
+    "history": [],
+    "detail": {
+      "rootCause": "CWE-918 SSRF. 워크플로 기능이 사용자가 지정한 URL로 서버 측 HTTP 요청을 보내는데, 사설 주소 차단을 끄는 설정(CAI_MODERATOR_ALLOW_WORKFLOW_PRIVATE_URL=True)이 켜지면 내부망 목적지 제한이 사라져. 설정 결함과 기능 설계가 겹친 경우야.",
+      "trigger": "원격, 인증 필요(고권한 관리자), 비기본 설정 필요.",
+      "exploitation": "실제 악용됨(F5 확인, CISA KEV). 내부 HTTP 서비스 접근, 클라우드 메타데이터 같은 내부 엔드포인트 조회가 가능한 위치(개념 수준).",
+      "patch": "F5 K000163962의 수정 버전 적용. 설정을 기본값(False)으로 되돌리는 것이 즉시 완화책.",
+      "detection": "공개 IOC 없음. 워크플로 실행 로그에서 사설 IP, 링크 로컬 주소 대상 요청과 관리자 계정의 비정상 로그인 확인.",
+      "code": [
+        {
+          "kind": "vuln",
+          "label": "재구성, 실제 설정 파일 아님 (취약한 설정)",
+          "lang": "ini",
+          "code": "# 사설 대역 목적지 허용 (비기본)\nCAI_MODERATOR_ALLOW_WORKFLOW_PRIVATE_URL=True"
+        },
+        {
+          "kind": "fix",
+          "label": "재구성, 실제 설정 파일 아님 (안전한 설정)",
+          "lang": "ini",
+          "code": "# 기본값: 워크플로 URL이 사설, 루프백, 링크 로컬이면 거부\nCAI_MODERATOR_ALLOW_WORKFLOW_PRIVATE_URL=False"
         }
       ]
     },
@@ -11826,6 +12097,140 @@
     "deepDive": null
   },
   {
+    "cve": "CVE-2026-145705",
+    "date": "2026-12-10",
+    "grade": "orange",
+    "title": "iis2bleed: http.sys HTTP/2 범위 밖 읽기로 IIS machineKey 유출",
+    "product": "Windows HTTP.sys (Windows 10, 11, Server 2019, 2022, 2025)",
+    "summary": "http.sys의 HTTP/2 처리에서 범위 밖 읽기가 나서 응답에 커널 메모리가 섞여 나오고, 연구자는 여기서 ASP.NET machineKey를 건져 ViewState 역직렬화 RCE까지 잇는 시나리오를 공개했어. 12월 Patch Tuesday로 수정, 악용 보고는 아직 없음. NemesIIS 피해 후 키 교체와 같은 맥락이라 IIS 서버는 둘 다 챙겨야 해.",
+    "cvss": 7.5,
+    "kev": false,
+    "poc": false,
+    "tags": [
+      "windows",
+      "http.sys",
+      "iis",
+      "http2",
+      "oob-read",
+      "info-leak",
+      "machinekey",
+      "kernel"
+    ],
+    "links": [
+      {
+        "label": "MSRC CVE-2026-145705",
+        "url": "https://msrc.microsoft.com/update-guide/vulnerability/CVE-2026-145705"
+      },
+      {
+        "label": "Equixly iis2bleed 분석",
+        "url": "https://equixly.com/blog/2026/12/08/iis2bleed-cve-2026-145705-how-an-http-sys-crash-became-rce-on-iis/"
+      },
+      {
+        "label": "iis2bleed.com",
+        "url": "https://iis2bleed.com/"
+      },
+      {
+        "label": "NVD",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-145705"
+      },
+      {
+        "label": "CVE.org",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-145705"
+      }
+    ],
+    "history": [],
+    "detail": {
+      "rootCause": "CWE-125. 커널 모드 HTTP 스택 http.sys가 HTTP/2 프레임을 처리할 때 길이 검증이 부족해 버퍼 끝을 넘어 읽고, 그 바이트가 응답에 섞여 원격으로 돌아와. 연구자 글 제목 기준으로 원래 크래시로 발견된 버그를 메모리 유출로 다듬었다고 해. 어떤 프레임, 필드인지는 이번 실행에서 원문을 직접 확인 못 했어.",
+      "trigger": "원격, 무인증. http.sys가 HTTP/2를 서비스하는 호스트(IIS의 HTTPS 기본 구성 포함).",
+      "exploitation": "PoC 공개 여부는 확인 못 함, 악용 보고 없음(MS E:U). 유출 메모리에서 IIS 워커가 쓰는 machineKey를 얻으면 서명된 ViewState를 위조해 역직렬화 RCE로 갈 수 있다는 게 연구자 주장(개념 수준).",
+      "patch": "2026년 12월 Windows 누적 업데이트. 임시 완화는 HTTP/2 비활성화(레지스트리 EnableHttp2Tls=0, EnableHttp2Cleartext=0) 후 재부팅. 유출 의심 시 machineKey 교체.",
+      "detection": "Microsoft-Windows-HttpService ETW 프로바이더와 HTTPERR 로그(%SystemRoot%\\System32\\LogFiles\\HTTPERR)에서 비정상 HTTP/2 연결 오류 급증. 이후 단계는 w3wp.exe의 ViewState 역직렬화 오류(애플리케이션 이벤트 로그 ASP.NET 1316 이벤트) 확인.",
+      "code": [
+        {
+          "kind": "vuln",
+          "label": "재구성, 실제 소스 아님 (추정, 버그 클래스 설명용)",
+          "lang": "c",
+          "code": "len = frame->Length;                 /* 프레임 헤더의 길이 */\n/* 실제 수신 버퍼 크기와 비교 없이 len만큼 복사 */\nRtlCopyMemory(resp + off, frame->Payload, len); /* 버퍼 끝 너머까지 읽어 응답에 실림 */"
+        },
+        {
+          "kind": "fix",
+          "label": "재구성, 실제 소스 아님 (수정 방향)",
+          "lang": "c",
+          "code": "if (len > buf->BytesReceived - frame_off)\n    return STATUS_INVALID_NETWORK_RESPONSE; /* 받은 만큼만 */\nRtlCopyMemory(resp + off, frame->Payload, len);"
+        }
+      ]
+    },
+    "deepDive": null
+  },
+  {
+    "cve": "CVE-2026-145717",
+    "date": "2026-12-10",
+    "grade": "red",
+    "title": "F5 BIG-IP APM VDI 프로필 데이터 플레인 eval 주입, TMM에서 무인증 코드 실행",
+    "product": "F5 BIG-IP APM (VDI 프로필 구성 시)",
+    "summary": "APM이 프로비저닝되고 VDI 프로필이 붙은 가상 서버에 공개되지 않은 요청을 보내면 TMM(Traffic Management Microkernel)이 공격자 코드를 실행해. 관리 평면이 아니라 데이터 평면 문제라 관리 포트를 막아도 소용없어. F5가 악용을 확인했고 12/09 CISA KEV 등재(연방 기한 12/12).",
+    "cvss": 9.8,
+    "kev": true,
+    "poc": false,
+    "tags": [
+      "f5",
+      "big-ip",
+      "apm",
+      "vdi",
+      "eval-injection",
+      "pre-auth",
+      "rce",
+      "kev",
+      "exploited",
+      "network-appliance"
+    ],
+    "links": [
+      {
+        "label": "F5 K000163963",
+        "url": "https://my.f5.com/manage/s/article/K000163963"
+      },
+      {
+        "label": "CISA KEV",
+        "url": "https://www.cisa.gov/known-exploited-vulnerabilities-catalog?field_cve=CVE-2026-145717"
+      },
+      {
+        "label": "SecurityOnline F5 12월 패치",
+        "url": "https://securityonline.info/f5-december-2026-patches-cve-2026-145717/"
+      },
+      {
+        "label": "NVD",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-145717"
+      },
+      {
+        "label": "CVE.org",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-145717"
+      }
+    ],
+    "history": [],
+    "detail": {
+      "rootCause": "CWE-95(동적 평가 코드 지시어 미무력화). F5 설명상 VDI 프로필이 처리하는 요청 값이 TMM 안에서 동적으로 평가되는 코드(BIG-IP 데이터 평면의 스크립팅 계층, 추정컨대 TCL 계열)에 이스케이프 없이 들어가. 어떤 요청 필드, 어떤 VDI 하위 기능(Citrix, VMware Horizon, RDP 등)인지 F5는 공개하지 않았어.",
+      "trigger": "원격, 무인증. APM 프로비저닝 + VDI 프로필이 연결된 가상 서버가 외부에 노출돼 있어야 해. VDI 프로필이 없으면 해당 없음. EoTS 버전은 평가 안 됨.",
+      "exploitation": "실제 악용됨(F5 확인, CISA KEV). 공개 PoC는 확인 못 함. TMM 컨텍스트 코드 실행이라 트래픽 열람, 세션 탈취, 장비를 발판으로 한 내부 진입이 가능한 위치(개념 수준).",
+      "patch": "F5 K000163963의 수정 버전 또는 핫픽스 적용. 당장 못 하면 VDI 프로필을 가상 서버에서 떼거나 해당 가상 서버 노출을 줄이는 것이 완화책(F5 권고 범위 내에서).",
+      "detection": "F5가 IOC를 공개하지 않았어. /var/log/apm, /var/log/ltm에서 VDI 관련 비정상 오류, TMM 코어 덤프, 재시작 흔적과 tmm 자식 프로세스 이상을 확인. Windows ETW 해당 없음.",
+      "code": [
+        {
+          "kind": "vuln",
+          "label": "재구성, 실제 소스 아님 (추정, CWE-95 패턴 설명용)",
+          "lang": "tcl",
+          "code": "# 요청에서 온 값을 문자열로 이어 붙여 평가\nset v [HTTP::header value \"X-VDI-Field\"]   ;# 공격자 제어 (필드명은 가상)\neval \"set result $v\"                      ;# 대괄호, 세미콜론이 명령으로 해석됨"
+        },
+        {
+          "kind": "fix",
+          "label": "재구성, 실제 소스 아님 (수정 방향)",
+          "lang": "tcl",
+          "code": "set v [HTTP::header value \"X-VDI-Field\"]\nset result $v                              ;# eval 없이 값으로만 사용\n# 불가피하면 [list ...]로 감싸 단일 인자로 고정"
+        }
+      ]
+    },
+    "deepDive": null
+  },
+  {
     "cve": "CVE-2026-145754",
     "date": "2026-12-07",
     "grade": "green",
@@ -12076,6 +12481,194 @@
     "deepDive": null
   },
   {
+    "cve": "CVE-2026-147660",
+    "date": "2026-12-10",
+    "grade": "green",
+    "title": "Hickory DNS DNSSEC 검증 캐시가 64비트 해시만으로 키 동등성 판단, 충돌로 위조 레코드 인증",
+    "product": "Hickory DNS (hickory-net) 0.26.0-beta.1 ~ 0.26.4 이전",
+    "summary": "DNSSEC 검증 결과 캐시의 키 ValidationCacheKey가 (u64 해시, Query) 튜플이고 Eq도 이 둘만 비교해서, 해시가 같은 다른 RRset이 이미 검증된 RRset의 Secure 판정을 그대로 물려받아. DefaultHasher::new()는 키가 고정이라 해시가 결정적이고 64비트라 충돌 탐색이 현실적이야. 0.26.4는 키에 RRset 이름, 타입, 레코드 전체를 넣어 실제 내용으로 비교하게 바꿨어.",
+    "cvss": 9.3,
+    "kev": false,
+    "poc": false,
+    "tags": [
+      "dns",
+      "dnssec",
+      "rust",
+      "hash-collision",
+      "cache",
+      "research"
+    ],
+    "links": [
+      {
+        "label": "GHSA-qgw4-m8xx-p695",
+        "url": "https://github.com/hickory-dns/hickory-dns/security/advisories/GHSA-qgw4-m8xx-p695"
+      },
+      {
+        "label": "VulnCheck 권고",
+        "url": "https://www.vulncheck.com/advisories/hickory-dns-0.26.0-beta.1-before-0.26.4-dnssec-validation-bypass-via-cache-hash-collision"
+      },
+      {
+        "label": "동반 결함 GHSA-w7cq-9r7j-xc7m (CVE-2026-147665)",
+        "url": "https://github.com/hickory-dns/hickory-dns/security/advisories/GHSA-w7cq-9r7j-xc7m"
+      },
+      {
+        "label": "NVD",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-147660"
+      },
+      {
+        "label": "CVE.org",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-147660"
+      }
+    ],
+    "history": [],
+    "detail": {
+      "rootCause": "캐시 키 동등성 결함(CWE-328 약한 해시, CWE-697 부정확한 비교). crates/net/src/dnssec/mod.rs의 RrsetVerificationContext가 query class/type, RRset 이름, 클래스, 타입, 각 레코드의 name, class, rdata를 DefaultHasher에 넣어 u64를 만들고 ValidationCacheKey(u64, Query)로 감싸. #[derive(Eq, PartialEq)]라서 HashMap은 버킷 안에서도 u64와 Query만 비교하니 '같은 해시 = 같은 RRset'이 돼. 깨진 불변식은 '캐시 적중은 동일한 레코드 집합에 대해서만'. DefaultHasher::new()는 SipHash 키가 고정이라 프로세스, 호스트가 달라도 해시가 같아 오프라인 충돌 탐색이 가능해. 같은 릴리스에서 DS와 DNSKEY 이름 일치 미검사(CVE-2026-147665)도 같이 고쳐졌어.",
+      "trigger": "원격, 응답 경로에 개입할 수 있는 공격자(온패스 또는 업스트림 응답 조작). 피해 리졸버가 Hickory로 DNSSEC 검증을 켜고 검증 캐시를 쓰고 있어야 하고, 공격자는 같은 Query 안에서 정상 RRset과 해시가 충돌하는 위조 RRset을 만들어야 해.",
+      "exploitation": "이론상 가능, 공개 PoC 확인 못 함(테스트 코드에 b.poc. TXT forged 시나리오가 있어 개념 검증은 개발자가 한 것으로 보임). 64비트 충돌은 생일 공격으로 약 2^32 시도 수준이라 레코드 내용 일부를 자유롭게 바꿀 수 있으면 현실적이야. 결과는 위조 레코드가 Secure로 응답되는 것.",
+      "patch": "0.26.4에서 ValidationCacheKey를 {hash, query, rrset_name, rrset_type, records: Vec<Record>} 구조체로 바꾸고 Eq를 derive해서 해시가 같아도 실제 레코드까지 비교해. Hash 구현은 여전히 u64만 넣어 버킷 분산은 그대로고 동등성만 엄격해졌어. 완결성 측면에서 올바른 방향(해시는 인덱스, 동등성은 내용)이야.",
+      "detection": "리졸버 측 지표 공개 없음. 0.26.0-beta.1~0.26.3 사용 여부를 Cargo.lock으로 확인(cargo tree -i hickory-net).",
+      "code": [
+        {
+          "kind": "vuln",
+          "label": "hickory-dns v0.26.3 crates/net/src/dnssec/mod.rs 발췌",
+          "lang": "rust",
+          "code": "        let mut hasher = DefaultHasher::new(); // 고정 키, 결정적\n        for rec in self.rrset.records(true) {\n            rec.data.hash(&mut hasher);\n        }\n        ValidationCacheKey(hasher.finish(), self.query.clone())\n\n#[derive(Eq, PartialEq)]\nstruct ValidationCacheKey(u64, Query); // 동등성 = 64비트 해시 + 질의뿐"
+        },
+        {
+          "kind": "fix",
+          "label": "hickory-dns v0.26.4 (12fd043e) 발췌",
+          "lang": "rust",
+          "code": "        ValidationCacheKey {\n            hash: hasher.finish(),\n            query: self.query.clone(),\n            rrset_name: self.rrset.name().clone(),\n            rrset_type: self.rrset.record_type(),\n            records: self.rrset.records(true).cloned().collect(), // 내용까지 비교\n        }"
+        }
+      ]
+    },
+    "deepDive": null
+  },
+  {
+    "cve": "CVE-2026-147937",
+    "date": "2026-12-10",
+    "grade": "orange",
+    "title": "Chrome 159 대량 패치 273건, WebAudio UAF 등 Critical 6건",
+    "product": "Google Chrome 159.0.8154.58 이전 (Edge 등 Chromium 기반 포함)",
+    "summary": "Chrome 159 정식판이 보안 수정 273건을 담았고 Critical 6건 중 5건은 Android 전용(ANGLE, Dawn, ShapeDetection)이고, 데스크톱 포함 전 플랫폼 건은 WebAudio UAF(렌더러 샌드박스 안 코드 실행) 하나야. 악용 보고는 없음. 학교 PC는 자동 업데이트가 막혀 있지 않은지만 확인하면 돼. 158.0.8127.107 수정분 CVE도 같은 기간에 일괄 발행됐어.",
+    "cvss": null,
+    "kev": false,
+    "poc": false,
+    "tags": [
+      "chrome",
+      "browser",
+      "use-after-free",
+      "webaudio",
+      "school-pc"
+    ],
+    "links": [
+      {
+        "label": "Chrome Releases 159 데스크톱 안정 채널",
+        "url": "https://chromereleases.googleblog.com/2026/12/stable-channel-update-for-desktop_01009249016.html"
+      },
+      {
+        "label": "SecurityWeek Chrome, Firefox 패치",
+        "url": "https://www.securityweek.com/chrome-firefox-updates-patch-387-vulnerabilities/"
+      },
+      {
+        "label": "NVD",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-147937"
+      },
+      {
+        "label": "CVE.org",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-147937"
+      }
+    ],
+    "history": [],
+    "detail": {
+      "rootCause": "CWE-416. 대표 항목 CVE-2026-147937은 WebAudio의 UAF로, Chromium 버그 상세는 아직 비공개야(수정 후 일정 기간 제한). 오디오 노드 그래프는 메인 스레드와 오디오 렌더 스레드가 같은 객체를 다루는 구조라 수명 관리 버그가 반복되는 영역이야(일반론).",
+      "trigger": "원격, 조작된 HTML 페이지 방문.",
+      "exploitation": "이론상 가능, 악용과 PoC 보고 없음. 설명상 결과는 렌더러 샌드박스 안 코드 실행이라 단독으로는 샌드박스 탈출이 필요해.",
+      "patch": "Chrome 159.0.8154.58 이상. Edge는 MS의 Chromium 159 반영 빌드 확인.",
+      "detection": "공개 지표 없음. 관리 측면에서는 chrome://version 또는 GPO, 인벤토리로 버전 확인.",
+      "code": [
+        {
+          "kind": "vuln",
+          "label": "재구성, 실제 소스 아님 (WebAudio UAF 일반 패턴, 추정)",
+          "lang": "cpp",
+          "code": "// 메인 스레드: 노드 연결 해제와 함께 해제\nnode->Disconnect(); delete handler;\n// 오디오 스레드: 아직 handler를 가리키는 원시 포인터로 처리\nrender_list_[i]->Process(frames); // 해제된 객체 접근"
+        },
+        {
+          "kind": "fix",
+          "label": "재구성, 실제 소스 아님 (수정 방향)",
+          "lang": "cpp",
+          "code": "// 렌더 스레드가 참조를 놓을 때까지 수명 연장\nscoped_refptr<AudioHandler> h = handler_;\ncontext->GetDeferredTaskHandler().AddRenderingOrphanHandler(std::move(h));"
+        }
+      ]
+    },
+    "deepDive": null
+  },
+  {
+    "cve": "CVE-2026-149137",
+    "date": "2026-12-10",
+    "grade": "orange",
+    "title": "FortiManager, FortiAnalyzer 무인증 경로 순회 코드 실행 (9.8, 벤더 지표 PoC 존재)",
+    "product": "Fortinet FortiAnalyzer, FortiManager 7.2.0~8.0.1 및 Cloud 버전",
+    "summary": "조작된 패킷으로 경로 제한을 벗어나 무인증 코드, 명령 실행이 가능하고, Fortinet CVSS 벡터에 E:P(PoC 존재)가 붙어 있어. 같은 날 FortiAnalyzer, FortiManager 8.0.1~8.0.2, 7.6.8 무인증 인증 결함 RCE(CVE-2026-147577, 9.6)도 나왔어. FortiManager는 FortiJump 전례가 있어 관리망 노출 여부를 바로 봐야 해.",
+    "cvss": 9.8,
+    "kev": false,
+    "poc": true,
+    "tags": [
+      "fortinet",
+      "fortimanager",
+      "fortianalyzer",
+      "path-traversal",
+      "pre-auth",
+      "rce",
+      "network-appliance"
+    ],
+    "links": [
+      {
+        "label": "FortiGuard PSIRT",
+        "url": "https://fortiguard.fortinet.com/psirt/"
+      },
+      {
+        "label": "SmartScope FortiManager 9.8 정리",
+        "url": "https://smartscope.blog/en/blog/fortimanager-fortianalyzer-4-cvss-9-8-vulnerabilities-fortinet-2026/"
+      },
+      {
+        "label": "NVD CVE-2026-147577",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-147577"
+      },
+      {
+        "label": "NVD",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-149137"
+      },
+      {
+        "label": "CVE.org",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-149137"
+      }
+    ],
+    "history": [],
+    "detail": {
+      "rootCause": "CWE-22. Fortinet 설명은 '특수 조작 패킷'이라 웹 UI가 아니라 fgfmd 같은 장비 관리 프로토콜 데몬 쪽일 가능성이 있어(추정). 파일 경로 인자를 제한 디렉터리 안으로 고정하지 못해 임의 위치 파일 쓰기, 실행으로 이어지는 구조로 보여. 세부 컴포넌트는 공개되지 않았어.",
+      "trigger": "원격, 무인증. 관리 프로토콜 포트에 도달 가능해야 함.",
+      "exploitation": "PoC 존재(Fortinet CVSS E:P 기준, 공개 여부는 확인 못 함). 악용 보고는 확인 못 함. FortiManager 장악은 관리 중인 FortiGate 전체 설정 접근을 의미해(개념 수준).",
+      "patch": "Fortinet PSIRT 수정 버전으로 업그레이드. 관리 포트(fgfm 541/tcp 등) 외부 노출 차단.",
+      "detection": "공개 IOC 없음. 장비 로그에서 미등록 장치의 관리 연결, 예상 밖 파일 생성, 데몬 크래시와 재시작.",
+      "code": [
+        {
+          "kind": "vuln",
+          "label": "재구성, 실제 소스 아님 (추정)",
+          "lang": "c",
+          "code": "snprintf(path, sizeof(path), \"/var/fm/tmp/%s\", pkt->filename); /* 패킷의 파일명 그대로 */\nfd = open(path, O_WRONLY | O_CREAT, 0644);  /* ../ 로 제한 디렉터리 탈출 */"
+        },
+        {
+          "kind": "fix",
+          "label": "재구성, 실제 소스 아님 (수정 방향)",
+          "lang": "c",
+          "code": "if (strchr(pkt->filename, '/') || strstr(pkt->filename, \"..\")) return -EINVAL;\nrealpath(path, real);\nif (strncmp(real, \"/var/fm/tmp/\", 12) != 0) return -EPERM; /* 정규화 후 경계 확인 */"
+        }
+      ]
+    },
+    "deepDive": null
+  },
+  {
     "cve": "CVE-2026-19868",
     "date": "2026-11-07",
     "grade": "red",
@@ -12194,6 +12787,71 @@
           "label": "안전한 파서 설정 (재구성, 실제 소스 아님)",
           "lang": "Java",
           "code": "f.setFeature(\"http://apache.org/xml/features/disallow-doctype-decl\", true); // DTD 금지\nf.setFeature(\"http://xml.org/sax/features/external-general-entities\", false);\nf.setXIncludeAware(false);\nf.setExpandEntityReferences(false);"
+        }
+      ]
+    },
+    "deepDive": null
+  },
+  {
+    "cve": "CVE-2026-23871",
+    "date": "2026-12-10",
+    "grade": "red",
+    "title": "WhatsApp Android 광고 답장 URL 검증 미흡으로 수신자 IP 노출, KEV 등재",
+    "product": "WhatsApp, WhatsApp Business for Android 2.26.17.4 이전",
+    "summary": "Click to WhatsApp 광고 답장 메시지가 대화창에 렌더링될 때 외부 URL 검증이 불완전해 공격자 서버에서 미디어를 받아오고, 그 과정에서 수신자 IP가 노출돼. 11월에 고쳐졌고 메타는 스팸과 함께 악용됐을 수 있다고 했는데, 12/09 CISA KEV에 들어갔어. 코드 실행은 아니고 위치 추적용 정보 노출이라 영향 자체는 작아.",
+    "cvss": 3.5,
+    "kev": true,
+    "poc": false,
+    "tags": [
+      "whatsapp",
+      "android",
+      "messenger",
+      "info-leak",
+      "ssrf",
+      "kev",
+      "exploited"
+    ],
+    "links": [
+      {
+        "label": "Meta 권고 CVE-2026-23871",
+        "url": "https://www.facebook.com/security/advisories/cve-2026-23871"
+      },
+      {
+        "label": "CISA KEV",
+        "url": "https://www.cisa.gov/known-exploited-vulnerabilities-catalog?field_cve=CVE-2026-23871"
+      },
+      {
+        "label": "WhatsApp 2026 보안 권고",
+        "url": "https://www.whatsapp.com/security/advisories/2026"
+      },
+      {
+        "label": "NVD",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-23871"
+      },
+      {
+        "label": "CVE.org",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-23871"
+      }
+    ],
+    "history": [],
+    "detail": {
+      "rootCause": "CWE-918 계열. 광고 답장(ad-reply) 메시지의 외부 미디어 URL이 신뢰된 출처인지 검증이 불완전해, 수신 단말이 렌더링 시 공격자 제어 서버로 직접 요청을 보내. 단말이 직접 연결하니 상대가 IP를 보게 되는 구조야.",
+      "trigger": "원격, 상대가 메시지를 받아 대화창에 표시해야 함(사용자 상호작용 필요).",
+      "exploitation": "실제 악용됨(CISA KEV, 메타는 스팸 캠페인과 연계 가능성 언급). 얻는 것은 IP 주소뿐.",
+      "patch": "2.26.17.4 이상으로 업데이트.",
+      "detection": "단말 측 지표는 공개되지 않음. 네트워크에서 WhatsApp 프로세스가 메타 CDN이 아닌 임의 호스트로 미디어를 받는 트래픽 정도.",
+      "code": [
+        {
+          "kind": "vuln",
+          "label": "재구성, 실제 소스 아님 (추정)",
+          "lang": "kotlin",
+          "code": "val url = adReply.mediaUrl          // 메시지에 실려 온 URL\nif (url.startsWith(\"https://\")) { // 스킴만 확인\n    loadMedia(url)                  // 단말이 직접 접속, IP 노출\n}"
+        },
+        {
+          "kind": "fix",
+          "label": "재구성, 실제 소스 아님 (수정 방향)",
+          "lang": "kotlin",
+          "code": "val host = Uri.parse(adReply.mediaUrl).host\nif (host in TRUSTED_MEDIA_HOSTS) loadMedia(adReply.mediaUrl)\nelse showPlaceholder()             // 외부 호스트는 서버 프록시 경유 또는 차단"
         }
       ]
     },
@@ -12499,6 +13157,79 @@
           "label": "재구성, 실제 소스 아님 (권고 설명 기반)",
           "lang": "cpp",
           "code": "// 로드 중에는 자리표시자만, 실제 fetch는 동의 뒤\nif (linkUpdateMode == ALWAYS || askUserUpdateLinks())\n    for (auto& link : doc.externalLinks()) link.fetch();"
+        }
+      ]
+    },
+    "deepDive": null
+  },
+  {
+    "cve": "CVE-2026-52910",
+    "date": "2026-12-10",
+    "grade": "red",
+    "title": "Linux reuseport cBPF 프로그램을 RCU 유예 없이 해제해 UAF, KEV 등재",
+    "product": "Linux 커널 (538950a1b752 이후, 18fc650ccd7f 및 stable 백포트 이전)",
+    "summary": "SO_REUSEPORT 그룹의 classic BPF 프로그램을 setsockopt로 교체, 분리할 때 sk_reuseport_prog_free()가 RCU 독자를 기다리지 않고 바로 해제해서, 동시에 패킷을 처리하던 reuseport_select_sock()이 해제된 프로그램을 읽어. 6월에 고쳐진 버그인데 12/09 CISA가 악용 확인으로 KEV에 넣었어. 로컬 비특권 사용자 기준 LPE 경로로 거론돼.",
+    "cvss": 7.8,
+    "kev": true,
+    "poc": false,
+    "tags": [
+      "linux",
+      "kernel",
+      "bpf",
+      "reuseport",
+      "rcu",
+      "use-after-free",
+      "race",
+      "lpe",
+      "kev",
+      "exploited",
+      "research"
+    ],
+    "links": [
+      {
+        "label": "torvalds/linux 커밋 18fc650c",
+        "url": "https://git.kernel.org/stable/c/18fc650ccd7fe3376eca89203668cfb8268f60df"
+      },
+      {
+        "label": "CISA KEV",
+        "url": "https://www.cisa.gov/known-exploited-vulnerabilities-catalog?field_cve=CVE-2026-52910"
+      },
+      {
+        "label": "stable 백포트 08264d5b",
+        "url": "https://git.kernel.org/stable/c/08264d5bba0bdd3a79bc2984fee09286aba0c4eb"
+      },
+      {
+        "label": "Debian 보안 트래커",
+        "url": "https://security-tracker.debian.org/tracker/CVE-2026-52910"
+      },
+      {
+        "label": "NVD",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-52910"
+      },
+      {
+        "label": "CVE.org",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-52910"
+      }
+    ],
+    "history": [],
+    "detail": {
+      "rootCause": "RCU 수명 관리 결함으로 인한 UAF(CWE-416, 경쟁 조건). reuseport 그룹의 프로그램 포인터는 수신 fast path(udp4_lib_lookup2 -> reuseport_select_sock)에서 rcu_read_lock 아래로 읽혀. eBPF 프로그램은 bpf_prog_put()이 refcount와 지연 해제를 거치지만, cBPF로 붙인 프로그램(SO_ATTACH_REUSEPORT_CBPF)은 sk_reuseport_prog_free()에서 bpf_prog_destroy() -> bpf_release_orig_filter(), bpf_prog_free()로 즉시 해제됐어. 깨진 불변식은 'RCU로 게시된 객체는 유예 기간이 지나야 해제'. 수정 전 코드는 타입이 BPF_PROG_TYPE_SK_REUSEPORT가 아니면 무조건 즉시 파괴 경로로 갔고, KASAN은 reuseport_select_sock에서 vmalloc OOB 읽기로 잡았어.",
+      "trigger": "로컬, 비특권. UDP(또는 TCP) 소켓을 SO_REUSEPORT로 묶고 cBPF 프로그램을 붙일 수 있어야 하는데 이는 일반 사용자 권한으로 가능. 한 스레드가 프로그램을 교체, 분리하는 동안 다른 경로에서 그 그룹으로 패킷이 들어와야 하는 경쟁.",
+      "exploitation": "CISA 기준 실제 악용됨. 공개 PoC와 악용 주체는 확인 못 함. 개념적으로는 해제된 bpf_prog 영역(vmalloc)을 경쟁 창 안에 재점유시키면 reuseport_select_sock이 잘못된 프로그램, 데이터를 쓰게 돼 커널 제어 흐름이나 메모리 손상으로 이어질 수 있어. 보도는 로컬 root까지 언급하지만 체인 세부는 공개 자료로 확인 못 함.",
+      "patch": "cBPF 여부를 bpf_prog_was_classic()로 판별하고, cBPF면 call_rcu(&prog->aux->rcu, sk_reuseport_prog_free_rcu)로 한 RCU 유예 기간 뒤에 orig filter와 prog를 해제. eBPF는 bpf_prog_put() 그대로. 커밋 메시지는 eBPF도 fast path가 bpf_prog_put_deferred()에서 파괴되는 필드를 건드리기 시작하면 다시 위험해진다고 단서를 달아놨어. 배포판 커널 업데이트가 유일한 해결이고, 임시로는 비특권 사용자의 BPF 관련 표면 축소 정도.",
+      "detection": "KASAN 빌드에서는 reuseport_select_sock의 vmalloc-out-of-bounds 보고. 운영 커널에서는 udp4_lib_lookup2, reuseport_select_sock 근처 oops. 행위 측면에서 비특권 프로세스의 setsockopt(SO_ATTACH_REUSEPORT_CBPF, SO_DETACH_REUSEPORT_BPF) 반복 호출을 auditd나 eBPF 트레이싱(sys_enter_setsockopt)으로 볼 수 있어.",
+      "code": [
+        {
+          "kind": "vuln",
+          "label": "torvalds/linux 커밋 18fc650c 이전 net/core/filter.c 발췌",
+          "lang": "c",
+          "code": "void sk_reuseport_prog_free(struct bpf_prog *prog)\n{\n\tif (!prog)\n\t\treturn;\n\tif (prog->type == BPF_PROG_TYPE_SK_REUSEPORT)\n\t\tbpf_prog_put(prog);\n\telse\n\t\tbpf_prog_destroy(prog); /* cBPF: RCU 독자가 아직 읽는 중인데 즉시 해제 */\n}"
+        },
+        {
+          "kind": "fix",
+          "label": "torvalds/linux 커밋 18fc650c 발췌",
+          "lang": "c",
+          "code": "static void sk_reuseport_prog_free_rcu(struct rcu_head *rcu)\n{\n\tstruct bpf_prog_aux *aux = container_of(rcu, struct bpf_prog_aux, rcu);\n\tbpf_release_orig_filter(aux->prog);\n\tbpf_prog_free(aux->prog);\n}\n\tif (bpf_prog_was_classic(prog))\n\t\tcall_rcu(&prog->aux->rcu, sk_reuseport_prog_free_rcu); /* 유예 기간 뒤 해제 */\n\telse\n\t\tbpf_prog_put(prog);"
         }
       ]
     },
