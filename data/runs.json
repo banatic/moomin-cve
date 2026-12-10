@@ -226,5 +226,11 @@
     "note": "CISA가 12/09 KEV에 6건 추가(CVE 레코드의 CISA ADP 기준, kev-data 저장소는 아직 미반영): NemesIIS .NET Framework ASP.NET 런타임 컴파일 코드 주입 무인증 RCE(공개 PoC, 대량 악용), F5 BIG-IP APM VDI eval 주입, Cisco Secure Email 안티스팸 헤더 eval 주입 root, Linux reuseport cBPF RCU UAF(실제 diff), F5 AI Guardrails SSRF, WhatsApp 광고 답장 IP 노출. 주의로 iis2bleed http.sys HTTP/2 machineKey 유출, Chrome 159, FortiWeb 무인증 관리자 우회, FortiManager 경로 순회 RCE. 연구용으로 Hickory DNS 검증 캐시 64비트 해시 동등성(실제 diff).",
     "count": 11,
     "deepDive": null
+  },
+  {
+    "date": "2026-12-11",
+    "note": "CISA가 12/10 KEV에 4건 추가(CVE 레코드의 CISA ADP 기준): IIS 경로 동등성 RCE OOB 패치(NemesIIS 이틀 뒤 두 번째 IIS 제로데이), FortiManager, FortiAnalyzer 무인증 인증 우회 명령 실행, PAN-OS SAML 서명 검증 결함(재부팅, 내부 요청), 기존 기록 TeamCity 에이전트 탈취. 주의로 NetScaler Gateway, AAA 메모리 오버플로 묶음, Apache httpd 2.4.72 mod_ssl HTTP/2 UAF 묶음, PaperCut NG/MF XML-RPC 약한 인증. 연구용으로 Xen pciback 설정 공간 오프셋 상한 누락 XSA-545(실제 diff).",
+    "count": 7,
+    "deepDive": null
   }
 ]

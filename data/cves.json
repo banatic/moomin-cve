@@ -476,6 +476,74 @@
     "deepDive": null
   },
   {
+    "cve": "CVE-2026-0342",
+    "date": "2026-12-11",
+    "grade": "red",
+    "title": "PAN-OS SAML 응답 서명 검증 결함, 방화벽 재부팅과 내부 요청 위조",
+    "product": "Palo Alto Networks PAN-OS (PA, VM 시리즈, Panorama), Prisma Access. SAML 인증 프로필 사용 시",
+    "summary": "PAN-OS의 SAML 인증이 응답 서명을 제대로 검증하지 않아, 무인증 공격자가 조작한 SAML 응답으로 방화벽을 반복 재부팅시켜 유지보수 모드로 빠뜨리거나 방화벽에서 내부 서비스로 요청을 보내게 할 수 있어(CWE-347). Palo Alto가 미패치 장비에 대한 공격 시도를 확인했고 CISA가 12/10 KEV에 올렸어. SAML 인증 프로필이 실제 서비스(GlobalProtect, 관리 UI, 인증 포털)에 걸려 있을 때만 해당돼.",
+    "cvss": 8.3,
+    "kev": true,
+    "poc": false,
+    "tags": [
+      "palo-alto",
+      "pan-os",
+      "globalprotect",
+      "saml",
+      "signature-verification",
+      "cwe-347",
+      "dos",
+      "ssrf",
+      "kev",
+      "exploited"
+    ],
+    "links": [
+      {
+        "label": "Palo Alto 권고 CVE-2026-0342",
+        "url": "https://security.paloaltonetworks.com/CVE-2026-0342"
+      },
+      {
+        "label": "CISA KEV",
+        "url": "https://www.cisa.gov/known-exploited-vulnerabilities-catalog?field_cve=CVE-2026-0342"
+      },
+      {
+        "label": "Help Net Security: Fortinet, F5, Palo Alto 공격 확인",
+        "url": "https://helpnetsecurity.com/2026/12/10/fortinet-f5-palo-alto-attacks-confirmed"
+      },
+      {
+        "label": "NVD",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-0342"
+      },
+      {
+        "label": "CVE.org",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-0342"
+      }
+    ],
+    "history": [],
+    "detail": {
+      "rootCause": "SAML 인증 기능에서 IdP가 보낸 SAML 응답의 서명 검증이 부적절해(CWE-347). 깨진 불변식은 '서명이 검증된 XML 요소만 해석, 사용한다'인데, 검증 전이나 검증 대상 밖의 요소를 파서가 처리해서 장애(반복 시 재부팅 후 유지보수 모드)와 방화벽발 내부 요청(SSRF 성격)이 생겨. 어떤 요소(예: 외부 참조나 메타데이터 URL류)가 문제인지는 공개되지 않았어. 같은 시기 공개된 CVE-2026-0343(root RCE)과 짝으로 보도되지만 이번 실행에서 그 레코드는 확인 못 했어.",
+      "trigger": "원격, 무인증. 조건은 (1) SAML 인증 프로필이 구성돼 있고 (2) 그 프로필이 GlobalProtect 포털/게이트웨이, 관리 웹 UI, 인증 포털(Captive Portal) 등 활성 서비스에 할당돼 있을 것. Cloud NGFW는 영향 없음.",
+      "exploitation": "실제 악용 시도 확인(Palo Alto 권고의 exploits 항목, CISA KEV). CVSS v4 E:A(공격 관측). 가용성 영향은 반복 트리거 시 재부팅과 유지보수 모드 진입으로 방화벽이 사실상 멈추는 것, 기밀성 영향은 방화벽이 내부 서비스에 대신 요청을 보내는 것. 코드 실행은 이 CVE 범위가 아냐.",
+      "patch": "PAN-OS 12.2.4-h5, 12.1.11-h1(또는 12.1.10-h7, 12.1.7-h16, 12.1.4-h16), 11.2.16-h4, 11.1.16-h8, 10.2.18-h16 이상. Prisma Access는 12.1.10-h7, 11.2.7-h26, 10.2.10-h46. 임시 완화: SAML 대신 다른 인증 프로필 사용, GlobalProtect 포털/게이트웨이에서 SAML 제거, 관리 인터페이스와 인증 포털을 신뢰 IP로만 제한.",
+      "detection": "공개 IoC 없음. 시스템 로그에서 예상치 못한 재부팅, 유지보수 모드 진입, authd 관련 크래시 기록과 SAML 인증 실패 급증을 확인하고, 방화벽 관리 평면에서 내부망으로 나가는 비정상 HTTP 연결을 보는 게 단서야(추정).",
+      "code": [
+        {
+          "kind": "vuln",
+          "label": "재구성, 실제 소스 아님: CWE-347 SAML 일반 패턴, 추정",
+          "lang": "python",
+          "code": "doc = parse_xml(saml_response)\nuse(doc.find('Assertion'))            # 서명 검증 전에 요소를 해석하고 사용\nif not verify_signature(doc, idp_cert):\n    reject()                          # 거부는 이미 처리가 끝난 뒤"
+        },
+        {
+          "kind": "fix",
+          "label": "재구성, 실제 소스 아님: 수정 방향",
+          "lang": "python",
+          "code": "doc = parse_xml(saml_response, resolve_external=False)  # 외부 참조 비활성\nsigned = verify_and_extract(doc, idp_cert)  # 서명된 요소 사본만 반환\nif signed is None:\n    reject()\nuse(signed.assertion)                        # 검증된 요소만 사용"
+        }
+      ]
+    },
+    "deepDive": null
+  },
+  {
     "cve": "CVE-2026-100281",
     "date": "2026-12-01",
     "grade": "green",
@@ -1011,6 +1079,81 @@
       "rootCause": "스푸핑 기반 인증 우회 (CWE-290). UTA0576 체인의 진입 단계.",
       "trigger": "인터넷에 노출된 Connect Secure, 인증 불필요.",
       "patch": "10/13 패치. 체인의 다른 두 CVE까지 막으려면 25.1.1.3 / 22.8R2.6 필요."
+    },
+    "deepDive": null
+  },
+  {
+    "cve": "CVE-2026-105519",
+    "date": "2026-12-11",
+    "grade": "red",
+    "title": "IIS 경로 동등성 처리 결함 원격 코드 실행, NemesIIS 이틀 만에 두 번째 IIS 제로데이 긴급 패치",
+    "product": "Microsoft IIS (Windows Server 2016~2025, IIS 기능을 켠 Windows 10/11 포함)",
+    "summary": "IIS가 같은 리소스를 가리키는 서로 다른 경로 표현을 일관되게 정규화하지 못해(CWE-41), 인증 없는 원격 공격자가 코드 실행까지 갈 수 있는 취약점이야. Microsoft가 12/10 대역 외(OOB) 업데이트로 고쳤고 CISA가 같은 날 실제 악용으로 분류하고 KEV에 올렸어. NemesIIS(CVE-2026-142748) 패치 이틀 뒤라 연관성이 거론되지만, 패치 우회인지 별개 경로인지는 공개 자료로 확인 못 했어.",
+    "cvss": 8.1,
+    "kev": true,
+    "poc": false,
+    "tags": [
+      "windows",
+      "iis",
+      "path-equivalence",
+      "cwe-41",
+      "rce",
+      "pre-auth",
+      "oob-patch",
+      "kev",
+      "exploited"
+    ],
+    "links": [
+      {
+        "label": "MSRC CVE-2026-105519",
+        "url": "https://msrc.microsoft.com/update-guide/vulnerability/CVE-2026-105519"
+      },
+      {
+        "label": "CISA KEV",
+        "url": "https://www.cisa.gov/known-exploited-vulnerabilities-catalog?field_cve=CVE-2026-105519"
+      },
+      {
+        "label": "BleepingComputer 긴급 패치 보도",
+        "url": "https://www.bleepingcomputer.com/news/security/microsoft-releases-emergency-patch-for-new-iis-zero-day-exploited-in-attacks/"
+      },
+      {
+        "label": "Beazley Security 권고",
+        "url": "https://labs.beazley.security/advisories/BSL-A1263"
+      },
+      {
+        "label": "Precursor Security NemesIIS, CVE-2026-105519 추적",
+        "url": "https://www.precursorsecurity.com/blog/nemesiis-critical-iis-rce-vulnerability"
+      },
+      {
+        "label": "NVD",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-105519"
+      },
+      {
+        "label": "CVE.org",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-105519"
+      }
+    ],
+    "history": [],
+    "detail": {
+      "rootCause": "MSRC 분류는 CWE-41(경로 동등성 해석 부적절)이고 제목은 'IIS 원격 코드 실행'이야. CWE-41은 같은 파일, 같은 가상 경로를 가리키는 여러 표현(대소문자, 끝의 점이나 공백, 퍼센트 인코딩, 8.3 짧은 이름, NTFS 대체 데이터 스트림 표기 등)을 보안 검사 단계와 실제 매핑 단계가 다르게 해석해서 생기는 버그 클래스야. 깨진 불변식은 '접근 제어, 요청 필터링, 핸들러 매핑이 판단한 경로와 실제로 열리거나 실행되는 경로가 같다'는 것이야. 어떤 표현 형태가 문제인지, 어떤 IIS 모듈(요청 필터링, 정적 파일, ASP.NET 통합 파이프라인 등)에서 어긋나는지는 공개되지 않았어. CVSS 벡터가 AC:H라서 특정 구성이나 조건이 필요한 것으로 보여(추정).",
+      "trigger": "원격, 무인증, 사용자 상호작용 없음(CVSS AV:N/PR:N/UI:N). 공격 복잡도 High라 기본 구성 모두가 아니라 특정 사이트 구성에서만 성립할 가능성이 있어(추정). IIS가 켜진 서버가 대상이고, 일반 학교 PC는 IIS 기능을 켜지 않았다면 노출 없음.",
+      "exploitation": "실제 악용됨(CISA ADP Exploitation: active, KEV 등재, Microsoft도 악용 확인). Microsoft CVSS 임시 지표가 E:F(작동하는 익스플로잇 존재)지만 신뢰할 만한 공개 PoC는 확인 못 했어. 경로 정규화 불일치로 보호돼야 할 리소스나 핸들러에 도달한 뒤 w3wp.exe 권한 코드 실행으로 이어지는 흐름으로 보도됐고, 세부 연쇄는 비공개야.",
+      "patch": "12/10 OOB 누적 업데이트로 수정(보도상 KB5143581 등 OS별 KB). 예: Windows 10 1607/Server 2016은 10.0.14393.9784, 1809/Server 2019는 10.0.17763.9625, 21H2는 10.0.19044.7943부터 수정. 12/08 NemesIIS용 .NET Framework 업데이트만으로는 이 건이 막히지 않으니 OS 업데이트를 따로 깔아야 해. 패치 내용(어떤 정규화를 바꿨는지)은 비공개.",
+      "detection": "IIS W3SVC 로그(%SystemDrive%\\inetpub\\logs\\LogFiles)에서 인코딩된 점, 슬래시, 끝 점, '::$DATA', '~1' 같은 비정상 경로 표현이 들어간 요청을 찾는 게 출발점이야(추정, 공개 IoC 아님). 프로세스: w3wp.exe 자식으로 cmd.exe, powershell.exe, csc.exe, vbc.exe(Sysmon 1, Microsoft-Windows-Kernel-Process ETW). 파일: 웹 루트와 Temporary ASP.NET Files의 새 .aspx/.dll(Sysmon 11). 상세 요청 추적이 필요하면 FREB(실패한 요청 추적)나 Microsoft-Windows-IIS-W3SVC-WP ETW 프로바이더로 URL 매핑 결과를 볼 수 있어. NemesIIS와 같은 시기라 두 건의 흔적을 같이 봐야 해.",
+      "code": [
+        {
+          "kind": "vuln",
+          "label": "재구성, 실제 소스 아님: CWE-41 버그 클래스 일반 패턴, 추정",
+          "lang": "c",
+          "code": "// 보안 검사는 원본 문자열로\nif (IsDeniedPath(rawUrl)) return 404;     // \"/secret\" 만 막음\n// 실제 매핑은 정규화된 경로로\npath = NormalizePath(rawUrl);              // 다른 표현이 같은 \"/secret\"로 수렴\nhandler = MapHandler(path);                // 검사를 거치지 않은 리소스, 핸들러에 도달\nExecute(handler, path);"
+        },
+        {
+          "kind": "fix",
+          "label": "재구성, 실제 소스 아님: 수정 방향",
+          "lang": "c",
+          "code": "path = NormalizePath(rawUrl);              // 먼저 한 번만 정규화(정본 경로)\nif (!IsCanonical(path)) return 400;         // 모호한 표현은 거부\nif (IsDeniedPath(path)) return 404;         // 검사와 매핑이 같은 문자열을 사용\nhandler = MapHandler(path);"
+        }
+      ]
     },
     "deepDive": null
   },
@@ -6918,6 +7061,63 @@
     "deepDive": null
   },
   {
+    "cve": "CVE-2026-130807",
+    "date": "2026-12-11",
+    "grade": "orange",
+    "title": "Apache httpd mod_ssl, HTTP/2 연결 종료 중 UAF (2.4.72 묶음 수정)",
+    "product": "Apache HTTP Server 2.4.17~2.4.71 (mod_ssl + mod_http2)",
+    "summary": "HTTP/2 요청이 처리 중인 상태에서 TLS 프로토콜 오류가 오면 mod_ssl의 연결 종료 경로가 이미 해제된 객체를 다시 써서(CWE-416) 자식 프로세스가 죽거나 코드 실행 가능성이 있어. 12/10 공개된 2.4.72가 이것 포함 약 15건을 고쳤어: mod_http2 apr_mmap_t 경합 UAF, mod_ssl 사후 클라이언트 인증서 UAF로 인증서 기반 접근 제어 우회, SSLVerifyClient 경합 우회, event MPM 경합 등. 공개 PoC와 악용 보고는 없어.",
+    "cvss": 9.8,
+    "kev": false,
+    "poc": false,
+    "tags": [
+      "apache",
+      "httpd",
+      "mod_ssl",
+      "http2",
+      "use-after-free",
+      "cwe-416",
+      "pre-auth"
+    ],
+    "links": [
+      {
+        "label": "Apache httpd 2.4 보안 취약점 목록",
+        "url": "https://httpd.apache.org/security/vulnerabilities_24.html"
+      },
+      {
+        "label": "NVD",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-130807"
+      },
+      {
+        "label": "CVE.org",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-130807"
+      }
+    ],
+    "history": [],
+    "detail": {
+      "rootCause": "mod_ssl의 연결 종료(shutdown) 처리와 mod_http2의 스트림 처리가 같은 연결 객체를 공유하는데, HTTP/2 요청이 진행 중일 때 TLS 프로토콜 오류로 연결이 정리되면 mod_ssl 쪽 상태(SSL 연결 구조체나 필터 컨텍스트)가 먼저 해제되고 HTTP/2 워커가 아직 그걸 참조해(CWE-416). 깨진 불변식은 '연결 수준 TLS 상태는 그 연결의 모든 스트림이 끝난 뒤에 해제된다'야. 정확한 구조체와 함수 이름은 Apache 공지 문구 이상으로 확인 못 했어(실제 수정 커밋 미확인).",
+      "trigger": "원격, 무인증. HTTPS에서 HTTP/2(Protocols h2)를 켠 서버. 진행 중인 요청이 있는 상태에서 TLS 오류를 유발하면 됨. HTTP/2를 끄면 경로가 없어져.",
+      "exploitation": "이론상 가능. 확실한 건 자식 프로세스 크래시(DoS)이고 Apache는 '임의 코드 실행 가능성'으로 적었어. 해제된 메모리를 재점유해 함수 포인터나 버킷을 조작해야 하므로 실제 RCE는 난도가 높아(추정). CVSS 9.8은 CISA ADP 산정이고 Apache 자체 등급은 레코드에 없어.",
+      "patch": "2.4.72로 수정. 같은 릴리스로 CVE-2026-137884(mod_http2 mmap UAF, EnableMMAP on, H2CopyFiles off일 때), CVE-2026-121991(TLS 재협상 또는 TLS 1.3 사후 인증 뒤 늦게 온 클라이언트 인증서 UAF, 인증서 기반 접근 제어 우회 가능), CVE-2026-106165(SSLVerifyClient 경합 우회), CVE-2026-140065(인증서 검증 결함) 등도 고쳐짐. 배포판 패키지는 백포트 버전 번호로 확인해. 임시 완화는 Protocols에서 h2 제거.",
+      "detection": "error_log의 'child pid ... exit signal Segmentation fault' 반복, 특정 클라이언트 IP에서의 TLS 오류 직후 크래시 상관관계가 단서. 공개 IoC 없음.",
+      "code": [
+        {
+          "kind": "vuln",
+          "label": "재구성, 실제 소스 아님: 공지 문구 기반, 추정",
+          "lang": "c",
+          "code": "/* TLS 오류 -> 연결 종료 */\nssl_filter_io_shutdown(filter_ctx, c, 1);\nSSL_free(ssl);                    // TLS 상태 해제\n/* 다른 워커의 h2 스트림은 아직 진행 중 */\nh2_stream_out(stream);            // 해제된 연결 필터 상태 재사용"
+        },
+        {
+          "kind": "fix",
+          "label": "재구성, 실제 소스 아님: 수정 방향",
+          "lang": "c",
+          "code": "h2_session_abort_streams(session);  // 먼저 모든 스트림 중단, 대기\nh2_session_wait_workers(session);\nssl_filter_io_shutdown(filter_ctx, c, 1);  // 마지막에 TLS 상태 해제"
+        }
+      ]
+    },
+    "deepDive": null
+  },
+  {
     "cve": "CVE-2026-131054",
     "date": "2026-11-19",
     "grade": "orange",
@@ -9138,9 +9338,9 @@
     "grade": "red",
     "title": "JetBrains TeamCity 에이전트 등록 인증 우회로 인가된 빌드 에이전트 탈취",
     "product": "JetBrains TeamCity 2026.3, 2026.2.3, 2026.1.7 미만 (온프레미스)",
-    "summary": "TeamCity 서버가 빌드 에이전트 등록 과정에서 이미 인가된 에이전트의 신원을 제대로 검증하지 않아, 공격자가 그 에이전트를 가로챌 수 있어. 공개 하루 만에 인터넷에서 인가된 에이전트를 사칭하려는 공격 시도가 관측됐다는 보도가 나왔어(성공한 침해 사례와 CISA KEV 등재는 아직 확인 못 함). 빌드 에이전트를 쥐면 빌드 비밀값과 산출물에 손댈 수 있어 공급망 위험이 커.",
+    "summary": "TeamCity 서버가 빌드 에이전트 등록 과정에서 이미 인가된 에이전트의 신원을 제대로 검증하지 않아, 공격자가 그 에이전트를 가로챌 수 있어. 공개 하루 만에 공격 시도가 관측됐고 12/10 CISA KEV에 등재됐어. 빌드 에이전트를 쥐면 빌드 비밀값과 산출물에 손댈 수 있어 공급망 위험이 커.",
     "cvss": 9.1,
-    "kev": false,
+    "kev": true,
     "poc": false,
     "tags": [
       "ci-cd",
@@ -9149,12 +9349,17 @@
       "teamcity",
       "jetbrains",
       "cwe-639",
-      "in-the-wild"
+      "in-the-wild",
+      "kev"
     ],
     "links": [
       {
         "label": "JetBrains 보안 수정 목록",
         "url": "https://www.jetbrains.com/privacy-security/issues-fixed/"
+      },
+      {
+        "label": "CISA KEV",
+        "url": "https://www.cisa.gov/known-exploited-vulnerabilities-catalog?field_cve=CVE-2026-136858"
       },
       {
         "label": "SecurityWeek 악용 보도",
@@ -9177,12 +9382,16 @@
       {
         "date": "2026-12-06",
         "note": "공개 하루 만에 인가된 빌드 에이전트 사칭 공격 시도 관측 보도. orange에서 red로 상향. CISA KEV 미등재, 침해 성공 사례 미확인."
+      },
+      {
+        "date": "2026-12-11",
+        "note": "CISA가 12/10 KEV에 등재(CVE 레코드의 CISA ADP 기준). kev를 true로 변경."
       }
     ],
     "detail": {
       "rootCause": "CWE-639(사용자가 제어하는 키를 통한 인가 우회)로 분류돼 있어. 에이전트 등록 요청에서 에이전트를 식별하는 값(에이전트 이름, ID 또는 인증 토큰 계열)을 서버가 요청자가 실제로 그 에이전트를 소유하는지 확인하지 않고 받아들여, 기존에 인가된 에이전트 레코드에 공격자 연결을 묶을 수 있는 구조로 보여(구체 필드는 공개 안 됨, 추정).",
       "trigger": "원격. TeamCity 서버의 에이전트 등록 엔드포인트에 도달 가능해야 해. 인증 필요 여부는 '인증 우회'라는 표현상 불필요로 보이나 세부 확인 못 함.",
-      "exploitation": "실제 악용 시도 관측(공개 다음 날, SecurityWeek, Security Affairs 보도). 공개 PoC 저장소는 확인 못 함. 인가된 에이전트를 탈취하면 그 에이전트에 배정되는 빌드를 받아 빌드 파라미터의 비밀값(배포 키, 토큰)을 읽거나 산출물을 변조할 수 있어(개념 수준).",
+      "exploitation": "실제 악용(공개 다음 날 시도 관측 보도, 12/10 CISA KEV 등재). 공개 PoC 저장소는 확인 못 함. 인가된 에이전트를 탈취하면 그 에이전트에 배정되는 빌드를 받아 빌드 파라미터의 비밀값(배포 키, 토큰)을 읽거나 산출물을 변조할 수 있어(개념 수준).",
       "patch": "2026.3, 2026.2.3, 2026.1.7로 수정. JetBrains 보안 수정 목록 외 세부 비공개. 인터넷에 노출된 서버는 우선 패치.",
       "detection": "공개 지표 없음. TeamCity 서버 로그(teamcity-server.log, teamcity-agents 관련 로그)에서 같은 에이전트 이름이 다른 IP에서 재등록되는 기록이 단서(추정).",
       "code": [
@@ -10863,6 +11072,71 @@
     "deepDive": null
   },
   {
+    "cve": "CVE-2026-141111",
+    "date": "2026-12-11",
+    "grade": "orange",
+    "title": "NetScaler Gateway, AAA 가상 서버 메모리 오버플로 무인증 RCE 가능성 (12월 묶음 패치)",
+    "product": "Citrix NetScaler ADC, NetScaler Gateway 14.1-73.64, 13.1-64.43 미만 (FIPS, NDcPP 포함)",
+    "summary": "NetScaler가 Gateway(VPN)나 AAA 가상 서버로 구성됐을 때 요청 처리에서 여러 메모리 오버플로가 있어 무인증 원격 공격자가 서비스 거부나 원격 코드 실행까지 갈 수 있어(CVSS v4 9.3, CWE-119). 12/10 CTX697390 묶음으로 같은 버전에서 OOB 쓰기 CVE-2026-141113(9.3) 등 여러 건이 함께 고쳐졌고, NetScaler Console(CVE-2026-141122), SVM(CVE-2026-141110)도 9.4로 별도 수정됐어. 아직 악용 보고는 없지만(CISA ADP Exploitation: none) NetScaler Gateway는 매번 패치 직후 공격이 붙는 제품이라 우선 패치 대상이야.",
+    "cvss": 9.3,
+    "kev": false,
+    "poc": false,
+    "tags": [
+      "citrix",
+      "netscaler",
+      "gateway",
+      "memory-corruption",
+      "cwe-119",
+      "pre-auth",
+      "rce"
+    ],
+    "links": [
+      {
+        "label": "Citrix CTX697390",
+        "url": "https://support.citrix.com/support-home/kbsearch/article?articleNumber=CTX697390"
+      },
+      {
+        "label": "Citrix CTX697402 (NetScaler Console)",
+        "url": "https://support.citrix.com/support-home/kbsearch/article?articleNumber=CTX697402"
+      },
+      {
+        "label": "NCSC-NL NCSC-2026-0560",
+        "url": "https://www.defconlevel.com/alert/2026-12-10-ncsc-2026-0560-1-00-h-h-vulnerabilities-fixed-in-citrix-netscaler"
+      },
+      {
+        "label": "NVD",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-141111"
+      },
+      {
+        "label": "CVE.org",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-141111"
+      }
+    ],
+    "history": [],
+    "detail": {
+      "rootCause": "Citrix 설명은 'NetScaler Gateway와 AAA 가상 서버 처리의 여러 메모리 오버플로'까지이고 CISA ADP가 CWE-119로 분류했어. 어떤 프로토콜 필드나 요청 구조(인증 요청, 세션 쿠키, SAML, 헤더 등)에서 길이 검사가 빠졌는지는 공개되지 않았어. 같은 묶음의 CVE-2026-141113, 141114, 141119는 OOB 쓰기, 141120은 OOB 읽기로 분류돼, 같은 파싱 계층에서 경계 검사가 여러 군데 빠진 것으로 보여(추정).",
+      "trigger": "원격, 무인증. 장비가 Gateway(SSL VPN, ICA 프록시, CVPN, RDP 프록시) 또는 AAA 가상 서버로 구성돼 있어야 해. 순수 로드밸런서 용도면 이 CVE는 해당 안 될 가능성이 커(추정).",
+      "exploitation": "이론상 가능(공개 PoC, 악용 보고 없음, CISA ADP Automatable: yes). 메모리 오버플로가 nsppe(패킷 엔진) 프로세스 안에서 생긴다면 서비스 거부가 가장 쉬운 결과이고, 코드 실행까지는 힙 레이아웃 제어가 필요해(추정).",
+      "patch": "NetScaler ADC/Gateway 14.1-73.64, 13.1-64.43, 14.1-73.64 FIPS, 13.1-37.296 FIPS/NDcPP 이상. Console은 14.1-74.36, SVM은 14.1-73.64/13.1-64.43, Windows용 SecurAccess Client(CVE-2026-146640, 로컬 8.5)는 26.12.1.5. 12.1, 13.0은 EOL이라 업그레이드가 답이야.",
+      "detection": "공개 지표 없음. 일반적으로 /var/core의 nsppe 코어 덤프, ns.log의 패킷 엔진 재시작, Gateway 가상 서버로 들어오는 비정상 크기 요청을 확인해.",
+      "code": [
+        {
+          "kind": "vuln",
+          "label": "재구성, 실제 소스 아님: CWE-119 일반 패턴, 추정",
+          "lang": "c",
+          "code": "char buf[256];\nlen = parse_len(req);          // 요청이 길이를 지정\nmemcpy(buf, req->field, len);  // 버퍼 크기 대조 없음"
+        },
+        {
+          "kind": "fix",
+          "label": "재구성, 실제 소스 아님: 수정 방향",
+          "lang": "c",
+          "code": "char buf[256];\nlen = parse_len(req);\nif (len > sizeof(buf) || len > req->remaining)\n    return NS_ERR_BADREQ;      // 목적지와 원본 양쪽 경계 확인\nmemcpy(buf, req->field, len);"
+        }
+      ]
+    },
+    "deepDive": null
+  },
+  {
     "cve": "CVE-2026-141382",
     "date": "2026-12-02",
     "grade": "orange",
@@ -12475,6 +12749,134 @@
           "label": "재구성, 실제 소스 아님",
           "lang": "cpp",
           "code": "if ( propInfo.m_eType == Type_String ) {\n\t// 데이터맵에서 실제 바이트 크기를 구해 더 작은 값을 사용\n\tint nField = GetFieldSizeInBytes( pEntity, pszProp );\n\tpropInfo.m_nPropLen = MIN( nField, DT_MAX_STRING_BUFFERSIZE );\n}\n// SetPropString은 m_nPropLen - 1까지만 복사하고 NUL 종료"
+        }
+      ]
+    },
+    "deepDive": null
+  },
+  {
+    "cve": "CVE-2026-145924",
+    "date": "2026-12-11",
+    "grade": "green",
+    "title": "Xen pciback PCI 설정 공간 오프셋 상한 검사 누락 (XSA-545)",
+    "product": "Linux 커널 xen-pciback 드라이버 (3.1부터, 7.4-rc7에서 수정)",
+    "summary": "Xen 드라이버 도메인의 pciback이 게스트(프론트엔드)가 요청한 PCI 설정 공간 접근을 검사할 때 정렬만 보고 오프셋이 장치 설정 공간 크기 안인지는 안 봤어. 패치는 valid_request()에 offset < dev->cfg_size 조건을 넣고 인자를 unsigned로 바꿨어. 2011년 드라이버 도입 때부터 있던 버그이고 고려대 연구자가 보고했어.",
+    "cvss": null,
+    "kev": false,
+    "poc": false,
+    "tags": [
+      "linux",
+      "kernel",
+      "xen",
+      "pci-passthrough",
+      "bounds-check",
+      "hypervisor",
+      "xsa"
+    ],
+    "links": [
+      {
+        "label": "커널 stable 커밋 dfcc1c2997ba",
+        "url": "https://git.kernel.org/stable/c/dfcc1c2997bae07570f819a21d1a6cf4c904e955"
+      },
+      {
+        "label": "NVD",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-145924"
+      },
+      {
+        "label": "CVE.org",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-145924"
+      }
+    ],
+    "history": [],
+    "detail": {
+      "rootCause": "drivers/xen/xen-pciback/conf_space.c의 valid_request()가 (size가 1, 2, 4 중 하나) && (offset % size == 0)만 확인했어. 오프셋은 프론트엔드가 xen_pci_op 공유 페이지로 보내는 값이고 int로 받기 때문에, 장치 설정 공간(일반 PCI 256바이트, PCIe 4096바이트)을 넘는 값이나 음수도 정렬만 맞으면 통과해. 이후 xen_pcibk_config_read/write는 등록된 가상 필드(config_fields)와 겹치지 않는 범위를 permissive 설정 등에 따라 실제 장치 접근(pci_read_config_*, pci_write_config_*)으로 넘기는데, 이 커널 API는 offset 상한을 스스로 강제하지 않아. 깨진 불변식은 '게스트가 고른 오프셋은 자기에게 할당된 장치의 설정 공간 안에 있다'야. 버그 클래스는 신뢰 경계 입력의 범위 검사 누락(CWE-129 계열).",
+      "trigger": "로컬(게스트 커널). PCI 패스스루 장치를 받은 Xen 게스트의 커널 권한이 필요해. 일반 Windows, Linux 데스크톱과는 무관하고 Xen 기반 가상화 호스트(드라이버 도메인이 Linux pciback을 쓰는 구성)만 해당.",
+      "exploitation": "이론상 가능. 공개 PoC 없음. 설정 공간 밖 오프셋이 ECAM(MMCONFIG) 계산식 base + (bus, devfn, offset)에 그대로 들어가면 다른 장치의 설정 공간을 읽거나 쓸 수 있어, 게스트 격리가 깨지고 호스트나 다른 게스트 장치 설정 조작으로 이어질 수 있어(추정, XSA 원문은 이번 실행에서 확인 못 함).",
+      "patch": "valid_request(dev, offset, size)로 시그니처를 바꾸고 offset < dev->cfg_size를 추가. offset, size를 unsigned int로 받아 음수 값이 큰 양수가 돼 상한 검사에 걸리게 했어. read, write 양쪽 호출부 모두 수정. 7.4-rc7 메인라인과 stable로 백포트.",
+      "detection": "공개 지표 없음. dev_dbg로 'read/write %d bytes at 0x%x' 로그가 있지만 기본 비활성이고, 드라이버 도메인에서 dynamic debug를 켜면 cfg_size를 넘는 오프셋 요청이 보여(추정).",
+      "code": [
+        {
+          "kind": "vuln",
+          "label": "gregkh/linux 커밋 dfcc1c2997ba 발췌 (수정 전)",
+          "lang": "c",
+          "code": "static inline int valid_request(int offset, int size)\n{\n\t/* Validate request (no un-aligned requests) */\n\tif ((size == 1 || size == 2 || size == 4) && (offset % size) == 0)\n\t\treturn 1;   // 정렬만 확인, 상한 없음, 음수도 통과\n\treturn 0;\n}"
+        },
+        {
+          "kind": "fix",
+          "label": "gregkh/linux 커밋 dfcc1c2997ba 발췌 (수정 후)",
+          "lang": "c",
+          "code": "static inline bool valid_request(const struct pci_dev *dev, unsigned int offset,\n\t\t\t\t unsigned int size)\n{\n\treturn (size == 1 || size == 2 || size == 4) &&\n\t       (offset % size) == 0 &&\n\t       offset < dev->cfg_size;   // 장치 설정 공간 크기 안으로 제한\n}"
+        }
+      ]
+    },
+    "deepDive": null
+  },
+  {
+    "cve": "CVE-2026-147577",
+    "date": "2026-12-11",
+    "grade": "red",
+    "title": "FortiManager, FortiAnalyzer 무인증 인증 우회로 명령 실행, 실제 악용",
+    "product": "Fortinet FortiManager, FortiAnalyzer (Cloud 포함) 8.0.1~8.0.2, 7.6.8",
+    "summary": "FortiManager와 FortiAnalyzer가 조작된 HTTP(S) 요청의 인증을 제대로 확인하지 않아, 인증 없는 원격 공격자가 코드나 명령을 실행할 수 있어(CWE-287). 영향 버전이 8.0.1~8.0.2와 7.6.8로 좁아서 최근 버전에 들어간 회귀로 보여(추정). Fortinet이 악용을 확인했고 CISA가 12/10 KEV에 올렸어.",
+    "cvss": 9.6,
+    "kev": true,
+    "poc": false,
+    "tags": [
+      "fortinet",
+      "fortimanager",
+      "fortianalyzer",
+      "authentication-bypass",
+      "cwe-287",
+      "rce",
+      "pre-auth",
+      "kev",
+      "exploited"
+    ],
+    "links": [
+      {
+        "label": "FortiGuard PSIRT",
+        "url": "https://fortiguard.fortinet.com/psirt/#9222"
+      },
+      {
+        "label": "CISA KEV",
+        "url": "https://www.cisa.gov/known-exploited-vulnerabilities-catalog?field_cve=CVE-2026-147577"
+      },
+      {
+        "label": "The Hacker News 악용 보도",
+        "url": "https://thehackernews.com/2026/12/critical-fortinet-flaw-allowing.html"
+      },
+      {
+        "label": "Help Net Security: Fortinet, F5, Palo Alto 공격 확인",
+        "url": "https://helpnetsecurity.com/2026/12/10/fortinet-f5-palo-alto-attacks-confirmed"
+      },
+      {
+        "label": "NVD",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-147577"
+      },
+      {
+        "label": "CVE.org",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-147577"
+      }
+    ],
+    "history": [],
+    "detail": {
+      "rootCause": "CWE-287(부적절한 인증). Fortinet 설명은 '조작된 HTTP 또는 HTTPS 요청으로 무인증 공격자가 승인되지 않은 코드나 명령을 실행할 수 있다'까지야. 어느 엔드포인트, 어떤 인증 검사(세션 토큰, API 키, 내부 전용 경로 판별 등)가 빠졌는지는 공개되지 않았어. 영향 버전이 7.6.8 하나와 8.0.1~8.0.2뿐이라 해당 릴리스에서 추가되거나 바뀐 웹 경로의 인증 누락일 가능성이 커(추정). 2024년 FortiJump(fgfmd, CVE-2024-47575)와는 프로토콜이 달라, 이번 건은 웹 관리 인터페이스 쪽이야.",
+      "trigger": "원격, 무인증. FortiManager/FortiAnalyzer 웹 관리 인터페이스(HTTP/HTTPS)에 도달 가능하면 돼. 관리 인터페이스를 인터넷에 노출한 장비가 1순위 대상.",
+      "exploitation": "실제 악용됨(Fortinet 확인, CISA KEV 12/10). Fortinet CVSS 임시 지표 E:F. 공개 PoC는 확인 못 함. FortiManager는 관리하는 FortiGate 전체의 설정과 자격 증명을 쥐고 있어서, 장악 시 하위 방화벽 설정 변경과 자격 증명 탈취로 번질 수 있어(개념 수준).",
+      "patch": "FortiManager, FortiAnalyzer(Cloud 포함) 8.0.3 이상, 7.6.9 이상으로 수정. 7.6.8 이전 7.6.x나 7.4 이하는 영향 목록에 없어. 패치 내용 상세는 비공개. 관리 인터페이스를 신뢰 IP로 제한하는 게 임시 완화야.",
+      "detection": "공개 IoC는 Fortinet 권고와 보안 업체 글에 있다고 보도됐지만 이번 실행에서 원문은 확인 못 했어. 일반적으로 이벤트 로그에서 로그인 기록 없이 수행된 관리 작업, 새 관리자 계정, 알 수 없는 IP의 웹 요청, 관리 대상 FortiGate 설정의 예정에 없던 변경을 봐야 해.",
+      "code": [
+        {
+          "kind": "vuln",
+          "label": "재구성, 실제 소스 아님: CWE-287 일반 패턴, 추정",
+          "lang": "python",
+          "code": "def handle(req):\n    if req.path in PUBLIC_PATHS or is_internal(req):  # 판별 기준이 요청자가 바꿀 수 있는 값\n        return dispatch(req)                       # 세션 검사 없이 관리 기능 실행\n    require_session(req)\n    return dispatch(req)"
+        },
+        {
+          "kind": "fix",
+          "label": "재구성, 실제 소스 아님: 수정 방향",
+          "lang": "python",
+          "code": "def handle(req):\n    route = resolve(req.path)          # 정규화된 경로로 라우트 결정\n    if not route.public:\n        require_session(req)           # 기본값은 인증 필수(deny by default)\n    return route.call(req)"
         }
       ]
     },
@@ -14720,6 +15122,63 @@
           "label": "zephyrproject-rtos/zephyr 커밋 8438d3b 발췌",
           "lang": "c",
           "code": "ret = z_impl_bbram_get_size(dev, &capacity);\nif (ret != 0) return ret;\n/* 뺄셈으로 비교해서 오버플로 없음 */\nif (size == 0U || size > capacity || offset > capacity - size) {\n\treturn -EFAULT;\n}\n// z_vrfy_bbram_read()에서 z_impl 호출 전에 bbram_verify_range() 실행"
+        }
+      ]
+    },
+    "deepDive": null
+  },
+  {
+    "cve": "CVE-2026-94182",
+    "date": "2026-12-11",
+    "grade": "orange",
+    "title": "PaperCut NG/MF XML-RPC 약한 인증으로 유효 토큰 획득, 제한 기능 악용 (12월 보안 공지)",
+    "product": "PaperCut NG/MF 26.0.7, 25.0.14 미만",
+    "summary": "PaperCut NG/MF의 XML-RPC 인터페이스가 특정 조건에서 인증 없는 공격자에게 유효한 토큰을 내줘, 그 토큰으로 제한된 기능을 쓸 수 있어(CVSS v4 9.3, CWE-1390). 같은 12월 공지로 다중 서버 동기화 인증 우회(CVE-2026-85099, 9.2), Print Deploy 업데이트 서명 미검증(CVE-2026-6894, 9.0), Print Provider 명령 주입 3건도 고쳐졌어. 학교 프린터 관리에 흔히 쓰이고, 올해 8월 PaperCut 제로데이가 실제로 악용된 전례가 있어서 빨리 올려야 해. 현재 악용, PoC 보고는 없어.",
+    "cvss": 9.3,
+    "kev": false,
+    "poc": false,
+    "tags": [
+      "papercut",
+      "print-management",
+      "xml-rpc",
+      "weak-authentication",
+      "cwe-1390",
+      "pre-auth",
+      "school"
+    ],
+    "links": [
+      {
+        "label": "PaperCut 12월 보안 공지",
+        "url": "https://www.papercut.com/kb/Main/security-bulletin-dec-2026/"
+      },
+      {
+        "label": "NVD",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-94182"
+      },
+      {
+        "label": "CVE.org",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-94182"
+      }
+    ],
+    "history": [],
+    "detail": {
+      "rootCause": "PaperCut 애플리케이션 서버의 XML-RPC 엔드포인트(외부 연동, 사이트 서버, 프린트 프로바이더가 쓰는 RPC)의 인증 토큰 발급, 검증이 약해서(CWE-1390 약한 인증, CNA 제목은 '부적절한 인가'), 특정 조건에서 공격자가 유효 토큰을 얻을 수 있어. 어떤 조건(예측 가능한 토큰, 오류 메시지 노출, 기본 키 등)인지는 공개되지 않았어. 같은 공지의 CVE-2026-85099는 오류 메시지로 내부 서버 식별자가 새고(CWE-209) 그걸로 사이트 서버를 사칭하는 구조라, XML-RPC 계층 전반에서 '비밀이어야 할 식별자가 곧 인증 수단'이라는 설계가 반복돼(추정).",
+      "trigger": "원격, 무인증(CVSS PR:N). 애플리케이션 서버의 XML-RPC 포트(기본 9191/9192)에 도달 가능해야 해. 교내망에서는 학생 PC에서도 보통 도달 가능해.",
+      "exploitation": "이론상 가능(공개 PoC, 악용 보고 없음, CISA ADP Exploitation: none, Technical Impact: total). 얻은 토큰으로 할 수 있는 '제한 기능'의 범위는 공개되지 않았는데, 과거 PaperCut 사례처럼 관리 기능까지 닿으면 스크립팅 기능을 통한 서버 코드 실행으로 이어질 위험이 있어(추정).",
+      "patch": "NG/MF 26.0.7, 25.0.14로 수정(CVE-2026-85099는 26.0.5, 25.0.13, 24.1.10). Print Deploy는 1.10.4437, Print Deploy Client 3104. 임시 완화: 9191/9192 포트를 프린터, 사이트 서버, 관리 PC로만 제한하는 방화벽 규칙.",
+      "detection": "공개 IoC 없음. server.log(애플리케이션 서버 logs 폴더)에서 알 수 없는 IP의 XML-RPC 호출, 관리 설정 변경, 새 관리자 권한 부여를 확인. 서버 프로세스(pc-app.exe 또는 Java) 아래 cmd.exe, powershell.exe 생성은 Sysmon 1로 감시.",
+      "code": [
+        {
+          "kind": "vuln",
+          "label": "재구성, 실제 소스 아님: CWE-1390 일반 패턴, 추정",
+          "lang": "java",
+          "code": "String token = req.getParam(\"authToken\");\nif (token.equals(config.getInternalToken()))   // 고정, 추측 가능한 값 하나로 판단\n    return invokeRestricted(req);              // 제한 기능 실행"
+        },
+        {
+          "kind": "fix",
+          "label": "재구성, 실제 소스 아님: 수정 방향",
+          "lang": "java",
+          "code": "Session s = sessions.verify(req.getParam(\"authToken\")); // 서버가 발급, 만료, 서명 확인\nif (s == null || !s.hasRole(Role.ADMIN)) throw new AuthException();\nreturn invokeRestricted(req);"
         }
       ]
     },
