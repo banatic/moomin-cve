@@ -1088,10 +1088,10 @@
     "grade": "red",
     "title": "IIS 경로 동등성 처리 결함 원격 코드 실행, NemesIIS 이틀 만에 두 번째 IIS 제로데이 긴급 패치",
     "product": "Microsoft IIS (Windows Server 2016~2025, IIS 기능을 켠 Windows 10/11 포함)",
-    "summary": "IIS가 같은 리소스를 가리키는 서로 다른 경로 표현을 일관되게 정규화하지 못해(CWE-41), 인증 없는 원격 공격자가 코드 실행까지 갈 수 있는 취약점이야. Microsoft가 12/10 대역 외(OOB) 업데이트로 고쳤고 CISA가 같은 날 실제 악용으로 분류하고 KEV에 올렸어. NemesIIS(CVE-2026-142748) 패치 이틀 뒤라 연관성이 거론되지만, 패치 우회인지 별개 경로인지는 공개 자료로 확인 못 했어.",
+    "summary": "IIS가 같은 리소스를 가리키는 서로 다른 경로 표현을 일관되게 정규화하지 못해(CWE-41), 인증 없는 원격 공격자가 ASP.NET 접근 규칙을 우회하고 코드 실행까지 갈 수 있는 취약점이야. Microsoft가 12/10 대역 외(OOB) 업데이트로 고쳤고 CISA가 같은 날 KEV에 올렸어. 12/11 기술 분석과 공개 PoC가 나왔고, 보안 업체 분석은 핵심을 'IIS 경로 해석과 ASP.NET 인가 판단의 불일치로 로그인 없이 보호 경로에 도달'로 설명해.",
     "cvss": 8.1,
     "kev": true,
-    "poc": false,
+    "poc": true,
     "tags": [
       "windows",
       "iis",
@@ -1133,11 +1133,16 @@
         "url": "https://www.cve.org/CVERecord?id=CVE-2026-105519"
       }
     ],
-    "history": [],
+    "history": [
+      {
+        "date": "2026-12-12",
+        "note": "12/11 Equixly 등 기술 분석 공개, 경로 표현 차이로 ASP.NET 접근 규칙(폼 인증, location 권한)을 건너뛰는 인증 우회가 핵심으로 설명됨. 익스플로잇 집계 사이트에 공개 PoC 저장소 2건 등록, poc를 true로 변경."
+      }
+    ],
     "detail": {
-      "rootCause": "MSRC 분류는 CWE-41(경로 동등성 해석 부적절)이고 제목은 'IIS 원격 코드 실행'이야. CWE-41은 같은 파일, 같은 가상 경로를 가리키는 여러 표현(대소문자, 끝의 점이나 공백, 퍼센트 인코딩, 8.3 짧은 이름, NTFS 대체 데이터 스트림 표기 등)을 보안 검사 단계와 실제 매핑 단계가 다르게 해석해서 생기는 버그 클래스야. 깨진 불변식은 '접근 제어, 요청 필터링, 핸들러 매핑이 판단한 경로와 실제로 열리거나 실행되는 경로가 같다'는 것이야. 어떤 표현 형태가 문제인지, 어떤 IIS 모듈(요청 필터링, 정적 파일, ASP.NET 통합 파이프라인 등)에서 어긋나는지는 공개되지 않았어. CVSS 벡터가 AC:H라서 특정 구성이나 조건이 필요한 것으로 보여(추정).",
+      "rootCause": "MSRC 분류는 CWE-41(경로 동등성 해석 부적절)이고 제목은 'IIS 원격 코드 실행'이야. CWE-41은 같은 파일, 같은 가상 경로를 가리키는 여러 표현(대소문자, 끝의 점이나 공백, 퍼센트 인코딩, 8.3 짧은 이름, NTFS 대체 데이터 스트림 표기 등)을 보안 검사 단계와 실제 매핑 단계가 다르게 해석해서 생기는 버그 클래스야. 깨진 불변식은 '접근 제어, 요청 필터링, 핸들러 매핑이 판단한 경로와 실제로 열리거나 실행되는 경로가 같다'는 것이야. 어떤 표현 형태가 문제인지, 어떤 IIS 모듈(요청 필터링, 정적 파일, ASP.NET 통합 파이프라인 등)에서 어긋나는지는 공개되지 않았어. CVSS 벡터가 AC:H라서 특정 구성이나 조건이 필요한 것으로 보여(추정). 12/11 공개된 분석(Equixly, Indusface 등)은 이 불일치가 IIS가 매핑하는 경로와 ASP.NET이 web.config의 location, authorization 규칙(폼 인증 포함)을 적용할 때 보는 경로 사이에서 생긴다고 설명해. 즉 인가 모듈은 '보호 대상 아님'으로 판단하고 실제로는 보호된 페이지나 핸들러가 실행되는 구조야. 정확히 어떤 표현 형태인지는 이 기록에서 확인 못 했어.",
       "trigger": "원격, 무인증, 사용자 상호작용 없음(CVSS AV:N/PR:N/UI:N). 공격 복잡도 High라 기본 구성 모두가 아니라 특정 사이트 구성에서만 성립할 가능성이 있어(추정). IIS가 켜진 서버가 대상이고, 일반 학교 PC는 IIS 기능을 켜지 않았다면 노출 없음.",
-      "exploitation": "실제 악용됨(CISA ADP Exploitation: active, KEV 등재, Microsoft도 악용 확인). Microsoft CVSS 임시 지표가 E:F(작동하는 익스플로잇 존재)지만 신뢰할 만한 공개 PoC는 확인 못 했어. 경로 정규화 불일치로 보호돼야 할 리소스나 핸들러에 도달한 뒤 w3wp.exe 권한 코드 실행으로 이어지는 흐름으로 보도됐고, 세부 연쇄는 비공개야.",
+      "exploitation": "실제 악용됨(CISA KEV, Microsoft 악용 확인). 12/11부터 공개 PoC 저장소가 익스플로잇 집계 사이트에 올라왔어(trickest 목록에는 미반영). 분석 글 기준 흐름은 경로 표현 차이로 로그인 없이 보호된 ASP.NET 페이지나 관리 기능에 도달, 그 기능을 통해 w3wp.exe 권한 코드 실행으로 이어지는 것이야. 따라서 RCE 여부는 보호 경로 뒤에 어떤 기능(업로드, 관리 콘솔 등)이 있느냐에 달려 있어(추정).",
       "patch": "12/10 OOB 누적 업데이트로 수정(보도상 KB5143581 등 OS별 KB). 예: Windows 10 1607/Server 2016은 10.0.14393.9784, 1809/Server 2019는 10.0.17763.9625, 21H2는 10.0.19044.7943부터 수정. 12/08 NemesIIS용 .NET Framework 업데이트만으로는 이 건이 막히지 않으니 OS 업데이트를 따로 깔아야 해. 패치 내용(어떤 정규화를 바꿨는지)은 비공개.",
       "detection": "IIS W3SVC 로그(%SystemDrive%\\inetpub\\logs\\LogFiles)에서 인코딩된 점, 슬래시, 끝 점, '::$DATA', '~1' 같은 비정상 경로 표현이 들어간 요청을 찾는 게 출발점이야(추정, 공개 IoC 아님). 프로세스: w3wp.exe 자식으로 cmd.exe, powershell.exe, csc.exe, vbc.exe(Sysmon 1, Microsoft-Windows-Kernel-Process ETW). 파일: 웹 루트와 Temporary ASP.NET Files의 새 .aspx/.dll(Sysmon 11). 상세 요청 추적이 필요하면 FREB(실패한 요청 추적)나 Microsoft-Windows-IIS-W3SVC-WP ETW 프로바이더로 URL 매핑 결과를 볼 수 있어. NemesIIS와 같은 시기라 두 건의 흔적을 같이 봐야 해.",
       "code": [
@@ -1714,6 +1719,74 @@
           "label": "검증 후 면제, 원격 빈 비밀번호 거부 (재구성, 실제 소스 아님)",
           "lang": "Java",
           "code": "boolean tokenOk = token != null && tokenStore.isValid(token);\nif (!tokenOk && isRemote(req) && !secureAdminEnabled)\n    return reject();                     // 유효한 토큰만 면제 근거"
+        }
+      ]
+    },
+    "deepDive": null
+  },
+  {
+    "cve": "CVE-2026-110538",
+    "date": "2026-12-12",
+    "grade": "orange",
+    "title": "Samba AD WKGUID 확장 DN으로 내부 @MODULES 레코드 수정, 권한 검사 모듈 제거",
+    "product": "Samba AD DC (4.25.3, 4.24.10, 4.23.14 미만)",
+    "summary": "Samba AD의 extended_dn_in 모듈이 <WKGUID=...> 형태의 DN을 시스템 권한으로 otherWellKnownObjects에서 찾아 바꿔 준 뒤, 그 결과가 @MODULES 같은 내부 특수 레코드인지 확인하지 않았어. otherWellKnownObjects에 쓸 수 있는 저권한 인증 사용자가 내부 모듈 목록을 고쳐 새 LDAP 연결에서 ACL 검사 모듈을 빼 버리고, 관리자 그룹 구성원까지 바꿀 수 있어. 12/11 수정, 악용과 PoC 확인 못 함.",
+    "cvss": 8.8,
+    "kev": false,
+    "poc": false,
+    "tags": [
+      "Samba",
+      "Active Directory",
+      "LDAP",
+      "인가 누락",
+      "CWE-862",
+      "도메인 장악"
+    ],
+    "links": [
+      {
+        "label": "Samba 보안 권고 CVE-2026-110538",
+        "url": "https://www.samba.org/samba/security/CVE-2026-110538.html"
+      },
+      {
+        "label": "Samba 버그 16245",
+        "url": "https://bugzilla.samba.org/show_bug.cgi?id=16245"
+      },
+      {
+        "label": "Red Hat CVE 페이지",
+        "url": "https://access.redhat.com/security/cve/CVE-2026-110538"
+      },
+      {
+        "label": "SAMBA+ 보안 릴리스 안내",
+        "url": "https://samba.plus/blog/detail/samba-security-releases-4253-42410-and-42314"
+      },
+      {
+        "label": "NVD",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-110538"
+      },
+      {
+        "label": "CVE.org",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-110538"
+      }
+    ],
+    "history": [],
+    "detail": {
+      "rootCause": "source4/dsdb/samdb/ldb_modules/extended_dn_in.c는 LDAP 요청의 DN이 <GUID=...>, <SID=...>, <WKGUID=guid,base> 같은 확장 형식이면 먼저 검색해서 실제 DN으로 바꾼 뒤 원래 연산(검색, 수정, 삭제 등)을 그 DN에 내려보내. WKGUID는 대상 객체의 wellKnownObjects, otherWellKnownObjects 값(DN 바이너리 문자열)을 시스템 계정 권한으로 읽어 해석해. 문제는 extended_base_callback()이 그렇게 얻은 ac->basedn이 ldb 내부 특수 DN(@MODULES, @ATTRIBUTES처럼 @로 시작하는, 원래 LDAP로 접근 불가한 레코드)인지 확인하지 않았다는 거야. 깨진 불변식은 'LDAP 클라이언트는 특수 DN에 도달할 수 없다'인데, 간접 참조 한 단계로 우회됐어. 결과적으로 @MODULES의 모듈 스택 목록을 고쳐 acl 모듈 같은 권한 검사 모듈을 새 연결에서 빠지게 만들 수 있어. 버그 클래스는 인가 누락(CWE-862), 혼동된 대리인 패턴.",
+      "trigger": "네트워크, 저권한 인증 필요, 상호작용 없음. 전제는 자기가 이름을 아는 객체의 otherWellKnownObjects 속성에 쓸 권한이야. 기본 ACL에서 일반 사용자가 어떤 객체에 이 속성을 쓸 수 있는지는 권고 요약에 구체적으로 안 나와. Samba를 AD DC로 쓰는 경우만 해당하고, 단순 파일 서버나 Windows AD는 무관.",
+      "exploitation": "이론상 가능(PoC, 악용 확인 못 함). 흐름은 개념상 otherWellKnownObjects에 내부 레코드를 가리키는 값 저장, WKGUID DN으로 그 레코드에 수정 연산 전달, 이후 새 LDAP 연결은 권한 검사 없는 모듈 스택으로 동작, 그 상태에서 디렉터리 전체 읽기와 Domain Admins 등 보호 그룹 구성원 변경이야. 모듈 목록을 망가뜨리면 새 연결 자체가 로드되지 않는 서비스 거부도 돼.",
+      "patch": "커밋 a80158b: extended_base_callback()에서 해석된 basedn이 ldb_dn_is_special()이면 LDB_ERR_OPERATIONS_ERROR와 'Invalid DN'으로 거부하고 'Access to special DN prevented' 오류 로그를 남겨. 감사 로그가 확장 DN을 제대로 찍도록 dsdb_audit_get_primary_dn() 관련 보조 수정과 테스트(aaaaedd)가 같이 들어갔어. 수정 버전 4.25.3, 4.24.10, 4.23.14. 패치는 특수 DN 도달 자체를 막는 방식이라 다른 WKGUID 대상 일반 객체 접근은 여전히 원래 ACL로 판단돼.",
+      "detection": "패치 후 Samba 로그에서 'Access to special DN prevented' 문자열. 패치 전 흔적은 dsdb 변경 감사(JSON 'dsdbChange' 이벤트, log level에 dsdb_audit 활성화)에서 otherWellKnownObjects 수정과 이상한 WKGUID 기반 수정을 찾고, sam.ldb의 @MODULES 레코드를 ldbsearch로 정상 값과 비교해. 그룹 구성원 변경(dsdb_group_audit)도 같이 봐.",
+      "code": [
+        {
+          "kind": "vuln",
+          "label": "재구성, 실제 소스 아님: 수정 전 흐름 요약",
+          "lang": "c",
+          "code": "// <WKGUID=...> 를 시스템 권한으로 otherWellKnownObjects에서 해석\nac->basedn = resolved_dn_from_wkguid;      // 공격자가 저장한 값, 예: 내부 레코드\n// 특수 DN 여부 확인 없이 원래 연산을 그대로 하향 전달\nswitch (ac->req->operation) {\ncase LDB_MODIFY:\n\tret = ldb_build_mod_req(&down_req, ..., ac->basedn, ...);"
+        },
+        {
+          "kind": "fix",
+          "label": "samba 커밋 a80158b 발췌, extended_dn_in.c",
+          "lang": "c",
+          "code": "if (ldb_dn_is_special(ac->basedn)) {          // @MODULES 등 내부 DN 차단\n\tD_ERR(\"Access to special DN prevented (see \"\n\t      \"https://bugzilla.samba.org/show_bug.cgi?id=16245): %s\\n\", ...);\n\tldb_set_errstring(ldb_module_get_ctx(ac->module), \"Invalid DN\");\n\treturn ldb_module_done(ac->req, NULL, NULL,\n\t\t\t       LDB_ERR_OPERATIONS_ERROR);\n}"
         }
       ]
     },
@@ -3469,6 +3542,78 @@
           "label": "정규화 후 판단, 기본 거부 (재구성, 실제 소스 아님)",
           "lang": "Java",
           "code": "String p = normalize(req.getServletPath());\nif (!PUBLIC_ROUTES.contains(p)) requireSession(req); // 라우터와 같은 기준으로 검사"
+        }
+      ]
+    },
+    "deepDive": null
+  },
+  {
+    "cve": "CVE-2026-120972",
+    "date": "2026-12-12",
+    "grade": "orange",
+    "title": "Samba smbd SMB 재인증 시 사용자 교체 허용, 익명 세션에 피해자 인증 중계",
+    "product": "Samba 파일 서버 smbd (4.25.3, 4.24.10, 4.23.14 미만)",
+    "summary": "Samba smbd가 SMB2(그리고 SMB1) 재인증 때 새 토큰의 주 SID가 기존 세션 사용자와 같은지 확인하지 않아, 공격자가 연 익명 세션에 피해자의 NTLM 또는 Kerberos 인증을 중계해 넣으면 그 세션이 피해자로 바뀌어. 피해자가 공격자 SMB/HTTP 서버에 접속하도록 유도해야 하고(UI:R), 결과는 피해자 권한의 파일 읽기, 쓰기, 삭제야. 12/11 Samba 4.25.3 등으로 수정, 실제 악용과 공개 PoC는 확인 못 했어.",
+    "cvss": 8.3,
+    "kev": false,
+    "poc": false,
+    "tags": [
+      "Samba",
+      "SMB",
+      "NTLM 중계",
+      "인증",
+      "CWE-287",
+      "NAS"
+    ],
+    "links": [
+      {
+        "label": "Samba 보안 권고 CVE-2026-120972",
+        "url": "https://www.samba.org/samba/security/CVE-2026-120972.html"
+      },
+      {
+        "label": "Samba 버그 16295",
+        "url": "https://bugzilla.samba.org/show_bug.cgi?id=16295"
+      },
+      {
+        "label": "Red Hat CVE 페이지",
+        "url": "https://access.redhat.com/security/cve/CVE-2026-120972"
+      },
+      {
+        "label": "SAMBA+ 보안 릴리스 안내",
+        "url": "https://samba.plus/blog/detail/samba-security-releases-4253-42410-and-42314"
+      },
+      {
+        "label": "SecurityOnline 보도",
+        "url": "https://securityonline.info/samba-4-25-3-security-update-cve-2026-120972/"
+      },
+      {
+        "label": "NVD",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-120972"
+      },
+      {
+        "label": "CVE.org",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-120972"
+      }
+    ],
+    "history": [],
+    "detail": {
+      "rootCause": "source3/smbd/smb2_sesssetup.c의 smbd_smb2_reauth_generic_return()은 기존 세션(smbXsrv_session)에 대한 SESSION_SETUP 재인증이 성공하면 새 session_info를 그 세션에 그대로 붙였어. 세션 바인드 경로(smbd_smb2_bind_auth_return)에는 '새 토큰의 sids[0]이 기존 auth_session_info의 sids[0]과 같아야 한다'는 검사가 있었는데 재인증 경로에는 없었어. 깨진 불변식은 '재인증은 같은 주체의 자격 갱신이지 세션 소유자 교체가 아니다'야. 그래서 익명이나 게스트로 연 세션이 재인증 한 번으로 다른 사용자, 심지어 관리자 세션이 돼. Windows Server 2025는 주 SID가 바뀌는 재인증을 ACCESS_DENIED로 거부한다고 커밋 메시지에 적혀 있어. SMB1 재인증 경로도 같은 결함으로 별도 커밋에서 고쳤어.",
+      "trigger": "원격, 계정 불필요(익명 세션 허용 시), 사용자 상호작용 필요. 피해자 클라이언트가 공격자가 통제하는 SMB나 HTTP 서버에 인증을 시도하게 만들어야 하고(UNC 링크, 문서 내 원격 리소스 등 강제 인증 유도), 그 인증이 진행되는 동안 대상 Samba 파일 서버로 중계해야 해. Kerberos의 경우 피해자 클라이언트가 해당 파일 서버용으로 만든 티켓을 쓸 수 있어야 해. 서명 강제나 채널 바인딩 설정에 따라 성립 여부가 달라질 수 있는데, 권고에 그 조합별 영향은 자세히 안 나와 있어.",
+      "exploitation": "이론상 가능(공개 PoC, 악용 보고 확인 못 함). 고전적인 NTLM 중계와 다른 점은 새 세션을 만드는 게 아니라 공격자가 이미 쥔 익명 세션의 소유자를 바꾼다는 거야. 결과 프리미티브는 피해자 권한의 파일 접근이고, 피해자가 도메인 관리자면 다른 클라이언트 연결을 끊는 것까지 가능하다고 권고에 적혀 있어. 파일 서버를 멈추지는 못해.",
+      "patch": "커밋 101488b(SMB2), f8547fa(SMB1): 재인증 반환 경로에 security_token_is_sid(new_token, old_token->sids[0]) 검사를 넣고 다르면 세션을 지우고 NT_STATUS_ACCESS_DENIED. 동시에 'CVE-2026-120972-ATTACK:' 로그를 남겨(인증된 세션이면 레벨 0, 익명이나 게스트면 레벨 3). 수정 버전 4.25.3, 4.24.10, 4.23.14. Synology, QNAP 같은 NAS는 벤더 펌웨어로 반영돼야 하니 벤더 공지를 따로 봐야 해. 완화로는 익명 접근 차단(restrict anonymous, map to guest = never), 서버 서명 필수, 클라이언트 측 외부 SMB 아웃바운드 차단(TCP 445)이 효과가 있을 거야(추정).",
+      "detection": "패치 후 smbd 로그(log.smbd, 기본 /var/log/samba)에서 'CVE-2026-120972-ATTACK:' 문자열과 원격 주소, 두 사용자 이름을 검색. 패치 전 흔적은 감사 로그(full_audit 또는 JSON 인증 감사 'Authentication' 이벤트)에서 같은 세션이 익명에서 사용자로 바뀐 기록을 찾아야 해. 클라이언트 측 Windows에서는 외부 IP로 나가는 445 연결(Sysmon 3)과 WebDAV(WebClient 서비스) 경유 인증, Microsoft-Windows-SMBClient/Security 로그가 강제 인증 유도의 단서야.",
+      "code": [
+        {
+          "kind": "vuln",
+          "label": "samba 커밋 101488b 발췌 (수정 전 흐름), smb2_sesssetup.c",
+          "lang": "c",
+          "code": "static NTSTATUS smbd_smb2_reauth_generic_return(...)\n{\n\t*_auth = NULL;\n\t// 새 session_info의 사용자가 기존 세션 사용자와 같은지 확인 없음\n\tdata_blob_clear_free(&session_info->session_key);\n\tsession_info->session_key = data_blob_dup_talloc_s(\n\t\tsession_info, x->global->application_key_blob);\n\t// ... 이후 세션에 새 사용자 토큰이 붙음"
+        },
+        {
+          "kind": "fix",
+          "label": "samba 커밋 101488b 발췌 (수정 후)",
+          "lang": "c",
+          "code": "\t// 재인증에서 주 SID 변경 금지 (세션 바인드와 같은 규칙)\n\tok = security_token_is_sid(session_info->security_token,\n\t\t&x->global->auth_session_info->security_token->sids[0]);\n\tif (!ok) {\n\t\tsmbXsrv_session_log_reauth_sid_change(session, xconn,\n\t\t\t\t\t\t      \"reauth\", session_info);\n\t\tTALLOC_FREE(auth);\n\t\treturn NT_STATUS_ACCESS_DENIED;  // 세션은 삭제됨\n\t}"
         }
       ]
     },
@@ -5740,6 +5885,71 @@
           "label": "참조 카운트 또는 WeakPtr로 수명 확인 (재구성, 실제 소스 아님)",
           "lang": "C++",
           "code": "scoped_refptr<ServiceWorkerVersion> version = registration->active_version();\nregistration->Unregister();\nif (version) version->StartWorker(...); // 소유권 유지로 해제 방지"
+        }
+      ]
+    },
+    "deepDive": null
+  },
+  {
+    "cve": "CVE-2026-126983",
+    "date": "2026-12-12",
+    "grade": "green",
+    "title": "SMB3 AES-128-GMAC 서명 nonce가 MessageId라 세션 바인드에서 재사용, 서명 위조",
+    "product": "Samba (클라이언트, 서버 SMB3 서명) 4.25.3, 4.24.10, 4.23.14 미만",
+    "summary": "SMB 3.1.1의 AES-128-GMAC 서명은 nonce를 MessageId로 만드는데, 세션을 새 연결에 바인드하면 MessageId가 다시 낮은 값부터 시작하면서 바인드 교환은 기존 세션 서명 키를 써서 같은 키와 nonce 쌍이 재사용돼. GMAC에서 nonce 재사용은 GHASH 키 복원으로 이어져 해당 세션의 서명을 위조할 수 있어. Samba는 프로토콜을 바꾸지 않고는 못 고친다며 GMAC 서명 지원 자체를 제거했어. 이론상 가능, 공격 복잡도 높음.",
+    "cvss": 7.4,
+    "kev": false,
+    "poc": false,
+    "tags": [
+      "Samba",
+      "SMB3",
+      "암호",
+      "GMAC",
+      "nonce 재사용",
+      "CWE-323",
+      "연구"
+    ],
+    "links": [
+      {
+        "label": "Samba 보안 권고 CVE-2026-126983",
+        "url": "https://www.samba.org/samba/security/CVE-2026-126983.html"
+      },
+      {
+        "label": "Samba 버그 16314",
+        "url": "https://bugzilla.samba.org/show_bug.cgi?id=16314"
+      },
+      {
+        "label": "SAMBA+ 보안 릴리스 안내",
+        "url": "https://samba.plus/blog/detail/samba-security-releases-4253-42410-and-42314"
+      },
+      {
+        "label": "NVD",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-126983"
+      },
+      {
+        "label": "CVE.org",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-126983"
+      }
+    ],
+    "history": [],
+    "detail": {
+      "rootCause": "libcli/smb/smb2_signing.c의 smb2_signing_calc_signature()에서 AES-128-GMAC 서명은 AES-128-GCM을 평문 없이(AAD만) 돌리고, 12바이트 IV를 MessageId 8바이트와 플래그 비트(REDIRECT, 그리고 Cancel이면 ASYNC)로 만들어. 이 구성은 MS-SMB2 규격 그대로야. 같은 연결 안에서는 MessageId가 단조 증가해 nonce가 유일하지만, 세션 바인드(다른 연결에 같은 세션을 붙이는 멀티채널)에서 새 연결은 MessageId를 처음부터 다시 쓰는데 바인드용 SESSION_SETUP 서명은 기존 세션의 서명 키를 써. 또 서버는 잘못된 서명을 단 session-setup 요청에도 요청에 적힌 세션의 키와 요청의 MessageId로 서명한 오류 응답을 돌려줬어. 깨진 불변식은 'GCM/GMAC에서 (키, nonce) 쌍은 절대 두 번 쓰지 않는다'이고 버그 클래스는 CWE-323.",
+      "trigger": "네트워크 경로상 트래픽을 관찰하고 조작할 수 있는 위치(중간자)가 필요하고 공격 복잡도가 높아(AC:H). AES-128-GMAC 서명이 협상돼야 해. Samba 기본 설정에서 GMAC이 우선 협상되던 구성이 영향권이야. Windows SMB 구현이 같은 방식으로 영향받는지는 공개 자료로 확인 못 했어(MessageId 기반 nonce는 규격 자체라 같은 질문이 생기지만 Microsoft 입장은 안 보여).",
+      "exploitation": "이론상 가능. 같은 키, 같은 nonce로 만든 GMAC 태그 두 개를 얻으면 GHASH 다항식 관계에서 인증 키 H를 구할 수 있다는 GCM의 잘 알려진 성질(이른바 forbidden attack)이 그대로 적용돼(일반론). H를 알면 그 세션의 서명된 요청과 응답을 위조할 수 있고, 권고 기준 결과는 해당 사용자의 파일 읽기와 수정이야. 구체적 수집, 위조 절차는 쓰지 않을게.",
+      "patch": "Samba는 근본 수정이 프로토콜 변경 없이는 불가능하다고 보고 GMAC 서명 구현을 제거(4b6ee23), 협상 목록과 'client/server smb3 signing algorithms' 기본값에서 빼고(d10e5cb), 기존 설정에 남아 있으면 경고 후 무시해. 이제 AES-128-CMAC이 우선이야. testparm과 samba-tool testparm이 미지원 알고리즘을 경고하고, smb311_capabilities_parse()의 오류 검사도 고쳤어. GMAC 기본 협상에 가려 있던 SMB2 Cancel MID=0 처리 버그(8b8a00e)도 같이 수정. 수정 버전 4.25.3, 4.24.10, 4.23.14. 서명 대신 SMB 암호화(AES-GCM 암호화는 별도 nonce 체계)를 쓰는 구성은 이 건의 직접 대상이 아니야(추정).",
+      "detection": "네트워크에서 SMB2 NEGOTIATE 응답의 SMB2_SIGNING_CAPABILITIES 컨텍스트로 협상된 서명 알고리즘(GMAC은 0x0002, CMAC은 0x0001)을 확인해 GMAC 사용 세션을 식별할 수 있어(Zeek, Wireshark smb2 해석기). 실제 위조 공격 흔적에 대한 공개 지표는 없어. Samba 쪽은 smbstatus --json의 signing.cipher 필드로 현재 협상 상태를 볼 수 있어.",
+      "code": [
+        {
+          "kind": "vuln",
+          "label": "samba 커밋 4b6ee23에서 제거된 코드 발췌, smb2_signing.c",
+          "lang": "c",
+          "code": "case SMB2_SIGNING_AES128_GMAC: {\n\thigh_bits = flags & SMB2_HDR_FLAG_REDIRECT;\n\tif (opcode == SMB2_OP_CANCEL) {\n\t\thigh_bits |= SMB2_HDR_FLAG_ASYNC;\n\t}\n\tSBVAL(iv, 0, msg_id);     // nonce = MessageId, 새 연결에서 다시 작은 값부터\n\tSBVAL(iv, 8, high_bits);  // 바인드 시 같은 세션 키로 같은 nonce 재사용\n\t..."
+        },
+        {
+          "kind": "fix",
+          "label": "재구성, 실제 소스 아님: 커밋 d10e5cb 방향 요약",
+          "lang": "c",
+          "code": "// GMAC을 서명 알고리즘 목록과 기본값에서 제거\nstatic const uint16_t default_sign_algos[] = {\n\tSMB2_SIGNING_AES128_CMAC,   // GMAC 대신 CMAC이 최우선 (nonce 불필요)\n\tSMB2_SIGNING_HMAC_SHA256,\n};\n// 설정에 GMAC이 남아 있으면 경고 후 무시"
         }
       ]
     },
@@ -11066,6 +11276,83 @@
           "label": "재구성, 실제 소스 아님: 수정 방향",
           "lang": "c",
           "code": "/* SYSTEM, Administrators만 전체 권한, 상속 차단 */\nConvertStringSecurityDescriptorToSecurityDescriptorW(\n    L\"D:P(A;;FA;;;SY)(A;;FA;;;BA)\", SDDL_REVISION_1, &psd, NULL);\nsa.lpSecurityDescriptor = psd;"
+        }
+      ]
+    },
+    "deepDive": null
+  },
+  {
+    "cve": "CVE-2026-140097",
+    "date": "2026-12-12",
+    "grade": "red",
+    "title": "Vite 개발 서버 가상 모듈 ID 미이스케이프로 무인증 RCE, KEV 등재",
+    "product": "Vite 4.0.0~8.3.6, vite-plus 1.5.1 미만 (개발 서버)",
+    "summary": "Vite 개발 서버가 __vite-browser-external:, __vite-optional-peer-dep: 가상 모듈 ID의 요청 유래 접미사를 생성 JavaScript 문자열 템플릿에 이스케이프 없이 끼워 넣어, 네트워크에 노출된 개발 서버에서 무인증 파일 읽기와 Node 프로세스 코드 실행이 가능해. CISA가 12/11 KEV에 올렸고, 노출된 개발 서버를 털어 Havoc Demon을 심는 실제 공격이 보고됐어. 6.4.6, 7.3.8, 8.1.7, 8.2.5, 8.3.7과 vite-plus 1.5.1에서 수정.",
+    "cvss": 9.1,
+    "kev": true,
+    "poc": true,
+    "tags": [
+      "Vite",
+      "Node.js",
+      "개발 서버",
+      "코드 주입",
+      "CWE-116",
+      "KEV",
+      "Havoc"
+    ],
+    "links": [
+      {
+        "label": "GitHub 보안 권고 GHSA-p4f5-76q4-ffq7",
+        "url": "https://github.com/vitejs/vite/security/advisories/GHSA-p4f5-76q4-ffq7"
+      },
+      {
+        "label": "vitejs/vite 수정 커밋 4b42910",
+        "url": "https://github.com/vitejs/vite/commit/4b4291018a34d1591a6a18ab5c406d5b6a7a4ea1"
+      },
+      {
+        "label": "CISA KEV 추가 공지 (12/11)",
+        "url": "https://www.cisa.gov/news-events/alerts/2026/12/11/cisa-adds-one-known-exploited-vulnerability-catalog"
+      },
+      {
+        "label": "Threadlinqs, Havoc 배포 악용 분석",
+        "url": "https://intel.threadlinqs.com/threat/TL-2026-8093"
+      },
+      {
+        "label": "Ostorlab 분석",
+        "url": "https://blog.ostorlab.co/vite-dev-server-rce-cve-2026-140097.html"
+      },
+      {
+        "label": "HOL 방어 메모",
+        "url": "https://hol.org/blog/cve-2026-140097-vite-dev-server-rce"
+      },
+      {
+        "label": "NVD",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-140097"
+      },
+      {
+        "label": "CVE.org",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-140097"
+      }
+    ],
+    "history": [],
+    "detail": {
+      "rootCause": "Vite resolve 플러그인(packages/vite/src/node/plugins/resolve.ts)의 load 훅은 브라우저용으로 외부화된 Node 내장 모듈과 선택적 peer 의존성을 위해 __vite-browser-external:<suffix>, __vite-optional-peer-dep:<peer>:<parent> 형태의 가상 모듈 소스를 즉석에서 만들어. 이때 id에서 잘라낸 suffix, peerDep, parentDep 문자열을 오류 메시지용 템플릿 리터럴 안에 그대로 보간했어. 이 문자열은 요청 URL에서 오는 값이라, 따옴표, 백틱, ${ } 같은 문자로 템플릿을 닫고 임의 JavaScript 문장을 생성 모듈에 넣을 수 있어. 깨진 불변식은 '개발 서버가 생성하는 모듈 코드는 신뢰된 코드이고 요청 데이터는 리터럴 안에만 머문다'는 것이야. 의존성 최적화용 esbuildDepPlugin.ts에도 같은 패턴이 있었어. 버그 클래스는 출력 인코딩 누락에 의한 코드 주입(CWE-116).",
+      "trigger": "원격, 무인증, 사용자 상호작용 없음. 단, 개발 서버가 네트워크에 노출돼 있어야 해(server.host 설정이나 --host로 0.0.0.0 바인딩, 컨테이너 포트 공개, 클라우드 개발 환경 등). 기본값인 localhost 바인딩만 쓰면 원격 경로는 막혀. vite build 결과물(프로덕션 정적 파일)은 해당 없음. 프로덕션 분기는 export default {}만 반환해서 이 코드 경로가 없어.",
+      "exploitation": "실제 악용됨(CISA KEV 12/11 등재). 권고에 따르면 주입한 import로 외부 파일을 server.fs 허용 목록에 넣어 개발 머신 파일을 읽고, new Worker나 import.meta.glob 처리 경로를 통해 서버 측 평가에 도달해 개발 서버 Node 프로세스 권한으로 코드를 실행해. 보도된 캠페인은 이걸로 Havoc C2의 Demon 에이전트를 배포했고, 셸코드를 배터리 화학 데이터처럼 보이는 파일에 숨겨 받았다고 해. 공개 PoC 저장소가 익스플로잇 집계 사이트에 올라와 있어(trickest 목록에는 아직 미반영). 개발 서버는 보통 개발자 계정의 소스, .env, 클라우드 자격 증명에 접근하니 영향 범위가 그 계정 전체야.",
+      "patch": "커밋 4b42910(PR #24044) 'escape ids in resolve virtual modules': 보간하던 값을 JSON.stringify로 문자열 리터럴로 만든 뒤 const 변수에 담고, 템플릿에서는 그 변수만 참조하도록 바꿨어. resolve.ts와 optimizer/esbuildDepPlugin.ts 두 곳 모두 같은 방식. 수정 버전은 Vite 6.4.6, 7.3.8, 8.1.7, 8.2.5, 8.3.7, vite-plus 1.5.1. 5.x 이하 라인은 목록에 없어서 수정 버전 계열로 올려야 해. 임시 완화는 개발 서버를 외부에 노출하지 않는 것(server.host 미설정, 방화벽). 이미 노출됐던 머신은 패치만으로 정리가 안 되니 자격 증명 교체와 침해 흔적 점검이 필요해.",
+      "detection": "개발 서버 접근 로그가 따로 없으니 프록시나 방화벽 로그에서 /@id/__vite-browser-external: 또는 __vite-optional-peer-dep: 경로에 따옴표, 백틱, 중괄호, 퍼센트 인코딩된 같은 문자가 섞인 요청을 찾는 게 출발점이야(추정). 호스트에서는 node 프로세스(vite) 자식으로 sh, bash, cmd.exe, powershell.exe, curl이 뜨는지(Windows는 Sysmon 1, Microsoft-Windows-Kernel-Process ETW), node의 예상 밖 외부 연결(Sysmon 3), 프로젝트 밖 경로나 %TEMP%의 새 실행 파일(Sysmon 11). Havoc Demon은 기본 프로필이면 HTTP(S) 비컨에 고정 간격이 보이지만 프로필에 따라 달라.",
+      "code": [
+        {
+          "kind": "vuln",
+          "label": "vitejs/vite 커밋 4b42910 발췌 (수정 전), resolve.ts",
+          "lang": "ts",
+          "code": "id = id.slice(browserExternalId.length + 1)   // 요청에서 온 접미사\nreturn `\\\nexport default new Proxy({}, {\n  get(_, key) {\n    // id가 템플릿 리터럴 안에 그대로 보간됨, 백틱이나 ${로 탈출 가능\n    throw new Error(\\`Module \"${id}\" has been externalized ...\\`)\n  }\n})`"
+        },
+        {
+          "kind": "fix",
+          "label": "vitejs/vite 커밋 4b42910 발췌 (수정 후), resolve.ts",
+          "lang": "ts",
+          "code": "const modulePath = JSON.stringify(              // 먼저 JS 문자열 리터럴로 인코딩\n  id.slice(browserExternalId.length + 1),\n)\nreturn `\\\nexport default new Proxy({}, {\n  get(_, key) {\n    const path = ${modulePath}                // 리터럴로만 들어감\n    throw new Error(\\`Module \"\\${path}\" ...\\`)  // 런타임 변수 참조\n  }\n})`"
         }
       ]
     },

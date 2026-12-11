@@ -232,5 +232,11 @@
     "note": "CISA가 12/10 KEV에 4건 추가(CVE 레코드의 CISA ADP 기준): IIS 경로 동등성 RCE OOB 패치(NemesIIS 이틀 뒤 두 번째 IIS 제로데이), FortiManager, FortiAnalyzer 무인증 인증 우회 명령 실행, PAN-OS SAML 서명 검증 결함(재부팅, 내부 요청), 기존 기록 TeamCity 에이전트 탈취. 주의로 NetScaler Gateway, AAA 메모리 오버플로 묶음, Apache httpd 2.4.72 mod_ssl HTTP/2 UAF 묶음, PaperCut NG/MF XML-RPC 약한 인증. 연구용으로 Xen pciback 설정 공간 오프셋 상한 누락 XSA-545(실제 diff).",
     "count": 7,
     "deepDive": null
+  },
+  {
+    "date": "2026-12-12",
+    "note": "CISA가 12/11 KEV에 Vite 개발 서버 가상 모듈 ID 미이스케이프 RCE 추가(노출 개발 서버로 Havoc 배포, 실제 diff). Samba 4.25.3 보안 릴리스: smbd 재인증 사용자 교체로 인증 중계, AD WKGUID로 내부 @MODULES 수정(둘 다 실제 diff), 연구용으로 SMB3 AES-128-GMAC 서명 nonce 재사용(GMAC 지원 제거). 변화로 IIS CVE-2026-105519 기술 분석과 공개 PoC.",
+    "count": 4,
+    "deepDive": null
   }
 ]
