@@ -238,5 +238,11 @@
     "note": "CISA가 12/11 KEV에 Vite 개발 서버 가상 모듈 ID 미이스케이프 RCE 추가(노출 개발 서버로 Havoc 배포, 실제 diff). Samba 4.25.3 보안 릴리스: smbd 재인증 사용자 교체로 인증 중계, AD WKGUID로 내부 @MODULES 수정(둘 다 실제 diff), 연구용으로 SMB3 AES-128-GMAC 서명 nonce 재사용(GMAC 지원 제거). 변화로 IIS CVE-2026-105519 기술 분석과 공개 PoC.",
     "count": 4,
     "deepDive": null
+  },
+  {
+    "date": "2026-12-13",
+    "note": "주말이라 조용한 날. 신규 KEV 없음(kev-data 12/11 20:18Z 기준). 주의로 Incus 7.7.0 클러스터 전달 헤더 위조로 제한 인증서 관리자 사칭(실제 diff). 연구용으로 socket-proxy 무버전 Docker API 경로 바인드 마운트 제한 우회(실제 diff), GNU a2ps delegation 파일 이름 명령 주입.",
+    "count": 3,
+    "deepDive": null
   }
 ]
