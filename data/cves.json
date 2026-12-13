@@ -10447,29 +10447,40 @@
         "url": "https://www.cve.org/CVERecord?id=CVE-2026-138262"
       }
     ],
-    "history": [],
+    "history": [
+      {
+        "date": "2026-12-14",
+        "note": "심층 설명: 실제 diff와 주변 코드(FSP_NEXT_EA, ea.c 호출자, METHOD_BUFFERED 응답 버퍼)로 detail 보강. 범위 밖 읽기도 함께 있음을 추가."
+      }
+    ],
     "detail": {
-      "rootCause": "src/sys/util.c의 FspEaBufferFromFileSystemValidate()는 사용자 모드 파일 시스템이 보낸 FILE_FULL_EA_INFORMATION 체인을 FSP_NEXT_EA 매크로(NextEntryOffset이 0이 아니면 Ea+NextEntryOffset, 0이면 EaEnd)로 순회하며 마지막 항목을 LastEa로 기억한 뒤, 사용자 모드 버퍼는 NextEntryOffset이 0이 아닌 채로 끝나도 된다는 정책 때문에 LastEa->NextEntryOffset = 0을 직접 쓴다. 루프 조건은 EaEnd > Ea뿐이라, 체인이 EaEnd 바로 앞 1~3바이트 위치를 가리키면 그 항목이 LastEa가 되고 4바이트 ULONG 쓰기가 버퍼 끝을 넘어선다. 이 버퍼는 Response->Buffer로 IoCheckEaBufferValidity()에 넘기기 전에 수정되므로(소스 주석 'may alter the buffer!'), 검증 함수가 검증 전에 쓰기부터 하는 구조다. 깨진 불변식은 '쓰기 대상 필드 전체가 [Buffer, Buffer+Length) 안에 있다'이고 버그 클래스는 CWE-787 커널 풀 범위 밖 쓰기다.",
-      "trigger": "로컬, 일반 사용자. WinFsp는 기본적으로 관리자 아닌 사용자도 파일 시스템을 마운트할 수 있게 한다(VulnCheck 설명 기준 unprivileged local users). 공격자가 만든 파일 시스템이 QueryEa 또는 SetEa 요청에 조작한 EA 응답을 돌려주면 된다. WinFsp가 설치돼 있어야 하며 rclone mount, SSHFS-Win, Cryptomator 등 여러 앱이 함께 설치한다.",
-      "exploitation": "쓰는 값은 0으로 고정, 넘치는 길이는 최대 3바이트(4바이트 쓰기가 끝에 걸치는 경우, diff 기반 추정)라 공개 설명처럼 인접 풀 청크 헤더 손상에 따른 BSOD가 현실적인 결과다. 인접 객체의 하위 바이트를 0으로 만드는 식의 권한 상승 연결은 공개 자료에 없다. 연구 관점에서는 서명된 WinFsp 구버전 드라이버가 BYOVD 후보 목록에 오를 수 있는지 정도가 볼거리다(추정).",
-      "patch": "커밋 62d8e40(2.2.26323). 루프 안에서 Ea + sizeof(NextEntryOffset)이 EaEnd를 넘거나 Ea + NextEntryOffset이 Ea보다 작아지는(포인터 래핑) 경우 STATUS_INTERNAL_ERROR를 반환해 LastEa 쓰기 전에 끊는다. 쓰기 대상 필드 범위를 먼저 확인하는 형태라 이 경로는 완결적으로 보인다. 다만 오정렬 NextEntryOffset 등 나머지 형식 검증은 여전히 쓰기 후의 IoCheckEaBufferValidity()에 맡긴다.",
-      "detection": "BSOD 덤프의 스택에 winfsp-x64.sys의 FspEaBufferFromFileSystemValidate, 풀 손상 버그체크(0x19 BAD_POOL_HEADER, 0x13A KERNEL_MODE_HEAP_CORRUPTION 등, 추정). 사전 탐지로는 Sysmon 이벤트 6(드라이버 로드)에서 winfsp 드라이버 버전을 확인하고, 이벤트 1에서 일반 사용자가 낯선 파일 시스템 프로세스(launchctl-x64.exe나 WinFsp 기반 바이너리)를 띄우는지 보는 것. 전용 ETW 이벤트는 공개된 것 없음.",
+      "rootCause": "src/sys/util.c의 FspEaBufferFromFileSystemValidate()는 사용자 모드 파일 시스템이 FSP_FSCTL_TRANSACT 응답으로 보낸 FILE_FULL_EA_INFORMATION 체인을 FSP_NEXT_EA 매크로(driver.h: NextEntryOffset이 0이 아니면 Ea+NextEntryOffset, 0이면 EaEnd)로 순회해 마지막 항목을 LastEa로 기억한 뒤, '사용자 모드 버퍼는 NextEntryOffset != 0으로 끝나도 된다'는 정책 때문에 LastEa->NextEntryOffset = 0을 직접 쓴다. 루프 조건은 EaEnd > Ea뿐이라 Ea가 EaEnd-1~3 위치에 놓여도 반복이 돌고, 그 반복에서 FSP_NEXT_EA가 Ea->NextEntryOffset을 읽는 것부터 이미 최대 3바이트 범위 밖 읽기이며, 체인이 거기서 끝나면 LastEa에 대한 4바이트 쓰기가 버퍼 끝을 넘는다. NextEntryOffset의 4바이트 정렬이나 최소 크기는 이 함수가 아니라 쓰기 '뒤에' 호출되는 IoCheckEaBufferValidity()가 검사하므로, 오프셋 1, 2 같은 비정렬 체인으로 Ea를 원하는 바이트 위치에 세울 수 있다. 호출자 FspFsvolQueryEaComplete(ea.c)는 Response->Buffer + Ea.Size가 Response + Response->Size를 넘지 않는지만 확인하는데, FSP_FSCTL_TRANSACT는 METHOD_BUFFERED라 응답은 I/O 관리자가 할당한 SystemBuffer(비페이지 풀)에 있어 EaEnd가 그 할당의 끝과 일치할 수 있다(추정, 코드 구조 기반). 깨진 불변식은 '읽거나 쓰는 필드 전체가 [Buffer, Buffer+Length) 안에 있다'이고 '검증 함수가 검증 전에 수정한다'는 설계가 그걸 가렸다. CWE-787(범위 밖 쓰기)과 CWE-125(범위 밖 읽기)가 같이 있다.",
+      "trigger": "로컬, 일반 사용자. 공격자가 WinFsp API(FspFileSystemCreate 등)로 자기 파일 시스템 프로세스를 띄워 볼륨을 만들고, 그 볼륨에 대한 IRP_MJ_QUERY_EA(또는 SetEa 완료 경로 ea.c 591행)에 조작한 EA 응답을 돌려주면 된다. EA 질의는 공격자 자신이 그 볼륨의 파일에 NtQueryEaFile을 호출해 유발할 수 있어 다른 사용자의 상호작용이 필요 없다. VulnCheck 설명은 비특권 로컬 사용자로 본다. WinFsp는 rclone mount, SSHFS-Win, Cryptomator 등이 함께 설치하므로 '그런 앱이 깔린 PC'가 조건이다.",
+      "exploitation": "쓰는 값은 0 고정, 넘치는 양은 최대 3바이트라 인접 풀 청크 헤더(또는 세그먼트 힙의 메타데이터) 하위 바이트를 0으로 만드는 수준이고, 공개 설명은 BSOD까지만 말한다. 이론상 인접 객체의 길이나 포인터 하위 바이트를 0으로 깎는 식의 권한 상승 체인을 생각할 수 있지만, 풀 레이아웃 조작이 필요하고 공개된 시도는 없다(이론상 가능, 추정). 범위 밖 읽기 쪽은 읽은 값이 다음 Ea 포인터 계산에만 쓰여 정보 누출 출력 경로가 없다. 연구 관점에서 볼 점은 두 가지: 서명된 구버전 winfsp-x64.sys가 BYOVD 후보가 될 수 있다는 것(추정), 그리고 '사용자 모드 서버가 커널에 응답하는' 구조(FUSE류, 미니필터 통신 포트)에서 커널이 응답을 신뢰 경계 밖 입력으로 취급해야 한다는 교훈. PoC, 악용 보고 없음.",
+      "patch": "커밋 62d8e40(WinFsp 2.2.26323, 2026-11-12, 제보자 Opr4). 루프 본문에서 LastEa를 갱신하기 전에 Ea + sizeof(NextEntryOffset) > EaEnd(필드가 끝에 걸침)이거나 Ea + NextEntryOffset < Ea(포인터 래핑)면 STATUS_INTERNAL_ERROR를 반환한다. ||의 단락 평가로 첫 조건이 참이면 Ea->NextEntryOffset을 읽지 않으므로 범위 밖 읽기와 쓰기를 둘 다 막는다. 5줄 추가뿐이고 '검증 전 수정' 구조와 비정렬 오프셋 허용은 그대로라, 나머지 형식 오류는 여전히 IoCheckEaBufferValidity()가 거른다. 같은 FSP_NEXT_EA 순회는 ea.c, fileinfo.c(WSL $LX* EA 파싱)에도 있는데, 그쪽은 이 함수로 검증된 버퍼나 커널이 만든 버퍼를 돈다(코드 확인 범위에서). 임시 완화책은 WinFsp를 쓰는 앱이 없으면 WinFsp 제거.",
+      "detection": "크래시 쪽: 버그체크 덤프 스택에 winfsp-x64.sys!FspEaBufferFromFileSystemValidate 또는 FspFsvolQueryEaComplete, 풀 손상 계열 버그체크(0x19 BAD_POOL_HEADER, 0x13A KERNEL_MODE_HEAP_CORRUPTION, 추정). Driver Verifier 특수 풀을 winfsp-x64.sys에 켜면 쓰기 시점에 바로 잡힌다. 사전 탐지 쪽: Sysmon 이벤트 6(드라이버 로드)과 Microsoft-Windows-Kernel-Process ETW의 ImageLoad로 winfsp-x64.sys 버전 확인, Sysmon 이벤트 1에서 일반 사용자가 낯선 WinFsp 기반 바이너리를 띄운 뒤 짧은 시간 안에 시스템이 재부팅되는 흐름. EA 질의는 Microsoft-Windows-Kernel-File 프로바이더의 QueryEA 계열 이벤트로 볼 수 있지만(추정) 정상 트래픽과 구분하기 어렵다. 전용 IOC는 공개된 것 없음.",
       "code": [
         {
           "kind": "vuln",
-          "label": "winfsp src/sys/util.c 패치 전 (커밋 62d8e40 부모 발췌)",
+          "label": "winfsp src/sys/driver.h, util.c 커밋 62d8e40 부모 발췌",
           "lang": "c",
-          "code": "for (PFILE_FULL_EA_INFORMATION Ea = Buffer, EaEnd = (PVOID)((PUINT8)Ea + Length);\n    EaEnd > Ea; Ea = FSP_NEXT_EA(Ea, EaEnd))\n    LastEa = Ea;              /* Ea가 EaEnd-1~3에 있어도 통과 */\nif (0 != LastEa)\n    LastEa->NextEntryOffset = 0;  /* 4바이트 쓰기가 풀 끝을 넘음 */"
+          "code": "#define FSP_NEXT_EA(Ea, EaEnd) \\\n    (0 != (Ea)->NextEntryOffset ? (PVOID)((PUINT8)(Ea) + (Ea)->NextEntryOffset) : (EaEnd))\n\nfor (PFILE_FULL_EA_INFORMATION Ea = Buffer, EaEnd = (PVOID)((PUINT8)Ea + Length);\n    EaEnd > Ea; Ea = FSP_NEXT_EA(Ea, EaEnd))  /* Ea가 EaEnd-1~3이어도 통과, 오프셋 읽기부터 OOB */\n    LastEa = Ea;\nif (0 != LastEa)\n    LastEa->NextEntryOffset = 0;              /* 4바이트 쓰기가 SystemBuffer 끝을 넘음 */\nreturn IoCheckEaBufferValidity(Buffer, Length, PErrorOffset); /* 정렬 검사는 쓰기 뒤 */"
+        },
+        {
+          "kind": "vuln",
+          "label": "winfsp src/sys/ea.c FspFsvolQueryEaComplete 발췌 (호출자 경계 확인)",
+          "lang": "c",
+          "code": "if (Response->Buffer + Response->Rsp.QueryEa.Ea.Size >\n    (PUINT8)Response + Response->Size)   /* 버퍼 전체 길이만 확인 */\n    { Result = STATUS_EA_LIST_INCONSISTENT; FSP_RETURN(); }\nResult = FspEaBufferFromFileSystemValidate(\n    (PVOID)Response->Buffer, /* may alter the buffer! */\n    Response->Rsp.QueryEa.Ea.Size, ...);"
         },
         {
           "kind": "fix",
           "label": "winfsp 커밋 62d8e40 발췌",
           "lang": "c",
-          "code": "{\n    if ((PUINT8)Ea + sizeof Ea->NextEntryOffset > (PUINT8)EaEnd ||  /* 필드가 끝을 넘는지 */\n        (PUINT8)Ea + Ea->NextEntryOffset < (PUINT8)Ea)              /* 포인터 래핑 */\n        return STATUS_INTERNAL_ERROR;\n    LastEa = Ea;\n}"
+          "code": "{\n    if ((PUINT8)Ea + sizeof Ea->NextEntryOffset > (PUINT8)EaEnd ||  /* 필드가 끝에 걸치면 거부, 읽기 전 */\n        (PUINT8)Ea + Ea->NextEntryOffset < (PUINT8)Ea)              /* 포인터 래핑 거부 */\n        return STATUS_INTERNAL_ERROR;\n    LastEa = Ea;\n}"
         }
       ]
     },
-    "deepDive": null
+    "deepDive": "2026-12-14"
   },
   {
     "cve": "CVE-2026-138295",
@@ -13093,6 +13104,92 @@
           "label": "gregkh/linux 커밋 dfcc1c2997ba 발췌 (수정 후)",
           "lang": "c",
           "code": "static inline bool valid_request(const struct pci_dev *dev, unsigned int offset,\n\t\t\t\t unsigned int size)\n{\n\treturn (size == 1 || size == 2 || size == 4) &&\n\t       (offset % size) == 0 &&\n\t       offset < dev->cfg_size;   // 장치 설정 공간 크기 안으로 제한\n}"
+        }
+      ]
+    },
+    "deepDive": null
+  },
+  {
+    "cve": "CVE-2026-146431",
+    "date": "2026-12-14",
+    "grade": "green",
+    "title": "Dropbear ECDSA 서명의 nonce 상위 limb 생략 타이밍 누출로 호스트 개인키 복구",
+    "product": "Dropbear SSH 2013.62 이상 2026.95 미만 (ECDSA 호스트키, 사용자키, 번들 또는 시스템 libtomcrypt)",
+    "summary": "Dropbear가 쓰는 libtomcrypt의 ltc_ecc_mulmod()가 스칼라(서명용 임시 nonce k)의 실제 사용 limb 수만큼만 루프를 돌아서, 상위 limb가 0인 nonce는 눈에 띄게 빨리 끝나. SSH 키 교환마다 서버가 호스트키로 서명하니, 인증 없이 핸드셰이크를 반복하며 시간을 재면 짧은 nonce를 골라 격자(HNP) 공격으로 ECDSA 개인키를 복구할 수 있어. 32비트 기기 P-256 기준 약 1300~2000회 핸드셰이크로 계산돼 OpenWrt 같은 임베디드가 핵심이고, 12/13에 oss-security 후속 글과 Debian LTS 권고가 붙었어.",
+    "cvss": 8.7,
+    "kev": false,
+    "poc": false,
+    "tags": [
+      "dropbear",
+      "ssh",
+      "ecdsa",
+      "timing-side-channel",
+      "lattice",
+      "libtomcrypt",
+      "embedded",
+      "CWE-208"
+    ],
+    "links": [
+      {
+        "label": "Dropbear 커밋 851c0bd (libtomcrypt mulmod 수정)",
+        "url": "https://github.com/mkj/dropbear/commit/851c0bd19f2bf57c9983c1a0b2a7da9939cbdb87"
+      },
+      {
+        "label": "Dropbear 커밋 0a33465 (ECDSA 서명 블라인딩)",
+        "url": "https://github.com/mkj/dropbear/commit/0a33465c653e7829c390c3d650925649b500b45b"
+      },
+      {
+        "label": "Dropbear CHANGES",
+        "url": "https://matt.ucc.asn.au/dropbear/CHANGES"
+      },
+      {
+        "label": "oss-security 2026-12-11",
+        "url": "http://www.openwall.com/lists/oss-security/2026/12/11/4"
+      },
+      {
+        "label": "oss-security 2026-12-13",
+        "url": "http://www.openwall.com/lists/oss-security/2026/12/13/2"
+      },
+      {
+        "label": "libtomcrypt PR 836",
+        "url": "https://github.com/libtom/libtomcrypt/pull/836"
+      },
+      {
+        "label": "OpenWrt PR 27374",
+        "url": "https://github.com/openwrt/openwrt/pull/27374"
+      },
+      {
+        "label": "Debian LTS 권고",
+        "url": "https://lists.debian.org/debian-lts-announce/2026/12/msg00028.html"
+      },
+      {
+        "label": "NVD",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-146431"
+      },
+      {
+        "label": "CVE.org",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-146431"
+      }
+    ],
+    "history": [],
+    "detail": {
+      "rootCause": "libtomcrypt/src/pk/ecc/ltc_ecc_mulmod_timing.c의 ltc_ecc_mulmod()는 더미 연산을 섞은 몽고메리 사다리로 스칼라 곱을 계산해 비트값에 따른 분기 차이는 숨기지만, 루프 시작 인덱스를 digidx = mp_get_digit_count(k) - 1, 즉 스칼라 k의 '실제 사용 limb 수'로 잡았다. libtommath는 상위 0 limb를 used에서 빼므로, 상위 limb가 통째로 0인 k는 한 limb(64비트에서 60비트, 32비트에서 28비트) 분량의 ptadd, ptdbl을 건너뛴다. Dropbear의 buf_put_ecdsa_sign()은 서명마다 ecc_make_key_ex()로 임시키 R=kG를 만들기 때문에 이 시간 차(커밋 메시지 기준 데스크톱에서 약 200us)가 곧 nonce 상위 비트가 0이라는 정보가 된다. 깨진 불변식은 '스칼라 곱의 실행 시간은 스칼라 값과 무관하다'이고, 상수 시간이어야 할 루프 길이가 비밀 값의 크기에 의존하는 CWE-208 타이밍 누출이다. 이렇게 고른 짧은 nonce 서명 20~30개 정도면 Hidden Number Problem 격자 축소로 장기 개인키 d를 푼다(커밋 메시지가 NCC Group의 HNP 논문을 인용).",
+      "trigger": "원격, 무인증. 서버가 ECDSA 호스트키(nistp256/384/521)를 갖고 있고 공격자가 KEXINIT에서 ecdsa-sha2-* 호스트키 알고리즘을 고르면 핸드셰이크마다 서명 하나와 그 소요 시간을 얻는다. 커밋의 추정치: P-256 32비트 약 1300~2000회, 64비트 약 130만~200만회, P-384 32비트 약 2600만회. 클라이언트(dbclient)의 사용자 ECDSA 키도 같은 경로지만 악성 서버가 그 클라이언트의 접속을 수없이 받아야 해 현실성이 낮다. Ed25519, RSA 키는 이 코드 경로가 아니다.",
+      "exploitation": "프리미티브는 '어떤 서명의 nonce 상위 b비트가 0'이라는 1비트 오라클이다. 이 표시가 붙은 서명을 모아 HNP 격자를 세우면 장기 호스트 개인키가 나오고, 그 다음은 호스트 사칭(MITM)이다. 서버 셸이나 메모리 접근으로 이어지는 프리미티브는 아니다. 공개 PoC는 확인 못 했고(trickest 목록 없음), 악용 보고도 없다. CISA ADP SSVC는 Exploitation none, Automatable no.",
+      "patch": "2026.95. 커밋 851c0bd는 한 줄로 루프 시작을 digidx = mp_get_digit_count(modulus) - 1로 바꿔, k의 상위 limb가 0이어도 모듈러스 크기만큼 사다리를 돌게 했다(상위 0비트는 mode==0 더미 연산으로 처리). 커밋 0a33465는 방어 심층화로 서명 계산에 무작위 b를 곱해 k*b의 역원으로 s를 구한 뒤 b를 다시 곱해 원래 s=(e+dr)/k를 얻는 블라인딩을 넣었다. 시스템 libtomcrypt에 링크해 빌드한 Dropbear는 libtomcrypt 자체 업데이트(PR 836)가 별도로 필요하다. 이미 노출됐을 수 있는 32비트 기기는 패치 후 ECDSA 호스트키를 재생성하고, 가능하면 Ed25519 호스트키만 쓰는 게 완화책이다.",
+      "detection": "공격 형태가 '짧은 시간에 같은 출처에서 키 교환만 수천 번 하고 인증 없이 끊는' 패턴이라, Dropbear syslog의 연결, 조기 종료 로그 빈도나 방화벽의 22번 포트 연결 수 급증으로 본다. 키 교환에서 클라이언트가 ecdsa-sha2-* 호스트키를 고르는 비율은 네트워크 측 SSH 파서(Zeek ssh.log의 host_key_alg 등)로 볼 수 있다. 전용 탐지 시그니처는 공개된 것 없음.",
+      "code": [
+        {
+          "kind": "vuln",
+          "label": "mkj/dropbear 커밋 851c0bd 부모 발췌 (libtomcrypt ltc_ecc_mulmod_timing.c)",
+          "lang": "c",
+          "code": "mode   = 0;\nbitcnt = 1;\nbuf    = 0;\ndigidx = mp_get_digit_count(k) - 1;  /* k의 used limb 수: 상위 limb가 0이면 하나 적음 */\nfor (;;) {\n   if (--bitcnt == 0) {\n      if (digidx == -1) break;          /* 짧은 nonce는 루프가 일찍 끝남 -> 시간 차 */\n      buf = mp_get_digit(k, digidx); ..."
+        },
+        {
+          "kind": "fix",
+          "label": "mkj/dropbear 커밋 851c0bd, 0a33465 발췌",
+          "lang": "c",
+          "code": "digidx = mp_get_digit_count(modulus) - 1;  /* 항상 곡선 차수 크기만큼 순회 */\n\n/* ecdsa.c buf_put_ecdsa_sign(): 블라인딩 */\ngen_random_mpint(p, b);\nltc_mp.mulmod(R_key.k, b, p, R_key.k);   /* k*b */\nltc_mp.invmod(R_key.k, p, R_key.k);      /* 1/(kb) */\n/* ... s = (e + d r)/(kb) */\nltc_mp.mulmod(s, b, p, s);               /* s*b = (e + d r)/k 로 복원 */"
         }
       ]
     },

@@ -244,5 +244,11 @@
     "note": "주말이라 조용한 날. 신규 KEV 없음(kev-data 12/11 20:18Z 기준). 주의로 Incus 7.7.0 클러스터 전달 헤더 위조로 제한 인증서 관리자 사칭(실제 diff). 연구용으로 socket-proxy 무버전 Docker API 경로 바인드 마운트 제한 우회(실제 diff), GNU a2ps delegation 파일 이름 명령 주입.",
     "count": 3,
     "deepDive": null
+  },
+  {
+    "date": "2026-12-14",
+    "note": "주말 사이 조용함. 신규 KEV 없음(kev-data 12/11 20:18Z 기준), red, orange 없음. 연구용으로 Dropbear ECDSA nonce 상위 limb 생략 타이밍 누출로 호스트 개인키 복구(실제 diff, 32비트 기기 약 2천 회 핸드셰이크). 심층 설명은 WinFsp EA 검증 루프 커널 풀 범위 밖 쓰기(실제 diff 보강).",
+    "count": 1,
+    "deepDive": "CVE-2026-138262"
   }
 ]
