@@ -250,5 +250,11 @@
     "note": "주말 사이 조용함. 신규 KEV 없음(kev-data 12/11 20:18Z 기준), red, orange 없음. 연구용으로 Dropbear ECDSA nonce 상위 limb 생략 타이밍 누출로 호스트 개인키 복구(실제 diff, 32비트 기기 약 2천 회 핸드셰이크). 심층 설명은 WinFsp EA 검증 루프 커널 풀 범위 밖 쓰기(실제 diff 보강).",
     "count": 1,
     "deepDive": "CVE-2026-138262"
+  },
+  {
+    "date": "2026-12-15",
+    "note": "신규 KEV 없음(kev-data 12/11 20:18Z 기준). 주의로 Trellix HX Console 무인증 PDF 생성 SSRF 명령 실행(10)과 인가 우회 2건. 연구용으로 EVGA Precision X1 드라이버 물리 메모리, MSR, 포트, PCI 임의 접근 IOCTL 6건(BYOVD), Valkey 스크립트 디버거 전역 연결 포인터 UAF(실제 diff). 변화로 iis2bleed 공개 PoC 기록 정정.",
+    "count": 3,
+    "deepDive": null
   }
 ]

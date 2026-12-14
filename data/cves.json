@@ -5317,6 +5317,75 @@
     "deepDive": null
   },
   {
+    "cve": "CVE-2026-125939",
+    "date": "2026-12-15",
+    "grade": "green",
+    "title": "Valkey 스크립트 디버거가 해제된 클라이언트 연결을 전역 상태에 남겨 UAF",
+    "product": "Valkey 7.2.17, 8.0.14, 8.1.13, 9.0.9, 9.1.5, 9.2.2 미만",
+    "summary": "Valkey의 Lua 스크립트 디버거는 SCRIPT DEBUG를 켠 클라이언트의 연결 포인터를 프로세스 전역 ds.conn에 저장하는데, 그 클라이언트가 끊겨도 지우지 않아 이후 디버거 세션이 해제된 연결 객체로 읽고 써(CWE-416). SCRIPT DEBUG와 EVAL 권한이 있는 인증 사용자가 서버를 죽이거나 재할당된 메모리로 실행 흐름을 바꿀 수 있고, 9.1/9.2에서는 디버거가 프로세스 전체에 켜져 다른 클라이언트의 스크립트에 끼어들 수도 있었어. 같은 날 Valkey는 FUNCTION RESTORE 4GiB 토큰 길이 정수 오버플로(125941) 등 함께 패치했어.",
+    "cvss": 8.8,
+    "kev": false,
+    "poc": false,
+    "tags": [
+      "valkey",
+      "redis",
+      "lua",
+      "use-after-free",
+      "global-state",
+      "debugger",
+      "CWE-416"
+    ],
+    "links": [
+      {
+        "label": "GHSA-p238-8569-w725",
+        "url": "https://github.com/valkey-io/valkey/security/advisories/GHSA-p238-8569-w725"
+      },
+      {
+        "label": "valkey PR 5596",
+        "url": "https://github.com/valkey-io/valkey/pull/5596"
+      },
+      {
+        "label": "valkey PR 5828",
+        "url": "https://github.com/valkey-io/valkey/pull/5828"
+      },
+      {
+        "label": "CVE.org CVE-2026-125941 (FUNCTION RESTORE 정수 오버플로)",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-125941"
+      },
+      {
+        "label": "NVD",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-125939"
+      },
+      {
+        "label": "CVE.org",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-125939"
+      }
+    ],
+    "history": [],
+    "detail": {
+      "rootCause": "src/scripting_engine.c의 디버거 상태 ds는 프로세스 전역 구조체이고, scriptingEngineDebuggerEnable()이 SCRIPT DEBUG(YES/SYNC)를 실행한 클라이언트의 c->conn을 ds.conn에 저장했다. 그런데 이 포인터의 수명은 클라이언트 객체에 묶여 있어서, 클라이언트가 끊겨 연결 객체가 해제돼도 ds.conn은 그대로 남는다. 이후 다른 세션의 scriptingEngineDebuggerFlushLogs()와 scriptingEngineDebuggerProcessCommands()가 connWrite/connRead를 ds.conn으로 호출하면서 해제된 메모리를 쓴다(CWE-416). 깨진 불변식은 '전역 세션 상태가 가리키는 연결은 지금 디버깅 중인 살아 있는 클라이언트의 것'이다. 추가로 debug_lua.c의 ldbEnable()이 ldb.active = 1을 세팅해, 9.1/9.2에서는 SCRIPT DEBUG를 켠 클라이언트가 아닌 모든 클라이언트의 스크립트가 디버거 아래에서 돌았다.",
+      "trigger": "원격, 인증 필요. ACL로 SCRIPT DEBUG와 EVAL을 실행할 수 있는 사용자. 기본 사용자에 모든 명령이 허용된 배치(흔함)면 인증만 통과하면 된다. SYNC 모드는 서버 프로세스, YES 모드는 fork된 자식에 영향.",
+      "exploitation": "해제된 connection 객체 자리에 다른 할당이 들어오면, 디버거가 그 객체의 함수 포인터 테이블(connection type)을 통해 호출하므로 크래시 또는 실행 흐름 전환이 된다고 권고는 설명한다. 결과는 Valkey 서버 사용자 권한의 명령 실행. 9.1/9.2의 전역 활성화 문제는 별도로 새 연결이 다른 클라이언트의 디버거 출력(스크립트 내용, 변수)을 받고 그 스크립트 안에서 디버거 명령을 내리는 정보 유출, 간섭이다. 공개 PoC와 악용 보고는 확인 못 했다.",
+      "patch": "PR 5596의 커밋들: ldbEnable()에서 ldb.active = 1 제거(세션 시작 시 ldbStart()가 세팅), ds.conn 대입을 Enable에서 scriptingEngineDebuggerStartSession()으로 옮겨 세션을 실제로 실행하는 클라이언트의 연결을 쓰게 함, 세션 종료, fork 부모 쪽, fork 실패 시 ds.conn = NULL로 정리, FlushLogs와 ProcessCommands에 ds.conn == NULL 검사 추가, 세션마다 엔진 디버거 재활성화. 수정 버전은 7.2.17, 8.0.14, 8.1.13, 9.0.9, 9.1.5, 9.2.2. 임시 완화는 ACL에서 일반 사용자의 SCRIPT DEBUG 차단(-script|debug).",
+      "detection": "서버 로그의 'synchronous debugging eval session started'와 디버깅 세션 시작, 종료 기록, 운영 환경에서의 SCRIPT DEBUG 명령 사용(MONITOR나 ACL LOG, 명령 통계 cmdstat_script)은 그 자체로 이상 신호다. valkey-server 크래시(SIGSEGV)가 SCRIPT DEBUG 사용 직후에 나면 의심.",
+      "code": [
+        {
+          "kind": "vuln",
+          "label": "valkey-io/valkey PR 5596 이전 코드 발췌 (커밋 6c49bdc diff의 삭제 줄 기준)",
+          "lang": "c",
+          "code": "int scriptingEngineDebuggerEnable(client *c, scriptingEngine *engine, sds *err) {\n    ds.engine = engine;\n    c->flag.lua_debug = 1;\n    ds.conn = c->conn;   // 전역에 연결 포인터 저장, 클라이언트 해제 시 안 지움\n    ...\n}\nvoid ldbEnable(void) {\n    ldb.active = 1;      // 모든 클라이언트 스크립트에 디버거 활성화\n"
+        },
+        {
+          "kind": "fix",
+          "label": "valkey-io/valkey 커밋 c131bad, cd0636f 발췌",
+          "lang": "c",
+          "code": "int scriptingEngineDebuggerStartSession(client *c) {\n    ...\n    ds.conn = c->conn;          // 세션을 돌리는 클라이언트 연결로 설정\n    ...\n            ds.conn = NULL;     /* The session belongs to the child. */\n}\nvoid scriptingEngineDebuggerEndSession(client *c) {\n    ...\n    ds.conn = NULL;             // 종료 시 전역 포인터 정리\n    ds.active = 0;\n}\n/* ProcessCommands */ if (ds.conn == NULL) { *client_disconnected = 1; break; }"
+        }
+      ]
+    },
+    "deepDive": null
+  },
+  {
     "cve": "CVE-2026-126124",
     "date": "2026-12-09",
     "grade": "orange",
@@ -8578,6 +8647,73 @@
     "deepDive": null
   },
   {
+    "cve": "CVE-2026-13403",
+    "date": "2026-12-15",
+    "grade": "orange",
+    "title": "Trellix HX Console 무인증 PDF 생성 엔드포인트 SSRF로 명령 실행 (CVSS 4.0 10)",
+    "product": "Trellix HX Console (구 FireEye Endpoint Security) 10.0.5 및 이전",
+    "summary": "EDR 관리 서버인 Trellix HX Console이 PDF 생성 엔드포인트를 인증 없이 열어 두었고, 쿼리 파라미터로 서버가 임의 요청을 하게 만드는 SSRF(CWE-918)를 거쳐 명령 실행까지 간다고 벤더가 밝혔어(CVSS 4.0 10). 같은 날 호스트 헤더 주입 인증 우회(CVE-2026-107101)와 보안 콘텐츠 업데이트 디렉터리 임의 파일 업로드로 이어지는 전면 인가 우회(CVE-2026-107105)도 같이 공개됐어. 악용과 PoC 보고는 아직 없지만, 에이전트 전체를 지휘하는 서버라 뚫리면 관리 대상 엔드포인트 전부가 위험해.",
+    "cvss": 10,
+    "kev": false,
+    "poc": false,
+    "tags": [
+      "trellix",
+      "hx",
+      "edr",
+      "ssrf",
+      "auth-bypass",
+      "management-console",
+      "CWE-918",
+      "CWE-288",
+      "CWE-290"
+    ],
+    "links": [
+      {
+        "label": "Trellix 권고 000015975",
+        "url": "https://support.trellix.com/s/article/000015975"
+      },
+      {
+        "label": "CVE.org CVE-2026-107105",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-107105"
+      },
+      {
+        "label": "CVE.org CVE-2026-107101",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-107101"
+      },
+      {
+        "label": "NVD",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-13403"
+      },
+      {
+        "label": "CVE.org",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-13403"
+      }
+    ],
+    "history": [],
+    "detail": {
+      "rootCause": "CVE 설명 기준으로 HX Console은 보고서용 PDF 생성 엔드포인트를 인증 경계 밖에 노출했고, 이 엔드포인트가 쿼리 파라미터 값을 검증 없이 서버 측 렌더링이나 요청에 써서 공격자가 서버로 하여금 임의 대상(내부 전용 서비스 포함)에 요청하게 만든다(CWE-918). 벤더는 결과를 '임의 명령 실행'으로 적었는데, SSRF에서 명령 실행까지 어떤 내부 서비스를 거치는지는 공개되지 않았다. 함께 공개된 CVE-2026-107101은 Host 헤더 값을 신뢰한 인증 판단(CWE-290), CVE-2026-107105는 애플리케이션 전반의 인가 우회로 보안 콘텐츠 업데이트 디렉터리에 제한 없이 파일을 올릴 수 있는 문제(CWE-288)다. 공통 패턴은 '외부 요청이 신뢰 경계 안쪽 기능에 인증 없이 닿는다'이다.",
+      "trigger": "원격, 무인증. HX Console 웹 인터페이스에 네트워크로 닿기만 하면 된다. 관리 콘솔이 인터넷이나 넓은 내부망에 노출된 배치가 가장 위험하다.",
+      "exploitation": "SSRF로 콘솔 서버만 접근할 수 있는 내부 서비스에 요청을 보내 명령 실행에 이르는 것으로 설명된다(세부 경로는 공개 안 됨). 107105의 콘텐츠 업데이트 디렉터리 쓰기는 에이전트에 배포되는 콘텐츠를 오염시킬 가능성이 있어 더 넓은 피해로 이어질 수 있다(추정). 악용 보고, 공개 PoC는 확인 못 했다.",
+      "patch": "CVE 레코드는 영향 범위를 '10.0.5 및 이전 전부'로만 적고 수정 버전을 명시하지 않았다. Trellix 권고 000015975에서 수정 빌드를 확인해야 한다(직접 확인 못 함). 패치 전까지 콘솔 웹 포트를 관리망으로 제한하는 것이 현실적인 완화다.",
+      "detection": "공개된 지표 없음. 콘솔 웹 서버 접근 로그에서 인증 세션 없는 PDF 생성 경로 요청, 비정상 Host 헤더, 콘솔 서버발 내부 주소(127.0.0.1, 메타데이터 주소 등)로의 아웃바운드 연결, 콘텐츠 업데이트 디렉터리의 예정에 없는 파일 변경을 본다.",
+      "code": [
+        {
+          "kind": "vuln",
+          "label": "재구성, 실제 소스 아님, 추정 (CVE 설명 기반)",
+          "lang": "python",
+          "code": "# 인증 미들웨어 예외 목록에 PDF 생성 경로가 들어간 형태\nPUBLIC_PATHS = ['/login', '/static', '/report/pdf']\n\ndef report_pdf(req):\n    src = req.args['url']          # 사용자 값 검증 없음\n    return render_pdf(fetch(src))  # 서버가 임의 대상에 요청 (SSRF)"
+        },
+        {
+          "kind": "fix",
+          "label": "재구성, 실제 소스 아님, 추정",
+          "lang": "python",
+          "code": "PUBLIC_PATHS = ['/login', '/static']   # PDF 생성은 인증 필요\n\n@require_session\ndef report_pdf(req):\n    rid = int(req.args['report_id'])   # URL 대신 내부 리포트 ID만 받음\n    return render_pdf(load_report(rid, owner=req.user))"
+        }
+      ]
+    },
+    "deepDive": null
+  },
+  {
     "cve": "CVE-2026-134352",
     "date": "2026-11-22",
     "grade": "green",
@@ -11293,6 +11429,89 @@
     "deepDive": null
   },
   {
+    "cve": "CVE-2026-140080",
+    "date": "2026-12-15",
+    "grade": "green",
+    "title": "EVGA Precision X1 커널 드라이버 driver-x64.sys, 접근 제어 없는 IOCTL로 물리 메모리, MSR, I/O 포트, PCI 설정 공간 임의 접근",
+    "product": "EVGA Precision X1 1.3.7.0의 driver-x64.sys (수정 버전 공개 정보 없음)",
+    "summary": "GPU 오버클럭 도구 EVGA Precision X1의 커널 드라이버가 MmMapIoSpace 기반 물리 메모리 읽기/쓰기, RDMSR/WRMSR, I/O 포트, PCI 설정 공간 접근을 IOCTL로 그대로 노출하고 호출자 검증을 하지 않아. 12/14에 CVE 6건(140076~140081)이 한꺼번에 발행됐고 이 항목은 가장 강한 물리 메모리 쓰기(140080)를 대표로 기록했어. 서명된 드라이버라 관리자 권한 공격자가 직접 올려 커널 쓰기를 얻는 BYOVD 재료가 되는 전형적인 패턴이고, 악용 보고와 공개 PoC는 확인 못 했어.",
+    "cvss": null,
+    "kev": false,
+    "poc": false,
+    "tags": [
+      "windows",
+      "kernel-driver",
+      "byovd",
+      "ioctl",
+      "MmMapIoSpace",
+      "msr",
+      "physical-memory",
+      "evga",
+      "CWE-782"
+    ],
+    "links": [
+      {
+        "label": "CVE.org CVE-2026-140080 (물리 메모리 쓰기)",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-140080"
+      },
+      {
+        "label": "CVE.org CVE-2026-140076 (물리 메모리 읽기)",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-140076"
+      },
+      {
+        "label": "CVE.org CVE-2026-140077 (WRMSR)",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-140077"
+      },
+      {
+        "label": "CVE.org CVE-2026-140078 (I/O 포트)",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-140078"
+      },
+      {
+        "label": "CVE.org CVE-2026-140079 (RDMSR)",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-140079"
+      },
+      {
+        "label": "CVE.org CVE-2026-140081 (PCI 설정 공간)",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-140081"
+      },
+      {
+        "label": "EVGA Precision X1 제품 페이지",
+        "url": "https://www.evga.com/precisionx1/"
+      },
+      {
+        "label": "NVD",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-140080"
+      },
+      {
+        "label": "VulDB 457583",
+        "url": "https://vuldb.com/vuln/457583"
+      }
+    ],
+    "history": [],
+    "detail": {
+      "rootCause": "CVE 설명 기준으로 driver-x64.sys는 하드웨어 모니터링, 오버클럭용 저수준 기능을 IOCTL로 열어 두었는데, 각 핸들러가 사용자 버퍼의 물리 주소, MSR 인덱스, 포트 번호, PCI 버스/디바이스/함수와 오프셋을 그대로 받아 MmMapIoSpace, __readmsr/__writemsr, __inbyte/__outbyte 계열, PCI 설정 공간 접근에 넘긴다. 깨진 불변식은 '커널 권한 하드웨어 접근은 신뢰된 호출자와 허용된 범위로 제한된다'이고, 호출자 검증과 주소 범위 검사가 모두 없다(CWE-782, 접근 제어가 부족한 IOCTL 노출). WRMSR만 '최소한의 블록리스트'가 있다고 적혀 있어 일부 인덱스만 막는 거부 목록 방식이다. 같은 제품의 예전 드라이버도 CVE-2020-14979(WinRing0 계열 LPE)로 같은 문제를 겪었다. 디바이스 객체의 보안 설명자(일반 사용자가 열 수 있는지)는 공개 자료에 없다.",
+      "trigger": "로컬. 설명은 'local users'라고 쓰지만 디바이스 ACL이 공개되지 않아 비관리자 사용자가 핸들을 열 수 있는지는 확인 못 했다. Precision X1이 설치된 PC라면 드라이버가 이미 로드돼 있고, 설치되지 않은 PC라도 관리자 권한 공격자가 서명된 이 드라이버 파일을 가져와 서비스로 등록해 로드하는 BYOVD 시나리오가 성립한다.",
+      "exploitation": "물리 메모리 임의 읽기(140076)와 쓰기(140080)는 그 자체로 커널 메모리 읽기/쓰기 프리미티브라, 커널 데이터 구조(프로세스 토큰, 콜백 배열 등)를 바꿔 권한 상승이나 EDR 콜백 제거로 이어지는 게 이 계열 BYOVD의 일반적인 흐름이다. RDMSR(140079)은 IA32_LSTAR 같은 MSR에서 커널 주소를 읽어 KASLR을 무력화하고, WRMSR(140077)은 시스템 콜 진입점 같은 CPU 동작을 바꿀 수 있다. HVCI(메모리 무결성)가 켜져 있으면 커널 코드 페이지 쓰기와 서명 안 된 코드 실행은 막히지만 데이터만 바꾸는 공격은 여전히 가능하다. 실제 악용과 공개 PoC는 확인 못 했다.",
+      "patch": "CVE 레코드에 수정 버전, 해결책 항목이 없고 영향 버전만 1.3.7.0으로 적혀 있다. 공개된 벤더 권고도 확인 못 했다. 완화책은 쓰지 않는 PC에서 Precision X1 제거, 메모리 무결성(HVCI)과 Microsoft 취약 드라이버 차단 목록 활성화, WDAC로 해당 드라이버 해시 차단이다. 이 드라이버가 차단 목록에 이미 들어 있는지는 확인 못 했다.",
+      "detection": "Sysmon 이벤트 6(Driver loaded)에서 driver-x64.sys의 로드와 서명자, 해시를 본다. 새 커널 서비스 등록은 System 로그 7045와 Sysmon 13(HKLM\\SYSTEM\\CurrentControlSet\\Services 아래 ImagePath)로 보이고, ETW로는 Microsoft-Windows-Kernel-Process 프로바이더의 이미지 로드 이벤트에서 커널 모드 이미지 로드를 잡을 수 있다. 차단 목록이나 WDAC가 막은 경우 Microsoft-Windows-CodeIntegrity/Operational 로그에 남는다. Precision X1이 설치된 적 없는 PC에서 이 드라이버가 로드되면 BYOVD 의심 신호다.",
+      "code": [
+        {
+          "kind": "vuln",
+          "label": "재구성, 실제 소스 아님 (CVE 설명 기반 일반 패턴)",
+          "lang": "c",
+          "code": "case IOCTL_WRITE_PHYS: {\n  PHYS_REQ *r = Irp->AssociatedIrp.SystemBuffer;\n  // 호출자 권한, 주소 범위 검사 없음\n  PVOID va = MmMapIoSpace(r->PhysAddr, r->Size, MmNonCached);\n  RtlCopyMemory(va, r->Data, r->Size);  // 아무 물리 페이지에 사용자 데이터 기록\n  MmUnmapIoSpace(va, r->Size);\n  break; }"
+        },
+        {
+          "kind": "fix",
+          "label": "재구성, 실제 소스 아님 (일반적인 수정 방향)",
+          "lang": "c",
+          "code": "// 디바이스를 관리자, SYSTEM만 열 수 있게 생성\nIoCreateDeviceSecure(drv, 0, &name, FILE_DEVICE_UNKNOWN, FILE_DEVICE_SECURE_OPEN,\n    FALSE, &SDDL_DEVOBJ_SYS_ALL_ADM_ALL, NULL, &dev);\n// 물리 주소는 장치 MMIO 등 허용 목록 범위만\nif (!IsAllowedMmioRange(r->PhysAddr, r->Size)) return STATUS_ACCESS_DENIED;\n// MSR도 거부 목록이 아닌 허용 목록(온도, 클럭 관련 인덱스)만"
+        }
+      ]
+    },
+    "deepDive": null
+  },
+  {
     "cve": "CVE-2026-140097",
     "date": "2026-12-12",
     "grade": "red",
@@ -12677,7 +12896,7 @@
     "summary": "http.sys의 HTTP/2 처리에서 범위 밖 읽기가 나서 응답에 커널 메모리가 섞여 나오고, 연구자는 여기서 ASP.NET machineKey를 건져 ViewState 역직렬화 RCE까지 잇는 시나리오를 공개했어. 12월 Patch Tuesday로 수정, 악용 보고는 아직 없음. NemesIIS 피해 후 키 교체와 같은 맥락이라 IIS 서버는 둘 다 챙겨야 해.",
     "cvss": 7.5,
     "kev": false,
-    "poc": false,
+    "poc": true,
     "tags": [
       "windows",
       "http.sys",
@@ -12698,6 +12917,10 @@
         "url": "https://equixly.com/blog/2026/12/08/iis2bleed-cve-2026-145705-how-an-http-sys-crash-became-rce-on-iis/"
       },
       {
+        "label": "공개 PoC caveeroo/IIS2BLEED",
+        "url": "https://github.com/caveeroo/IIS2BLEED"
+      },
+      {
         "label": "iis2bleed.com",
         "url": "https://iis2bleed.com/"
       },
@@ -12710,7 +12933,12 @@
         "url": "https://www.cve.org/CVERecord?id=CVE-2026-145705"
       }
     ],
-    "history": [],
+    "history": [
+      {
+        "date": "2026-12-15",
+        "note": "기록 정정: 공개 PoC 저장소 확인(caveeroo/IIS2BLEED 첫 커밋 12/09, Hann1bl3L3ct3r/IIS2Bleed 12/10). 12/10 첫 기록 때 놓쳤던 것으로 새 사건은 아님. poc를 true로 변경. 12/14 CVE 레코드에 Siemens 권고(SSA-774070, SSA-476645) 참조 추가, Siemens 제품도 영향. 악용 보고는 여전히 없음."
+      }
+    ],
     "detail": {
       "rootCause": "CWE-125. 커널 모드 HTTP 스택 http.sys가 HTTP/2 프레임을 처리할 때 길이 검증이 부족해 버퍼 끝을 넘어 읽고, 그 바이트가 응답에 섞여 원격으로 돌아와. 연구자 글 제목 기준으로 원래 크래시로 발견된 버그를 메모리 유출로 다듬었다고 해. 어떤 프레임, 필드인지는 이번 실행에서 원문을 직접 확인 못 했어.",
       "trigger": "원격, 무인증. http.sys가 HTTP/2를 서비스하는 호스트(IIS의 HTTPS 기본 구성 포함).",
