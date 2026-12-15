@@ -256,5 +256,11 @@
     "note": "신규 KEV 없음(kev-data 12/11 20:18Z 기준). 주의로 Trellix HX Console 무인증 PDF 생성 SSRF 명령 실행(10)과 인가 우회 2건. 연구용으로 EVGA Precision X1 드라이버 물리 메모리, MSR, 포트, PCI 임의 접근 IOCTL 6건(BYOVD), Valkey 스크립트 디버거 전역 연결 포인터 UAF(실제 diff). 변화로 iis2bleed 공개 PoC 기록 정정.",
     "count": 3,
     "deepDive": null
+  },
+  {
+    "date": "2026-12-16",
+    "note": "CISA 12/15 KEV 2건: ONLYOFFICE Workspace Mono ViewState 무인증 RCE(enableViewStateMac false, machineKey 없음, 실제 소스 diff)와 vCenter vmdir SRP 인증 우회(AI 도움 공격자의 SSO 서명 키 탈취 실제 악용으로 기존 orange에서 red로 변화). 주의로 TeamViewer 무인증 RCE 체인 CVSS 10 세부 공개와 공개 PoC(MeetingAuthentication 상태 혼동), Samba AD DC LDAP 내부 ldb 특수 레코드 수정 도메인 장악. 연구용으로 shadow-utils, AccountsService --prefix 심볼릭 링크 경쟁 로컬 root(실제 diff, 옵션 종료 -- 뒤 미중단), TeamViewer 오디오 드라이버 두 번째 힙 오버플로 LPE(15.85), CapFrameX WinRing0x64.sys BYOVD.",
+    "count": 6,
+    "deepDive": null
   }
 ]
