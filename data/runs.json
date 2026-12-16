@@ -262,5 +262,11 @@
     "note": "CISA 12/15 KEV 2건: ONLYOFFICE Workspace Mono ViewState 무인증 RCE(enableViewStateMac false, machineKey 없음, 실제 소스 diff)와 vCenter vmdir SRP 인증 우회(AI 도움 공격자의 SSO 서명 키 탈취 실제 악용으로 기존 orange에서 red로 변화). 주의로 TeamViewer 무인증 RCE 체인 CVSS 10 세부 공개와 공개 PoC(MeetingAuthentication 상태 혼동), Samba AD DC LDAP 내부 ldb 특수 레코드 수정 도메인 장악. 연구용으로 shadow-utils, AccountsService --prefix 심볼릭 링크 경쟁 로컬 root(실제 diff, 옵션 종료 -- 뒤 미중단), TeamViewer 오디오 드라이버 두 번째 힙 오버플로 LPE(15.85), CapFrameX WinRing0x64.sys BYOVD.",
     "count": 6,
     "deepDive": null
+  },
+  {
+    "date": "2026-12-17",
+    "note": "CISA 12/16 KEV 22건 일괄 등재가 핵심. 신규 red 18건: Cisco ASA, FTD VPN 웹 서버 힙 오버플로(10.0), SAP NetWeaver SAML2 서명 검증 결함(10.0), Predator 공급망 보고서 관련 Apple 커널 2건, Chromium 비트맵 크기 미검증(실제 diff), 이탈리아 ACN의 AI 에이전트 자동 침해 캠페인 공지와 연결된 Next.js, FileMaker, F5, Grafana, Liferay, ADOdb, httpd, Tomcat, Argo CD, Zyxel, AEM. 변화로 iis2bleed와 FortiWeb이 orange에서 red, Veeam VSPC 2건 KEV 등재. 주의로 Chrome 159 236건, grpcio UAF, PgBouncer 연결 혼선, Barracuda ESG 로그 명령 주입. 연구용으로 WatchGuard Agent 공유 메모리 LPE, NI lvalarmk.sys, Microchip USB 랜 드라이버, Xen XSA-538, libexpat, libgit2.",
+    "count": 28,
+    "deepDive": null
   }
 ]
