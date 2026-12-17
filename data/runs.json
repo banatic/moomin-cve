@@ -268,5 +268,11 @@
     "note": "CISA 12/16 KEV 22건 일괄 등재가 핵심. 신규 red 18건: Cisco ASA, FTD VPN 웹 서버 힙 오버플로(10.0), SAP NetWeaver SAML2 서명 검증 결함(10.0), Predator 공급망 보고서 관련 Apple 커널 2건, Chromium 비트맵 크기 미검증(실제 diff), 이탈리아 ACN의 AI 에이전트 자동 침해 캠페인 공지와 연결된 Next.js, FileMaker, F5, Grafana, Liferay, ADOdb, httpd, Tomcat, Argo CD, Zyxel, AEM. 변화로 iis2bleed와 FortiWeb이 orange에서 red, Veeam VSPC 2건 KEV 등재. 주의로 Chrome 159 236건, grpcio UAF, PgBouncer 연결 혼선, Barracuda ESG 로그 명령 주입. 연구용으로 WatchGuard Agent 공유 메모리 LPE, NI lvalarmk.sys, Microchip USB 랜 드라이버, Xen XSA-538, libexpat, libgit2.",
     "count": 28,
     "deepDive": null
+  },
+  {
+    "date": "2026-12-18",
+    "note": "CISA 12/17 KEV 3건: Drupal JSON:API 필터, 정렬 오라클 정보 노출(실제 diff), PingAM 예약 이름 가입 권한 상승, Barracuda ESG 로그 명령 주입(기존 orange에서 red로 변화). 주의로 Node.js 26 JSON.parse HandleScope UAF(실제 diff), Chrome 159.0.8154.112 FileAPI UAF, UnRAR 7.30 solid 방식 혼용 힙 쓰기(실제 diff), VMware Workstation, ESX 게스트 탈출 묶음, PHP mod_php 재진입 UAF(실제 diff), Malwarebytes TrustMirage SYSTEM 상승(미패치, PoC 공개). 연구용으로 Malwarebytes Shieldfall 자체 보호 우회, PHP gb18030 이스케이프 우회, SQLite FTS5 u16 절단, Traffic Server 헤더 해시 충돌.",
+    "count": 12,
+    "deepDive": null
   }
 ]

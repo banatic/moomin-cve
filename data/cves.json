@@ -9274,6 +9274,72 @@
     "deepDive": null
   },
   {
+    "cve": "CVE-2026-133146",
+    "date": "2026-12-18",
+    "grade": "red",
+    "title": "PingAM 셀프 가입에서 예약 계정과 같은 이름을 등록해 권한 상승 (KEV)",
+    "product": "Ping Identity PingAM 7.0.0~7.0.2, 7.1.0~7.1.4, 7.2.0~7.2.2, 7.3.0~7.3.3, 7.4.0~7.4.2, 7.5.0~7.5.3, 8.0.0~8.0.2, 8.1.0~8.1.1 (자체 호스팅)",
+    "summary": "최상위 realm에 셀프 가입 여정을 열어 둔 기본 설정 배포에서, 내부 예약 신원과 충돌하는 사용자 이름을 막지 않아 그 신원의 권한을 일시적으로 얻을 수 있어. 12/17 CISA KEV에 올랐고 벤더 CVSS 벡터에도 악용됨(E:A)이 찍혀 있어. 2주 전 KEV에 오른 PingIDM 2건과 같은 제품군이야.",
+    "cvss": 9.5,
+    "kev": true,
+    "poc": false,
+    "tags": [
+      "ping-identity",
+      "pingam",
+      "iam",
+      "privilege-escalation",
+      "self-registration",
+      "kev",
+      "in-the-wild",
+      "CWE-184"
+    ],
+    "links": [
+      {
+        "label": "Ping Identity SECADV202609",
+        "url": "https://support.pingidentity.com/s/article/SECADV202609-Privilege-Escalation-through-Self-Service-Registration-in-PingAM-and-ForgeOps-Platform-deployments"
+      },
+      {
+        "label": "CISA KEV 항목",
+        "url": "https://www.cisa.gov/known-exploited-vulnerabilities-catalog?field_cve=CVE-2026-133146"
+      },
+      {
+        "label": "CISA 12/17 등재 공지",
+        "url": "https://www.cisa.gov/news-events/alerts/2026/12/17/cisa-adds-three-known-exploited-vulnerabilities-catalog"
+      },
+      {
+        "label": "NVD",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-133146"
+      },
+      {
+        "label": "CVE.org",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-133146"
+      }
+    ],
+    "history": [],
+    "detail": {
+      "rootCause": "CWE-184(불완전한 금지 목록)야. PingAM에는 저장소의 일반 사용자와 별도로 제품이 내부에서 특별 취급하는 예약 신원이 있어. 셀프 가입은 새 사용자 이름이 이 예약 신원과 겹치는지 확인해야 하는데, 막아야 할 이름 목록이 완전하지 않았어. 이후 권한을 판정하는 쪽은 이름으로 신원을 식별하므로, 일반 가입자가 예약 신원으로 해석되는 순간이 생겨. 깨진 불변식은 '신원 이름 공간에서 내부 계정과 외부 가입자는 절대 겹치지 않는다'야. 어떤 이름이 빠져 있었는지, 정규화 차이인지 단순 누락인지는 공개 레코드에 없어.",
+      "trigger": "원격, 무인증. 조건은 셋이야. 자체 호스팅 배포, 하드닝하지 않은 기본 설정, 최상위 realm에 셀프 가입 여정 노출. CVSS도 공격 전제 조건 있음(AT:P)으로 잡았어.",
+      "exploitation": "실제 악용됨(KEV 12/17, 기한 12/20, 포렌식 분류 요구 대상). 권한 상승은 '일시적'이라고만 적혀 있지만, SSO 서버라 그 사이에 지속용 계정이나 클라이언트를 만들면 연동 서비스 전체로 번질 수 있어(추정). 공개 PoC는 확인 못 했어.",
+      "patch": "고정 버전 번호는 CVE 레코드에 없고 Ping 권고와 다운로드 페이지를 보라고 돼 있어. 당장은 최상위 realm의 셀프 가입 여정을 내리거나 하위 realm으로 옮기는 게 노출 조건을 없애는 방법이야(레코드의 성립 조건에서 끌어낸 완화책).",
+      "detection": "공식 IoC는 확인 못 했어. 감사 로그에서 셀프 가입으로 생성된 계정 중 관리, 서비스, 에이전트 계정과 이름이 같거나 대소문자, 공백만 다른 것, 가입 직후 관리 API를 부른 세션을 찾아.",
+      "code": [
+        {
+          "kind": "vuln",
+          "label": "재구성, 실제 소스 아님 (CWE-184 설명 기반, 추정)",
+          "lang": "java",
+          "code": "// 예약 이름 일부만 나열한 금지 목록\nSet<String> denied = Set.of(\"admin\");\nif (!denied.contains(username)) {\n  userStore.create(username); // 목록에 없는 내부 신원 이름도 통과\n}\n// 이후 권한 판정은 이름만 보고 내부 신원으로 해석"
+        },
+        {
+          "kind": "fix",
+          "label": "재구성, 실제 소스 아님 (수정 방향)",
+          "lang": "java",
+          "code": "String n = normalize(username);\n// 나열 대신 실제 내부 신원 저장소와 대조\nif (reservedIdentities.contains(n) || userStore.exists(n)) reject();\nuserStore.create(n);\n// 권한 판정도 이름이 아니라 출처가 포함된 고유 ID로\nauthorize(principal.realm(), principal.uniqueId());"
+        }
+      ]
+    },
+    "deepDive": null
+  },
+  {
     "cve": "CVE-2026-133250",
     "date": "2026-11-22",
     "grade": "green",
@@ -12997,6 +13063,71 @@
     "deepDive": null
   },
   {
+    "cve": "CVE-2026-141224",
+    "date": "2026-12-18",
+    "grade": "orange",
+    "title": "UnRAR 7.30 미만, 한 solid 스트림에 압축 방식을 섞은 분할 RAR로 힙 범위 밖 쓰기",
+    "product": "RARLAB UnRAR, RAR 7.30 미만 (UnRAR 라이브러리를 내장한 프로그램 포함, 확인된 버전은 7.23과 7.30 beta 2)",
+    "summary": "조작된 분할 RAR을 풀거나 테스트하면 구버전 압축 루틴(unpack30.cpp)이 힙 버퍼 끝 너머에 공격자 데이터를 써. Securin이 12/17 UnRAR CVE 12건을 한꺼번에 공개했고 이게 제일 무거워. 시연은 크래시까지고 코드 실행은 시연되지 않았어. 확인 환경은 Linux지만 해당 코드는 플랫폼 공통이라 WinRAR도 7.30으로 올리는 게 맞아.",
+    "cvss": 8.5,
+    "kev": false,
+    "poc": false,
+    "tags": [
+      "unrar",
+      "winrar",
+      "rar",
+      "heap-overflow",
+      "file-parsing",
+      "school-pc",
+      "CWE-787"
+    ],
+    "links": [
+      {
+        "label": "RARLAB 변경 내역",
+        "url": "https://www.rarlab.com/rarnew.htm"
+      },
+      {
+        "label": "RARLAB 다운로드",
+        "url": "https://www.rarlab.com/download.htm"
+      },
+      {
+        "label": "UnRAR 소스 미러 (Debian, Calibre)",
+        "url": "https://github.com/debian-calibre/unrar-nonfree"
+      },
+      {
+        "label": "NVD",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-141224"
+      },
+      {
+        "label": "CVE.org",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-141224"
+      }
+    ],
+    "history": [],
+    "detail": {
+      "rootCause": "Unpack 클래스는 세대가 다른 압축 해제기(RAR 1.5, 2.x, 3.x, 5.0과 7.0)가 창 버퍼 Window, UnpPtr, MaxWinSize, MaxWinMask를 함께 써. 구세대 루틴은 창 크기가 2의 거듭제곱이라고 믿고 'UnpPtr &= MaxWinMask'로 위치를 감아. 그런데 RAR 7 방식은 2의 거듭제곱이 아닌 사전도 허용해서, 신세대 코드는 마스크 대신 WrapUp()과 WrapDown()을 써. 7.30 전의 DoUnpack()은 같은 solid 스트림에서 압축 방식이 바뀌는지도, 창 크기가 구세대 전제에 맞는지도 확인하지 않았어. 그래서 이전 파일이 남긴 창 상태를 다른 세대 루틴이 자기 규칙으로 해석해. 깨진 불변식은 '창과 위치 상태는 그것을 만든 알고리즘만 이어 쓴다'야(CWE-787). 공유 상태의 전제가 세대마다 다르다는 점에서 7-Zip LZX 건(CVE-2026-125742)과 닮았어. 12건 중 어느 변경이 이 번호에 해당하는지는 diff와 레코드의 파일 목록으로 맞춘 거라 추정이야.",
+      "trigger": "로컬, 사용자 상호작용 필요. 조작된 분할 RAR 세트를 풀거나 테스트해야 하고, 기본 옵션이면 충분해. UnRAR.dll이나 libunrar를 내장한 백신, 압축 프로그램, 메일 게이트웨이도 경로가 돼(추정).",
+      "exploitation": "이론상 가능. 크래시만 시연됐고 악용 보고나 공개 PoC는 확인 못 했어. 쓰이는 바이트를 공격자가 정하니 힙 배치가 맞으면 코드 실행 후보지만, 레코드도 거기까지는 시연하지 않았다고 못박아. 같이 나온 경로 탈출(CVE-2026-141223)은 Unix 전용이고 Windows와 macOS 빌드는 해당 없어.",
+      "patch": "UnRAR 7.3.2와 7.3.3 소스를 비교했어. DoUnpack()이 bool을 돌려주게 바뀌고, 마스크가 2의 거듭제곱 빼기 1 꼴인지, solid일 때 LastMethod가 같은 계열인지, 세대별 최대 창 크기를 넘지 않는지 검사해서 아니면 손상된 압축으로 처리해. MergeArchive()는 볼륨이 바뀔 때마다 쓸 수 있는 크기를 갱신하고 UnpWrite()가 그 한도로 자르고. WinRAR은 자동 업데이트가 없으니 12/14에 나온 7.30을 직접 배포해야 해.",
+      "detection": "공개 IoC 없음. 학교 PC에서는 WinRAR.exe, UnRAR.exe, UnRAR.dll의 파일 버전이 7.30 미만인 걸 찾아. WinRAR.exe 크래시(응용 프로그램 이벤트 1000)와 Sysmon 이벤트 1에서 WinRAR.exe 아래로 cmd.exe나 powershell.exe가 뜨는지도 봐.",
+      "code": [
+        {
+          "kind": "vuln",
+          "label": "UnRAR 7.3.2 unpack.cpp 발췌 (해당 CVE와의 대응은 추정)",
+          "lang": "cpp",
+          "code": "void Unpack::DoUnpack(uint Method,bool Solid)\n{\n  switch(Method)\n  {\n    case 29: // RAR 3.x, UnpPtr&=MaxWinMask로 창을 감는 구세대 루틴\n      if (!Fragmented)\n        Unpack29(Solid); // 직전 파일의 압축 방식, 창 크기 검사 없음\n      break;"
+        },
+        {
+          "kind": "fix",
+          "label": "UnRAR 7.3.3 (7.30 정식) unpack.cpp 발췌",
+          "lang": "cpp",
+          "code": "case 29: // RAR 3.x compression.\n  if (Fragmented || (MaxWinMask & (MaxWinMask + 1)) != 0 || // 2의 거듭제곱 확인\n      Solid && LastMethod!=29 ||                 // solid 도중 방식 변경 거부\n      MaxWinSize>Max(0x400000,MinDictAllocSize)) // 세대별 창 상한\n    return false;\n  Unpack29(Solid);\n  break;\n// ...\nLastMethod=Method;"
+        }
+      ]
+    },
+    "deepDive": null
+  },
+  {
     "cve": "CVE-2026-141382",
     "date": "2026-12-02",
     "grade": "orange",
@@ -13522,6 +13653,80 @@
           "label": "torvalds/linux 커밋 b10c986f 발췌 (dev.c, skbuff.h)",
           "lang": "c",
           "code": "#define SKB_MAX_RX_HEADROOM\t(U16_MAX / 2)\n\n\torig_dev = skb->dev;\n\tif (unlikely(skb_headroom(skb) > SKB_MAX_RX_HEADROOM)) {\n\t\tdrop_reason = SKB_DROP_REASON_SKB_RX_HEADROOM; /* 32KiB 넘으면 버림 */\n\t\tgoto drop;\n\t}"
+        }
+      ]
+    },
+    "deepDive": null
+  },
+  {
+    "cve": "CVE-2026-143945",
+    "date": "2026-12-18",
+    "grade": "orange",
+    "title": "Node.js 26, JSON.parse()가 깨진 중첩 입력에서 HandleScope를 역순으로 안 닫아 UAF와 RCE",
+    "product": "Node.js 26.0.0 이상 26.15.1 미만 (26.x만 해당)",
+    "summary": "V8 JSON 파서가 문법 오류로 일찍 빠져나갈 때 단계별 HandleScope를 순서대로 정리하지 않아, 아직 쓰는 핸들 블록이 해제돼. 예외를 잡아도 프로세스는 이미 메모리가 깨진 상태로 계속 돌아. JSON 본문을 받는 26.x 서버면 로그인 전 요청 하나로 닿는 위치라 9.8이고, 코드 실행은 프로젝트에 시연됐다고 해.",
+    "cvss": 9.8,
+    "kev": false,
+    "poc": false,
+    "tags": [
+      "nodejs",
+      "v8",
+      "json",
+      "use-after-free",
+      "handlescope",
+      "pre-auth",
+      "rce",
+      "CWE-416"
+    ],
+    "links": [
+      {
+        "label": "Node.js 보안 공지",
+        "url": "https://nodejs.org/en/blog/vulnerability/december-2026-json-parse-vulnerability"
+      },
+      {
+        "label": "nodejs/node 백포트 커밋 d89041a",
+        "url": "https://github.com/nodejs/node/commit/d89041a063254726ac641866df20bafaa1972f92"
+      },
+      {
+        "label": "V8 원본 커밋 c00d450",
+        "url": "https://github.com/v8/v8/commit/c00d450dc6098c50b94569ec8ae8a5c0ca77cb7f"
+      },
+      {
+        "label": "Aikido 정리",
+        "url": "https://www.aikido.dev/blog/nodejs-json-parse-rce-cve-2026-143945"
+      },
+      {
+        "label": "HeroDevs, 24와 22와 20은 영향 없음",
+        "url": "https://www.herodevs.com/blog-posts/cve-2026-143945-node-js-26-json-parse-rce-not-affected-24-22-20"
+      },
+      {
+        "label": "NVD",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-143945"
+      },
+      {
+        "label": "CVE.org",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-143945"
+      }
+    ],
+    "history": [],
+    "detail": {
+      "rootCause": "JsonParser::ParseJsonValue()는 재귀 대신 JsonContinuation 스택(std::vector cont_stack)으로 중첩을 처리하고, continuation마다 HandleScope를 하나씩 들고 있어. HandleScope는 만든 순서의 역순(LIFO)으로 닫혀야 해. 닫힐 때 핸들 블록의 next와 limit를 이전 값으로 되돌리고 남는 확장 블록을 해제하는 구조라서야. 예기치 못한 토큰을 만난 case에는 cont_stack을 뒤에서부터 비우는 코드가 있었는데, EXPECT_RETURN_ON_ERROR 매크로로 빠지는 경로(따옴표 빠진 속성 이름, 쉼표나 닫는 괄호 누락)에는 없었어. 그 경로에서는 지역 변수 cont와 벡터의 소멸자에 정리를 맡기는데, 이 파괴 순서는 LIFO를 보장하지 않아. 그래서 바깥 스코프가 아직 쓰는 핸들 블록이 해제되고 나중에 재사용돼(CWE-416). C++에서 '소멸자가 알아서 정리한다'가 컨테이너 원소의 파괴 순서까지 약속하지는 않는다는 사례야.",
+      "trigger": "원격, 무인증. 공격자가 준 문자열이 JSON.parse()나 프레임워크의 JSON 본문 파서에 들어가면 돼. 깊게 중첩되고 문법이 깨진 문서여야 하고 설정 조건은 없어. 24, 22, 20은 해당 없음.",
+      "exploitation": "이론상 가능. 실제 악용 보고는 없고, CISA ADP도 악용 none이야. 익스플로잇 집계 사이트에 PoC라는 제목의 항목이 있는데 내용은 확인 못 해서 PoC 공개로 치지 않았어. 개념상 핸들 블록 재사용으로 핸들이 다른 값을 가리키게 만들고, 거기서 V8 객체 혼동으로 이어 가는 흐름이야. 단순 크래시만으로도 서비스 거부가 돼.",
+      "patch": "26.15.1. 커밋 d89041a가 V8의 c00d450을 가져와 스택과 현재 continuation을 JsonContinuations 클래스로 묶었고, 소멸자가 Pop()을 반복해서 어떤 경로로 return해도 LIFO가 지켜져. 실수하기 쉬운 수동 정리를 RAII로 옮긴 수정이라 완결성이 좋아. V8 쪽 원본 수정은 9/30에 들어갔으니 공개 저장소에는 두 달 반 먼저 보였던 셈이야. Chrome의 영향 버전은 확인 못 했어. try/catch로는 못 막고, 본문 크기 제한은 줄여 줄 뿐 해결책이 아니야.",
+      "detection": "JSON 파싱 SyntaxError(HTTP 400)가 한 출처에서 몰린 직후 node 프로세스가 SIGSEGV나 V8 치명 오류로 죽는 패턴. Windows라면 응용 프로그램 로그의 이벤트 1000(node.exe 오류). 버전은 process.versions.node로 수집. 공개 IoC 없음.",
+      "code": [
+        {
+          "kind": "vuln",
+          "label": "nodejs/node 26.15.0 deps/v8/src/json/json-parser.cc 발췌",
+          "lang": "cpp",
+          "code": "std::vector<JsonContinuation> cont_stack; // 원소마다 HandleScope 보유\nJsonContinuation cont(isolate_, JsonContinuation::kReturn, 0);\n// ...\n#define EXPECT_RETURN_ON_ERROR(token, msg, ret) \\\n  if (V8_UNLIKELY(!Expect<token>(msg))) {       \\\n    return ret; /* cont_stack을 비우지 않고 탈출 */ \\\n  }"
+        },
+        {
+          "kind": "fix",
+          "label": "nodejs/node 커밋 d89041a (V8 c00d450) json-parser.h 발췌",
+          "lang": "cpp",
+          "code": "class JsonContinuations {\n  ~JsonContinuations() {\n    while (!stack_.empty()) Pop(); // 어떤 return이든 뒤에서부터 닫음\n  }\n  void Pop() {\n    cont_ = std::move(stack_.back()); // 안쪽 스코프가 먼저 닫힘\n    stack_.pop_back();\n  }\n};"
         }
       ]
     },
@@ -15251,6 +15456,69 @@
     "deepDive": null
   },
   {
+    "cve": "CVE-2026-149556",
+    "date": "2026-12-18",
+    "grade": "orange",
+    "title": "VMware SVGA 힙 범위 밖 접근으로 게스트에서 호스트 탈출, Workstation 26H2 묶음 수정 (VMSA-2026-0012)",
+    "product": "VMware ESX 8.0, 9.0, 9.1, Workstation 26H1, Fusion 26H1 (3D 가속을 켠 VM)",
+    "summary": "3D 가속이 켜진 VM의 관리자 권한 공격자가 SVGA 장치 버그로 호스트에서 코드를 실행할 수 있어. 같은 공지에 VMXNET3와 9PFS 탈출, Windows용 Workstation의 로컬 SYSTEM 상승 2건, HGFS 공유 폴더 탈출까지 들어 있어. Workstation으로 악성코드 분석이나 실습을 한다면 우선 올려. 악용 보고는 없어.",
+    "cvss": 9.3,
+    "kev": false,
+    "poc": false,
+    "tags": [
+      "vmware",
+      "workstation",
+      "esx",
+      "vm-escape",
+      "svga",
+      "lpe",
+      "windows",
+      "school-pc",
+      "CWE-119"
+    ],
+    "links": [
+      {
+        "label": "Broadcom VMSA-2026-0012",
+        "url": "https://support.broadcom.com/web/ecx/support-content-notification/-/external/content/SecurityAdvisories/0/39937"
+      },
+      {
+        "label": "Workstation 26H2 정리 (WindowsForum)",
+        "url": "https://windowsforum.com/news/vmware-workstation-pro-26h2-adds-windows-11-support-fixes-vm-escape-and-system-escalation.457424/"
+      },
+      {
+        "label": "NVD",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-149556"
+      },
+      {
+        "label": "CVE.org",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-149556"
+      }
+    ],
+    "history": [],
+    "detail": {
+      "rootCause": "SVGA 장치는 게스트가 공유 메모리의 명령 큐에 넣은 3D 명령을 호스트의 vmware-vmx 프로세스가 해석하는 구조야. 게스트가 정한 크기, 오프셋, 개수가 호스트 힙 접근에 쓰이므로 전부 신뢰 경계 밖 값이야. 이 버그는 그중 하나가 힙 버퍼 범위를 벗어난 접근으로 이어져(CWE-119). 읽기인지 쓰기인지, 어떤 명령인지는 공개되지 않았어. 같은 묶음의 VMXNET3(149558, CWE-787)와 9PFS(149557, CWE-122)도 게스트가 채운 값을 호스트가 처리하다 깨지는 같은 부류야. HGFS(149559, CWE-59)는 종류가 달라. 게스트의 일반 사용자가 쓰기 가능한 공유 폴더에 재분석 지점을 이용하면 호스트가 공유 폴더 밖 파일로 따라가.",
+      "trigger": "SVGA는 게스트 관리자 권한과 3D 가속 필요. VMXNET3는 그 어댑터를 쓰는 VM만, 9PFS는 기본 꺼짐. HGFS는 쓰기 가능한 공유 폴더가 있으면 게스트 일반 사용자로 충분해. 호스트 로컬 상승(149560, 149561)은 게스트와 무관하게 Windows 호스트의 일반 사용자가 VMware Authorization Service를 노리는 경로야.",
+      "exploitation": "이론상 가능. 공개 PoC와 악용 보고는 확인 못 했어. 탈출에 성공하면 Workstation은 vmx를 실행한 사용자 권한을 얻고, 로컬 상승 건을 이으면 SYSTEM까지 가는 조합이 돼(추정).",
+      "patch": "Workstation과 Fusion은 26H2, ESX는 ESXi-9.1.2.0-25946735, 9.0.2.0200-25953133, ESXi80U3m-25926933. 바이너리 배포라 diff는 없어. 못 올리면 VM 설정에서 3D 가속을 끄고, 공유 폴더는 해제하거나 읽기 전용으로, 어댑터는 VMXNET3가 아닌 종류로 바꾸면 해당 조건이 사라져.",
+      "detection": "공개 지표 없음. vmware-vmx.exe가 자식 프로세스를 만들거나(Sysmon 1) 평소 안 쓰던 경로에 파일을 만드는지(Sysmon 11), VM 폴더의 vmware.log에 남은 vmx 크래시를 봐. 로컬 상승은 vmware-authd.exe가 사용자 쓰기 가능 경로에서 DLL을 읽는지(Sysmon 7)가 후보야(추정).",
+      "code": [
+        {
+          "kind": "vuln",
+          "label": "재구성, 실제 소스 아님 (가상 장치 명령 처리 일반 패턴, 추정)",
+          "lang": "cpp",
+          "code": "// cmd는 게스트와 공유하는 메모리에 있음\nuint32_t off = cmd->offset, n = cmd->size;\nSurface* s = LookupSurface(cmd->sid);\n// 게스트가 준 off와 n을 표면 크기와 비교하지 않음\nmemcpy(s->heap + off, guestData, n);"
+        },
+        {
+          "kind": "fix",
+          "label": "재구성, 실제 소스 아님 (수정 방향)",
+          "lang": "cpp",
+          "code": "Cmd local = *cmd; // 한 번만 복사해 이중 읽기도 차단\nSurface* s = LookupSurface(local.sid);\nif (!s || local.offset > s->size ||\n    local.size > s->size - local.offset) // 오버플로 없는 비교\n  return SVGA_ERROR;\nmemcpy(s->heap + local.offset, guestData, local.size);"
+        }
+      ]
+    },
+    "deepDive": null
+  },
+  {
     "cve": "CVE-2026-149818",
     "date": "2026-12-17",
     "grade": "orange",
@@ -15447,6 +15715,68 @@
     "deepDive": null
   },
   {
+    "cve": "CVE-2026-150536",
+    "date": "2026-12-18",
+    "grade": "green",
+    "title": "Apache Traffic Server, 헤더 이름을 32비트 해시로만 비교해 충돌하는 이름이 표준 헤더로 둔갑 (요청 스머글링)",
+    "product": "Apache Traffic Server 9.0.0~9.2.16, 10.0.0~10.1.5, 10.2.0~10.2.1",
+    "summary": "자주 쓰는 헤더를 빨리 찾으려고 FNV-1a 해시와 길이만 비교하고 실제 문자열은 안 봤어. 해시와 길이가 같은 엉뚱한 이름이 Transfer-Encoding 같은 헤더로 처리되면 프록시와 원 서버의 해석이 갈려. 지난주 Hickory DNS 캐시 건(CVE-2026-147660)과 똑같은 '해시 같음은 값 같음이 아니다' 버그야.",
+    "cvss": 9.3,
+    "kev": false,
+    "poc": false,
+    "tags": [
+      "apache",
+      "traffic-server",
+      "http",
+      "request-smuggling",
+      "hash-collision",
+      "fnv-1a",
+      "research",
+      "CWE-444"
+    ],
+    "links": [
+      {
+        "label": "Apache 공지 (메일링 리스트)",
+        "url": "https://lists.apache.org/thread/cdsdplz88jyroyxxtwsp0c5333tn5xh3"
+      },
+      {
+        "label": "9.2.16과 9.2.17 비교",
+        "url": "https://github.com/apache/trafficserver/compare/9.2.16...9.2.17"
+      },
+      {
+        "label": "NVD",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-150536"
+      },
+      {
+        "label": "CVE.org",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-150536"
+      }
+    ],
+    "history": [],
+    "detail": {
+      "rootCause": "hdrtoken_tokenize()는 헤더 이름의 FNV-1a 32비트 해시를 구하고, 접은 15비트 값으로 hdrtoken_hash_table 칸을 골라. 그 칸의 전체 해시와 길이가 같으면 바로 잘 알려진 헤더(WKS)로 확정하고 그 정식 문자열 포인터를 돌려줬어. 서버 시작 때 hdrtoken_hash_init()이 충돌을 검사하고 abort()까지 하지만, 그건 내장 헤더끼리의 충돌만 봐. 외부에서 들어오는 이름은 공격자가 고르는데 FNV-1a는 충돌 저항성이 없는 해시라 32비트 충돌은 계산으로 찾을 수 있어. 깨진 불변식은 '해시 일치는 후보를 좁힐 뿐이고 동등성은 바이트 비교로 확정한다'야. CWE-444로 이어지는 이유는 ATS만 그 이름을 표준 헤더로 보고 원 서버는 모르는 헤더로 보기 때문이야.",
+      "trigger": "원격, 무인증. ATS가 프록시나 캐시로 앞에 있고 뒤에 다른 HTTP 파서가 있는 구성. 특별한 설정은 레코드에 언급이 없어.",
+      "exploitation": "이론상 가능. 공개 PoC와 악용 보고는 확인 못 했어. 메시지 경계를 정하는 헤더로 둔갑하면 요청 스머글링이 되고, 거기서 캐시 오염이나 다른 사용자 요청 가로채기로 이어지는 게 일반적인 흐름이야. 같은 공지에는 Transfer-Encoding: chunked 중복 처리(CVE-2026-150577, 10.0) 등 20건 가까운 수정이 같이 있어.",
+      "patch": "9.2.16과 9.2.17을 비교했어. 조건식에 strncasecmp() 한 줄을 더해 해시와 길이가 맞아도 실제 문자열이 같아야 통과해. 근본 원인을 정확히 막는 수정이고, 일치할 때만 비교하니 성능 손해도 거의 없어. 9.2.17 또는 10.2.2로 올려. 10.0과 10.1 계열도 10.2.2로 가야 해.",
+      "detection": "ATS는 둔갑한 헤더를 정식 이름으로 다룰 수 있으니, 원 서버나 앞단 패킷에서 원래 이름을 봐야 해. 표준 헤더와 길이가 같은 무의미한 문자열 헤더가 후보야. 공개 IoC 없음.",
+      "code": [
+        {
+          "kind": "vuln",
+          "label": "apache/trafficserver 9.2.16 proxy/hdrs/HdrToken.cc 발췌",
+          "lang": "cpp",
+          "code": "uint32_t hash = hdrtoken_hash(string, string_len); // FNV-1a 32비트\nbucket = &(hdrtoken_hash_table[hash_to_slot(hash)]);\nif ((bucket->wks != nullptr) && (bucket->hash == hash) &&\n    (hdrtoken_wks_to_length(bucket->wks) == string_len)) {\n  wks_idx = hdrtoken_wks_to_index(bucket->wks); // 문자열 비교 없이 확정"
+        },
+        {
+          "kind": "fix",
+          "label": "apache/trafficserver 9.2.17 proxy/hdrs/HdrToken.cc 발췌",
+          "lang": "cpp",
+          "code": "// The byte compare is required: FNV-1a is not collision-free\nif ((bucket->wks != nullptr) && (bucket->hash == hash) &&\n    (hdrtoken_wks_to_length(bucket->wks) == string_len) &&\n    (strncasecmp(string, bucket->wks, string_len) == 0)) { // 실제 이름 확인\n  wks_idx = hdrtoken_wks_to_index(bucket->wks);"
+        }
+      ]
+    },
+    "deepDive": null
+  },
+  {
     "cve": "CVE-2026-150683",
     "date": "2026-12-13",
     "grade": "orange",
@@ -15586,6 +15916,69 @@
     "deepDive": null
   },
   {
+    "cve": "CVE-2026-151070",
+    "date": "2026-12-18",
+    "grade": "green",
+    "title": "PHP mysqlnd gb18030, 짝 잃은 선두 바이트가 백슬래시를 삼켜 이스케이프 무력화 (SQL 주입)",
+    "product": "PHP 8.2.37 미만, 8.3.38 미만, 8.4.29 미만, 8.5.14 미만, 8.6.1 미만 (mysqli, PDO_MySQL)",
+    "summary": "고전적인 GBK 이스케이프 우회의 gb18030 판이야. 길이 함수가 선두 바이트에 0을 돌려주는 바람에 '불완전한 다중 바이트면 이스케이프'라는 방어 코드가 한 번도 안 탔어. CVSS는 9.3이지만 연결 문자셋이 gb18030일 때만 성립해서 국내 환경에서는 드물어.",
+    "cvss": 9.3,
+    "kev": false,
+    "poc": false,
+    "tags": [
+      "php",
+      "mysql",
+      "gb18030",
+      "charset",
+      "sql-injection",
+      "escaping",
+      "web",
+      "CWE-89",
+      "CWE-116"
+    ],
+    "links": [
+      {
+        "label": "PHP 권고 GHSA-2pc2-jj6q-5rph",
+        "url": "https://github.com/php/php-src/security/advisories/GHSA-2pc2-jj6q-5rph"
+      },
+      {
+        "label": "php-8.5.13과 8.5.14 비교",
+        "url": "https://github.com/php/php-src/compare/php-8.5.13...php-8.5.14"
+      },
+      {
+        "label": "NVD",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-151070"
+      },
+      {
+        "label": "CVE.org",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-151070"
+      }
+    ],
+    "history": [],
+    "detail": {
+      "rootCause": "mysqlnd_cset_escape_slashes()는 다중 바이트 문자를 만나면 먼저 mb_valid로 온전한 문자인지 보고, 아니면 mb_charlen이 1보다 큰지 물어서 '짝 잃은 선두 바이트'를 백슬래시로 이스케이프해. 그런데 mysqlnd_mbcharlen_gb18030()은 한 바이트를 받으면 !is_gb18030_odd(c)를 돌려줬어. 선두 바이트면 0, 아니면 1이니까 '1보다 크다'가 참이 될 수 없어. 원래 이 함수는 두 바이트를 합친 값도 받게 설계됐는데 호출부는 한 바이트만 넘기니 나머지 분기는 죽은 코드였어. 결국 선두 바이트가 그대로 나가고, 서버는 그걸 뒤따르는 백슬래시와 묶어 한 글자로 읽어. 백슬래시 0x5C가 gb18030의 유효한 둘째 바이트라서야. 깨진 불변식은 '이스케이프하는 쪽과 해석하는 쪽이 바이트를 같은 경계로 자른다'야.",
+      "trigger": "원격. 연결 문자셋이 gb18030이고, 공격자 입력이 mysqli_real_escape_string()이나 PDO::quote(), 또는 PDO_MySQL의 에뮬레이션 prepared statement(기본값)를 거쳐야 해. 서버 측 prepared statement는 영향 없어.",
+      "exploitation": "이론상 가능, 공개 PoC는 확인 못 했어. 성립하면 문자열 리터럴을 빠져나와 일반적인 SQL 주입이 돼. 한국어 CP949는 둘째 바이트가 영문자와 0x81 이상이라 0x5C가 안 나와서 같은 수법이 안 통해(문자셋 구조에서 끌어낸 내용). 같은 묶음의 CVE-2026-128988은 escapeshellarg() 쪽의 같은 문제야.",
+      "patch": "함수가 선두 바이트면 2, 아니면 1을 돌려주게 고쳐서 죽어 있던 방어 분기가 살아나. 한 줄짜리지만 호출 규약에 맞춘 정확한 수정이야. 애플리케이션은 연결 문자셋을 utf8mb4로 두고 PDO::ATTR_EMULATE_PREPARES를 false로 하면 이 부류 전체를 피해.",
+      "detection": "코드와 설정에서 charset=gb18030, SET NAMES gb18030을 찾는 게 제일 빨라. DB 로그에서는 따옴표 짝이 안 맞는 구문 오류와 0x81 이상 바이트 바로 뒤의 백슬래시 조합을 봐. 공개 IoC 없음.",
+      "code": [
+        {
+          "kind": "vuln",
+          "label": "php/php-src 8.5.13 ext/mysqlnd/mysqlnd_charset.c 발췌",
+          "lang": "c",
+          "code": "static unsigned int mysqlnd_mbcharlen_gb18030(const unsigned int c) {\n  if (c <= 0xFF)\n    return !is_gb18030_odd(c); /* 선두 바이트면 0 */\n  /* 두 바이트 값 처리 분기: 호출부가 안 넘겨서 죽은 코드 */\n}\n/* 호출부: 0 > 1 은 항상 거짓이라 이스케이프를 건너뜀 */\nelse if (mysqlnd_mbcharlen_dispatch(cset->mb_charlen, *escapestr) > 1)\n  esc = *escapestr;"
+        },
+        {
+          "kind": "fix",
+          "label": "php/php-src 8.5.14 ext/mysqlnd/mysqlnd_charset.c 발췌",
+          "lang": "c",
+          "code": "static unsigned int mysqlnd_mbcharlen_gb18030(const unsigned int c)\n{\n  /* A lead byte starts a 2 or 4 byte character. */\n  return (is_gb18030_odd(c)) ? 2 : 1; /* 짝 잃은 선두 바이트도 이스케이프됨 */\n}"
+        }
+      ]
+    },
+    "deepDive": null
+  },
+  {
     "cve": "CVE-2026-151109",
     "date": "2026-12-16",
     "grade": "green",
@@ -15628,14 +16021,77 @@
     }
   },
   {
-    "cve": "CVE-2026-151754",
-    "date": "2026-12-17",
+    "cve": "CVE-2026-151113",
+    "date": "2026-12-18",
     "grade": "orange",
-    "title": "Barracuda ESG, 메일 로그에 심은 문자열이 무인증 웹 엔드포인트에서 명령으로 실행",
-    "product": "Barracuda Email Security Gateway 9.4.0.033 미만",
-    "summary": "메일 보안 장비의 로그 처리 웹 엔드포인트가 인증도 없고, 로그에 적힌 메일 메타데이터를 OS 명령에 그대로 넣어. 공격자는 조작된 메일로 로그에 문자열을 남긴 뒤 이 엔드포인트가 처리하게 만들면 돼. Mandiant가 찾아 12/16 패치와 함께 공개했고, 악용 여부는 확인 못 했어. 11월에 이미 ESG 취약점이 KEV에 올랐던 제품이라 우선순위가 높아.",
+    "title": "PHP Apache 모듈, 요청 처리 중 내부 리다이렉트가 두 번째 PHP 요청을 돌려 UAF",
+    "product": "PHP 8.2.37 미만, 8.3.38 미만, 8.4.29 미만, 8.5.14 미만, 8.6.1 미만 (mod_php만)",
+    "summary": "PHP가 요청을 처리하는 도중 Apache가 오류 문서로 내부 리다이렉트하면 같은 스레드에서 PHP 요청이 하나 더 시작되고 끝나면서, 바깥 요청이 계속 쓸 메모리까지 해제해. ErrorDocument 400을 PHP로 처리하는 서버면 무인증 요청 하나로 닿아. PHP-FPM과 CGI는 영향 없어.",
     "cvss": 9.2,
     "kev": false,
+    "poc": false,
+    "tags": [
+      "php",
+      "mod_php",
+      "apache",
+      "use-after-free",
+      "reentrancy",
+      "pre-auth",
+      "web",
+      "CWE-416",
+      "CWE-1265"
+    ],
+    "links": [
+      {
+        "label": "PHP 권고 GHSA-6mvj-rw88-vq2q",
+        "url": "https://github.com/php/php-src/security/advisories/GHSA-6mvj-rw88-vq2q"
+      },
+      {
+        "label": "php-8.5.13과 8.5.14 비교",
+        "url": "https://github.com/php/php-src/compare/php-8.5.13...php-8.5.14"
+      },
+      {
+        "label": "NVD",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-151113"
+      },
+      {
+        "label": "CVE.org",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-151113"
+      }
+    ],
+    "history": [],
+    "detail": {
+      "rootCause": "재진입 버그야(CWE-1265가 UAF로 이어짐). php_handler()는 전역 SG(server_context)를 보고 이미 PHP 요청이 진행 중인지 판단해. include가 아닌 ErrorDocument로 다시 들어오면 parent_req를 NULL로 바꾸고 goto normal로 뛰어, 바깥 요청이 살아 있는데 새 컨텍스트로 완전한 요청 하나를 시작해. 그 요청이 끝날 때의 정리 과정은 요청 단위 힙과 전역 상태를 통째로 비우는데, 이건 바깥 요청이 돌아가서 계속 쓸 메모리야. 깨진 불변식은 '한 스레드에서 PHP 요청의 시작과 종료는 겹치지 않는다'야. 기존 코드도 413만 예외로 처리하고 있었으니 문제의 일부는 전부터 알고 있던 셈이고, 본문을 읽다가 나는 400이 빠져 있었어.",
+      "trigger": "원격, 무인증. mod_php를 쓰고, ErrorDocument 400이 서버 내부의 PHP 스크립트를 가리켜야 해. 본문 해석 중 Apache가 오류를 내게 만드는 잘못된 형식의 요청이 계기야. ErrorDocument 500 같은 다른 리다이렉트는 애플리케이션 쪽 계기가 더 필요해.",
+      "exploitation": "이론상 가능. 크래시는 확실하고 코드 실행은 '가능할 수 있음'으로 적혀 있어(AC:H). 요청 힙 전체가 비워진 뒤 바깥 요청이 이어 실행되는 구조라 해제 범위가 넓어. 공개 PoC나 악용 보고는 확인 못 했어.",
+      "patch": "php-8.5.13과 8.5.14 태그를 비교했어. 전역 php_apache_active_request로 진행 중인 요청을 추적하고, 진짜 include가 아니면 php_apache_defer_request()로 미뤘다가 바깥 요청이 끝난 뒤 처리해. 출력 필터도 끼워 넣어 Apache의 오류 버킷을 요청 종료 때까지 붙잡아 둬. 같은 묶음에 include 중단 후 메모리 손상(150630)도 고쳤어. 바로 못 올리면 ErrorDocument를 정적 HTML로 바꾸는 게 확실한 완화책이야(권고의 성립 조건 기준).",
+      "detection": "Apache error_log의 'child pid ... exit signal Segmentation fault'와 그 직전 access_log의 400 응답을 짝지어 봐. 설정은 httpd.conf와 .htaccess에서 ErrorDocument 값이 .php인 곳을 찾으면 돼. 공개 IoC 없음.",
+      "code": [
+        {
+          "kind": "vuln",
+          "label": "php/php-src 8.5.13 sapi/apache2handler/sapi_apache2.c 발췌",
+          "lang": "c",
+          "code": "/* 413만 예외로 두고, 다른 오류 문서는 새 요청으로 취급 */\nif (parent_req && parent_req->status != HTTP_OK\n    && parent_req->status != 413\n    && strcmp(r->protocol, \"INCLUDED\")) {\n  parent_req = NULL;\n  goto normal; /* 바깥 요청이 살아 있는데 새 PHP 요청 시작 */\n}"
+        },
+        {
+          "kind": "fix",
+          "label": "php/php-src 8.5.14 sapi/apache2handler/sapi_apache2.c 발췌",
+          "lang": "c",
+          "code": "ctx = php_apache_active_request;   /* 진행 중인 요청을 명시적으로 추적 */\nif (ctx) {\n  if (php_apache_request_interrupted(ctx) || ctx->bailout\n      || ctx->state == PHP_APACHE_STARTING || !EG(active)\n      || !php_apache_is_include(r, ctx)) {\n    return php_apache_defer_request(r, ctx); /* 겹치지 않게 뒤로 미룸 */\n  }\n}"
+        }
+      ]
+    },
+    "deepDive": null
+  },
+  {
+    "cve": "CVE-2026-151754",
+    "date": "2026-12-17",
+    "grade": "red",
+    "title": "Barracuda ESG, 메일 로그에 심은 문자열이 무인증 웹 엔드포인트에서 명령으로 실행, 실제 악용 (KEV)",
+    "product": "Barracuda Email Security Gateway 9.4.0.033 미만",
+    "summary": "메일 보안 장비의 로그 처리 웹 엔드포인트가 인증도 없고, 로그에 적힌 메일 메타데이터를 OS 명령에 그대로 넣어. 공격자는 조작된 메일로 로그에 문자열을 남긴 뒤 이 엔드포인트가 처리하게 만들면 돼. Mandiant가 12/16 패치와 함께 공개했고 하루 만인 12/17 CISA KEV에 올라 실제 악용이 확인됐어. 보도에 따르면 공격자가 root를 얻고 로그를 지웠다고 해서, 패치와 별개로 침해 조사가 필요해.",
+    "cvss": 9.2,
+    "kev": true,
     "poc": false,
     "tags": [
       "barracuda",
@@ -15645,7 +16101,9 @@
       "log-injection",
       "unauth-rce",
       "CWE-78",
-      "CWE-306"
+      "CWE-306",
+      "kev",
+      "in-the-wild"
     ],
     "links": [
       {
@@ -15657,6 +16115,14 @@
         "url": "https://trust.barracuda.com/security/cve-2026-151754"
       },
       {
+        "label": "CISA KEV 항목",
+        "url": "https://www.cisa.gov/known-exploited-vulnerabilities-catalog?field_cve=CVE-2026-151754"
+      },
+      {
+        "label": "Cloud Security Alliance 연구 노트",
+        "url": "https://labs.cloudsecurityalliance.org/research/csa-research-note-barracuda-esg-cve-2026-151754-log-injectio/"
+      },
+      {
         "label": "NVD",
         "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-151754"
       },
@@ -15665,13 +16131,18 @@
         "url": "https://www.cve.org/CVERecord?id=CVE-2026-151754"
       }
     ],
-    "history": [],
+    "history": [
+      {
+        "date": "2026-12-18",
+        "note": "orange에서 red로. 12/17 CISA KEV 등재로 실제 악용 확인(기한 12/20). root 획득과 로그 삭제 보도 추가."
+      }
+    ],
     "detail": {
       "rootCause": "2차 주입(저장된 데이터가 나중에 다른 문맥에서 실행되는) 명령 주입이야. 메일 메타데이터는 로그에 쓸 때는 그냥 텍스트지만, 로그 관련 웹 엔드포인트가 그 값을 꺼내 OS 명령을 조립할 때 특수 문자를 처리하지 않아 셸 구문이 돼(CWE-78). 게다가 엔드포인트 자체에 인증이 없어(CWE-306). 개발자 눈에는 '우리 로그 파일'이라 믿을 만한 입력처럼 보이지만 내용은 외부에서 온 메일이 채워. 깨진 불변식은 '외부 입력이 저장소를 한 번 거쳤다고 신뢰 등급이 올라가지 않는다'야. 엔드포인트와 필드 이름은 공개되지 않았어.",
       "trigger": "원격, 무인증. 웹 관리 인터페이스에 닿아야 하고, 조작된 문자열이 들어간 메일이 접수돼 해당 로그에 기록, 처리돼야 해(AT:P).",
-      "exploitation": "이론상 가능, 공개 PoC와 악용 보고는 확인 못 했어. 웹 서비스 계정으로 명령이 실행되고, Mandiant는 설치된 권한 설정에 따라 root까지 갈 수 있다고 적었어.",
+      "exploitation": "실제 악용됨(CISA KEV 12/17, 조치 기한 12/20, 포렌식 분류 요구 대상). 웹 서비스 계정으로 명령이 실행되고, CISA는 성공하면 장비 root 접근까지 이어질 수 있다고 적었어. 보도 제목 수준에서는 root 획득과 로그 삭제가 확인되는데 공격 주체와 세부 절차는 확인 못 했어. 공개 PoC도 확인 못 했어.",
       "patch": "9.4.0.033에서 수정. diff 비공개. 관리 웹 인터페이스를 내부망으로 제한하면 공격 조건 하나가 사라져.",
-      "detection": "메일 로그의 발신자, 제목 등 메타데이터에 세미콜론, 백틱, 달러 괄호 같은 셸 문자가 있는 항목, 웹 서비스 프로세스 아래의 셸 자식 프로세스, 장비에서 나가는 낯선 연결.",
+      "detection": "메일 로그의 발신자, 제목 등 메타데이터에 세미콜론, 백틱, 달러 괄호 같은 셸 문자가 있는 항목, 웹 서비스 프로세스 아래의 셸 자식 프로세스, 장비에서 나가는 낯선 연결. 공격자가 로그를 지운 사례가 보도됐으니 장비 안의 로그가 깨끗하다고 안심하지 말고, 외부 syslog 서버와 방화벽 쪽 기록으로 대조해. 로그가 끊긴 시간대 자체가 지표야.",
       "code": [
         {
           "kind": "vuln",
@@ -15878,6 +16349,77 @@
     "deepDive": null
   },
   {
+    "cve": "CVE-2026-154269",
+    "date": "2026-12-18",
+    "grade": "red",
+    "title": "Drupal 코어 JSON:API, 필터와 정렬 결과로 못 보는 엔티티 값이 새는 인가 결함 (KEV)",
+    "product": "Drupal 코어 10.6.24 미만, 11.4.15 미만, 11.5.1 미만, 12.0.1 미만",
+    "summary": "JSON:API의 filter와 sort가 접근 권한이 없는 엔티티까지 조건 평가에 끌어들여, 결과가 나오느냐 어떤 순서로 나오느냐로 숨은 값을 추론할 수 있어. 응답 본문에 비공개 데이터가 바로 찍히는 게 아니라 오라클형 정보 노출이야. 12/17 CISA KEV에 올라 실제 악용이 확인됐고, CVSS는 5.3인데 Drupal 자체 등급은 Critical이야.",
+    "cvss": 5.3,
+    "kev": true,
+    "poc": false,
+    "tags": [
+      "drupal",
+      "jsonapi",
+      "information-disclosure",
+      "oracle",
+      "kev",
+      "in-the-wild",
+      "web",
+      "CWE-863",
+      "CWE-862"
+    ],
+    "links": [
+      {
+        "label": "Drupal SA-CORE-2026-020",
+        "url": "https://www.drupal.org/sa-core-2026-020"
+      },
+      {
+        "label": "CISA KEV 항목",
+        "url": "https://www.cisa.gov/known-exploited-vulnerabilities-catalog?field_cve=CVE-2026-154269"
+      },
+      {
+        "label": "Ostorlab 분석",
+        "url": "https://blog.ostorlab.co/drupal-jsonapi-data-exposure-cve-2026-154269.html"
+      },
+      {
+        "label": "The Drop Times, Drupal 10 긴급 패치",
+        "url": "https://www.thedroptimes.com/129300/drupal-jsonapi-security-emergency-drupal-10-patch"
+      },
+      {
+        "label": "NVD",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-154269"
+      },
+      {
+        "label": "CVE.org",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-154269"
+      }
+    ],
+    "history": [],
+    "detail": {
+      "rootCause": "JSON:API 모듈의 TemporaryQueryGuard가 클라이언트 필터에 접근 조건을 덧붙이는 방식이 여러 군데서 어긋나 있었어. 첫째, secureQuery()는 설정 엔티티(ConfigEntityTypeInterface)면 그냥 return해서, 접근 검사가 없는 설정 엔티티 쿼리가 필터를 그대로 평가했어. 둘째, 다중 값 참조 필드에서는 필터 조건과 접근 조건이 서로 다른 AND 그룹에 들어가 각각 따로 JOIN됐어. 그래서 비공개 항목이 필터를, 공개 항목이 접근 조건을 만족시키는 조합이 통과해. 셋째, guard는 filter가 있을 때만 불려서 sort만 쓴 요청에는 접근 조건이 없었고, 못 보는 엔티티가 정렬 자리를 차지해 값의 대소 관계가 드러났어. 깨진 불변식은 '필터를 만족시킨 바로 그 엔티티가 접근 조건도 만족해야 한다'야. CNA는 CWE-863, CISA는 CWE-862로 분류했어.",
+      "trigger": "원격, 무인증(CVSS PR:N, UI:N). JSON:API 모듈이 켜져 있고 익명 사용자가 컬렉션에 요청할 수 있어야 해. 어떤 값이 새는지는 사이트의 콘텐츠 구조와 권한 설정에 따라 달라.",
+      "exploitation": "실제 악용됨(CISA KEV 12/17, 조치 기한 12/20). 참인지 거짓인지 반복해서 물어 값을 좁혀 가는 방식이라 코드 실행이나 변조로 바로 이어지지는 않아. 대신 자동화가 쉬워(CISA ADP도 Automatable yes). 공격 주체와 노린 데이터 종류는 확인 못 했어.",
+      "patch": "11.5.0과 11.5.1 태그를 직접 비교했어. applyAccessControls()가 필터를 받아 접근 조건을 같은 조건 그룹 안에 재조립하고(secureConditionGroup), 설정 엔티티는 view 권한이 있는 ID만 IN 조건으로 제한하고(secureConfigEntityQuery), sort 필드에도 검사를 적용해. FieldResolver는 참조가 아닌 속성 뒤에 경로가 더 붙는 필터를 400으로 거절하고, 접근 불가로 빠진 항목 목록(meta.omitted)은 jsonapi.debug가 켜졌을 때만 나와. 접근 조건 조합이 64개를 넘는 필터도 거절해. 바로 못 올리면 안 쓰는 JSON:API 모듈을 끄는 게 완화책이야.",
+      "detection": "웹 로그에서 /jsonapi/ 아래로 filter, sort 파라미터만 조금씩 바꿔 가며 반복되는 익명 요청. 특히 filter 경로에 .entity.가 여러 번 들어가거나 비교 연산자 값이 이분 탐색처럼 변하는 패턴을 봐. 공식 IoC는 확인 못 했어.",
+      "code": [
+        {
+          "kind": "vuln",
+          "label": "drupal/core 11.5.0 TemporaryQueryGuard.php, EntityResource.php 발췌",
+          "lang": "php",
+          "code": "// EntityResource: filter가 있을 때만 guard 호출, sort는 검사 밖\nif (isset($params[Filter::KEY_NAME]) && $filter = $params[Filter::KEY_NAME]) {\n  $query->condition($filter->queryCondition($query)); // 필터와 접근 조건이 별개 그룹\n  TemporaryQueryGuard::applyAccessControls($filter, $query, $query_cacheability);\n}\n// TemporaryQueryGuard::secureQuery(): 설정 엔티티는 검사 없이 통과\nif ($entity_type instanceof ConfigEntityTypeInterface) { return; }"
+        },
+        {
+          "kind": "fix",
+          "label": "drupal/core 11.5.1 TemporaryQueryGuard.php 발췌",
+          "lang": "php",
+          "code": "if ($filter) { // 접근 조건을 필터와 같은 그룹 안에 넣어 같은 엔티티에 묶음\n  $secured_filter = new Filter(self::secureConditionGroup($filter->root(), $entity_type_id, $cacheability));\n  $query->condition($secured_filter->queryCondition($query));\n}\nif ($entity_type instanceof ConfigEntityTypeInterface) { // 볼 수 있는 ID로 제한\n  static::secureConfigEntityQuery($query, $entity_type, array_merge($filtered_fields, $sort_fields), $cacheability);\n  return;\n}"
+        }
+      ]
+    },
+    "deepDive": null
+  },
+  {
     "cve": "CVE-2026-154428",
     "date": "2026-12-17",
     "grade": "green",
@@ -15938,6 +16480,256 @@
           "label": "libgit2/libgit2 커밋 668a941 발췌",
           "lang": "c",
           "code": "error = git_futils_rmdir_r(path, NULL, GIT_RMDIR_REMOVE_FILES);\n\n/* 폴더나 심볼릭 링크를 지웠다면 캐시를 비워 다시 lstat 하게 함 */\nif (!S_ISREG(st.st_mode))\n    checkout_mkdir_cache_clear(data);"
+        }
+      ]
+    },
+    "deepDive": null
+  },
+  {
+    "cve": "CVE-2026-154739",
+    "date": "2026-12-18",
+    "grade": "green",
+    "title": "SQLite FTS5, pgsz 65536이면 리프 크기가 16비트 필드에서 잘려 힙 버퍼 오버플로",
+    "product": "SQLite 3.55.0 이하 (FTS5 포함 빌드)",
+    "summary": "FTS5 페이지 크기를 최대치로 잡으면 리프가 65535바이트를 넘을 수 있는데, 길이를 u16으로 저장하면서 상위 비트가 잘려. 이후 읽기 쪽이 손상된 위치 목록을 해석하다 NEAR 질의에서 버퍼 끝을 넘어 써. SQL을 실행할 수 있어야 해서 일반 앱에서는 조건이 까다롭고, 정수 절단의 교과서로 볼 만해.",
+    "cvss": 8.5,
+    "kev": false,
+    "poc": false,
+    "tags": [
+      "sqlite",
+      "fts5",
+      "integer-truncation",
+      "heap-overflow",
+      "research",
+      "CWE-122"
+    ],
+    "links": [
+      {
+        "label": "sqlite/sqlite 커밋 2f98790",
+        "url": "https://github.com/sqlite/sqlite/commit/2f98790dd224128726c92a5771334d50fbab5f3a"
+      },
+      {
+        "label": "SQLite 포럼 보고",
+        "url": "https://sqlite.org/bugs/forumpost/9c774e7435"
+      },
+      {
+        "label": "VulnCheck 권고",
+        "url": "https://www.vulncheck.com/advisories/sqlite-through-3.55.0-heap-buffer-overflow-via-fts5-near-query"
+      },
+      {
+        "label": "NVD",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-154739"
+      },
+      {
+        "label": "CVE.org",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-154739"
+      }
+    ],
+    "history": [],
+    "detail": {
+      "rootCause": "설정 검증의 상한과 저장 형식의 상한이 안 맞았어. sqlite3Fts5ConfigSetValue()는 pgsz를 FTS5_MAX_PAGE_SIZE(64*1024, 즉 65536)까지 허용해. 그런데 fts5WriteFlushLeaf()는 리프 크기를 fts5PutU16(..., (u16)pPage->buf.n)으로 헤더에 적으니 65535가 한계야. 게다가 리프는 설정값보다 최대 14바이트(rowid varint 9 + 크기 varint 5) 커질 수 있어. 값이 감기면 헤더에는 아주 작은 크기가 적히고 읽는 쪽은 잘린 위치 목록을 받아. fts5ExprNearIsMatch()는 결과를 원본 버퍼 위에 덮어쓰면서 '새 목록은 옛 목록의 부분집합이니 안전하다'고 주석까지 달아 뒀는데, 끝이 잘린 varint 때문에 읽기가 버퍼 끝을 넘어가면 그 전제가 무너져 쓰기도 넘어가. 깨진 불변식이 둘인 셈이야. 길이는 필드에 들어간다, 출력은 입력보다 길지 않다.",
+      "trigger": "공격자가 SQL을 실행해 pgsz를 65536으로 둔 FTS5 테이블을 만들고 NEAR 질의를 할 수 있어야 해. 사용자 SQL을 받는 서비스나 샌드박스 안 SQL 엔진이 현실적인 표적이야.",
+      "exploitation": "이론상 가능. VulnCheck는 호스트 프로세스 코드 실행 가능성을 적었지만 공개 시연은 확인 못 했어. 같은 날 나온 CVE-2026-154740(fts5MergePrefixLists)은 조작된 DB 파일로도 닿아서 앱 입장에서는 그쪽이 더 현실적이야.",
+      "patch": "커밋 2f98790이 세 군데를 고쳤어. pgsz를 0xFFFF - FTS5_DATA_PADDING으로 낮춰 저장하고, 위치 목록 복사 뒤에 0 패딩 8바이트를 붙여 잘린 varint가 버퍼 밖을 읽지 않게 하고, 리프 크기 단언을 추가했어. 원인과 증상을 둘 다 막은 수정이야. 3.55.0 다음 릴리스 번호는 확인 못 했어. 신뢰 못 할 SQL을 받는다면 authorizer로 FTS5 설정 명령을 막는 게 임시책이야.",
+      "detection": "공개 지표 없음. 사용자 SQL을 로깅한다면 fts5 테이블의 pgsz 설정 변경, 특히 최대값을 봐. 운영 중인 앱에서 정상적으로 나올 일이 거의 없는 명령이야.",
+      "code": [
+        {
+          "kind": "vuln",
+          "label": "SQLite 3.55.0 ext/fts5 fts5_config.c, fts5_index.c 발췌",
+          "lang": "c",
+          "code": "#define FTS5_MAX_PAGE_SIZE (64*1024)\nif( pgsz<32 || pgsz>FTS5_MAX_PAGE_SIZE ){\n  bBadkey = 1;\n}else{\n  pConfig->pgsz = pgsz;            /* 65536 허용 */\n}\n/* fts5WriteFlushLeaf(): 65535를 넘으면 상위 비트가 잘림 */\nfts5PutU16(&pPage->buf.p[2], (u16)pPage->buf.n);"
+        },
+        {
+          "kind": "fix",
+          "label": "sqlite/sqlite 커밋 2f98790 발췌",
+          "lang": "c",
+          "code": "/* 여유분까지 더해도 16비트에 들어가게 상한을 낮춤 */\npConfig->pgsz = MIN(pgsz, (0xFFFF - FTS5_DATA_PADDING));\n/* 위치 목록 뒤에 0을 붙여 잘린 varint의 과다 읽기 차단 */\nif( 0==fts5BufferGrow(&rc, pBuf, pIter->nData+FTS5_DATA_ZERO_PADDING) ){\n  fts5BufferSet(&rc, pBuf, pIter->nData, pIter->pData);\n  memset(&pBuf->p[pBuf->n], 0, FTS5_DATA_ZERO_PADDING);\n}"
+        }
+      ]
+    },
+    "deepDive": null
+  },
+  {
+    "cve": "CVE-2026-154875",
+    "date": "2026-12-18",
+    "grade": "green",
+    "title": "Malwarebytes Shieldfall, 자체 보호를 COM Stop 메서드로 우회해 백신 서비스 중지 (PoC 공개)",
+    "product": "Malwarebytes for Windows 5.7.3.376 (소비자용)",
+    "summary": "관리자도 sc stop이나 프로세스 종료로는 못 멈추게 막아 둔 MBAMService를, 서비스가 직접 제공하는 COM Stop 메서드로는 멈출 수 있어. 드라이버 없이 되는 보안 제품 무력화라 BYOVD와 비교해 볼 만해. 이미 관리자 권한이 있어야 해서 green으로 뒀어.",
+    "cvss": 8.4,
+    "kev": false,
+    "poc": true,
+    "tags": [
+      "malwarebytes",
+      "antivirus",
+      "windows",
+      "self-protection-bypass",
+      "edr-evasion",
+      "com",
+      "CWE-693"
+    ],
+    "links": [
+      {
+        "label": "연구자 공개 문서 (PoC 포함)",
+        "url": "https://gist.github.com/JerryLinLinLin/813f9f04b11d0a1afcf1bb6621c9e4ee"
+      },
+      {
+        "label": "VulDB 460316",
+        "url": "https://vuldb.com/vuln/460316"
+      },
+      {
+        "label": "NVD",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-154875"
+      },
+      {
+        "label": "CVE.org",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-154875"
+      }
+    ],
+    "history": [],
+    "detail": {
+      "rootCause": "같은 동작(서비스 중지)에 이르는 길이 셋인데 정책이 두 군데에만 걸려 있던 문제야(CWE-693). 자체 보호는 서비스 제어 관리자 경로와 프로세스 핸들 경로를 막아서 관리자라도 sc stop이나 TerminateProcess가 안 통해. 반면 MBAMServiceController의 Stop은 호출 스레드가 관리자 토큰인지(ProcessUtils::IsThreadElevated)만 보고, 자체 보호 정책은 조회하지 않아. COM 활성화에 필요한 일회용 키도 서명된 도우미가 받은 걸 같은 사용자의 부모 프로세스가 가져다 쓸 수 있어서, 발급 때의 서명 검사(LicenseGenerator::IsValidProcess)가 사용 시점의 호출자를 보증하지 못해. 깨진 불변식은 '보호 정책은 동작에 걸려야지 특정 진입로에 걸리면 안 된다'야.",
+      "trigger": "로컬, 마지막 Stop 호출에 관리자 권한 상승 토큰 필요. 연구자 환경은 UAC 프롬프트 없이 상승되는 설정이었다고 밝혀 뒀어.",
+      "exploitation": "PoC 공개, 실제 악용 보고는 확인 못 했어. 재시작을 감시하다가 다시 멈추는 식으로 보호를 계속 꺼 둘 수 있다는 게 요지야. 커널 드라이버를 안 올리니 취약 드라이버 차단 목록이나 HVCI로는 안 걸려.",
+      "patch": "수정 버전 공개를 확인 못 했어. 방향은 COM Stop에도 서비스 제어 경로와 같은 자체 보호 정책을 적용하고, 활성화 키를 실제 호출자에 묶는 거야. 함께 공개된 SYSTEM 상승은 CVE-2026-154876으로 따로 기록했어.",
+      "detection": "시스템 로그의 서비스 제어 관리자 이벤트 7036에서 Malwarebytes 서비스가 짧은 간격으로 중지와 시작을 반복하는 것. 정상 종료처럼 보이기 때문에 비정상 종료 이벤트(7031, 7034)만 보면 놓칠 수 있어(추정). Sysmon 10에서 MbamBgNativeMsg.exe 메모리를 읽는 부모 프로세스, Sysmon 18에서 MBLG 파이프 접속도 같이 봐.",
+      "code": [
+        {
+          "kind": "vuln",
+          "label": "재구성, 실제 소스 아님 (연구자 문서 기반)",
+          "lang": "cpp",
+          "code": "HRESULT MBAMServiceController::Stop(bool isShuttingDown) {\n  if (!ProcessUtils::IsThreadElevated()) // 관리자 여부만 확인\n    return E_ACCESSDENIED;\n  return StopService();  // 자체 보호 설정은 보지 않음\n}"
+        },
+        {
+          "kind": "fix",
+          "label": "재구성, 실제 소스 아님 (수정 방향)",
+          "lang": "cpp",
+          "code": "HRESULT MBAMServiceController::Stop(bool isShuttingDown) {\n  // SCM, 프로세스 핸들 경로와 같은 정책 함수를 통과\n  if (!SelfProtection::AllowStop(GetComCallerIdentity()))\n    return E_ACCESSDENIED;\n  return StopService();\n}"
+        }
+      ]
+    },
+    "deepDive": null
+  },
+  {
+    "cve": "CVE-2026-154876",
+    "date": "2026-12-18",
+    "grade": "orange",
+    "title": "Malwarebytes TrustMirage, SYSTEM 서비스가 사용자 폴더의 업데이터를 실행하는 로컬 권한 상승 (미패치, PoC 공개)",
+    "product": "Malwarebytes for Windows 5.7.3.376 (소비자용)",
+    "summary": "MBAMService의 COM 인터페이스로 업데이터 폴더를 일반 사용자가 지정할 수 있어서, 서명된 정품 업데이터 옆에 둔 DLL이나 검증 뒤 바꿔치기한 EXE가 SYSTEM으로 실행돼. 연구자가 소스와 빌드된 PoC까지 공개했어. 문서에는 '벤더에 보고 안 함'이라고 적혀 있는데 VulDB는 벤더에 먼저 연락했지만 답이 없었다고 해서 서로 어긋나. 수정 버전은 확인 못 했어.",
+    "cvss": 7.3,
+    "kev": false,
+    "poc": true,
+    "tags": [
+      "malwarebytes",
+      "antivirus",
+      "windows",
+      "lpe",
+      "dll-sideloading",
+      "toctou",
+      "com",
+      "junction",
+      "school-pc",
+      "CWE-427",
+      "CWE-367"
+    ],
+    "links": [
+      {
+        "label": "연구자 공개 문서 (PoC 포함)",
+        "url": "https://gist.github.com/JerryLinLinLin/13f62505436649dfee2fbed96ef252c5"
+      },
+      {
+        "label": "VulDB 460317",
+        "url": "https://vuldb.com/vuln/460317"
+      },
+      {
+        "label": "NVD",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-154876"
+      },
+      {
+        "label": "CVE.org",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-154876"
+      }
+    ],
+    "history": [],
+    "detail": {
+      "rootCause": "문제가 세 겹이야. 첫째, COM 활성화 권한이 양도 가능한 열쇠에 달려 있어. 서비스는 서명된 도우미 프로세스에만 일회용 라이선스 키를 주는데, 같은 사용자의 부모 프로세스가 도우미 메모리에서 키를 읽어 자기가 쓸 수 있어. 확인한 주체와 사용하는 주체가 달라. 둘째, UpdateController의 Start가 호출자가 준 프로그램 폴더를 그대로 받아들여서, DoDbMaintenanceHook이 그 폴더의 mbupdatrV5.exe를 SYSTEM으로 띄워. EXE 서명은 검증하지만 옆에서 로드되는 version.dll까지 보증하지는 않아(CWE-427). 셋째, 서명 검증은 파일을 열어서 하고 실행은 같은 경로 문자열을 다시 풀어서 해. 그 사이 정션이 바뀌면 검증한 파일과 실행한 파일이 달라져(CWE-367). 깨진 불변식은 '특권 프로세스는 자기보다 낮은 권한이 쓸 수 있는 경로에서 코드를 고르지 않는다'야.",
+      "trigger": "로컬, 일반 권한(medium integrity) 사용자. 기본 설치된 5.7.3.376에서 MBAMService가 돌고 있으면 되고 피해자 조작은 필요 없어. 테스트 환경은 UAC로 걸러진 관리자 계정의 Windows 11이었어. VulDB는 경로 하나에 난도 높음을 매겼어.",
+      "exploitation": "PoC 공개(소스와 바이너리), 실제 악용 보고는 확인 못 했어. 결과는 대화형 SYSTEM 실행이야. DLL 경로는 경합 없이 안정적이고, 정션 경로는 oplock으로 검증 시점을 멈춰 경합 창을 넓히는 잘 알려진 기법이야. 백신이 깔린 PC에서 오히려 상승 경로가 생기는 경우라 공용 PC에서는 의미가 커.",
+      "patch": "수정 버전 공개를 확인 못 했어. 연구자가 제안한 방향은 업데이터를 관리자만 쓸 수 있는 설치 폴더로 고정하고, 호출자 신원으로 Start를 인가하고, 검증한 파일 객체와 실행할 파일 객체를 묶는 거야. 그때까지는 공용 PC에 이 제품이 꼭 필요한지부터 따져 보고, 자동 업데이트를 켜 두고 5.7.3.376보다 높은 버전이 나오는지 봐.",
+      "detection": "Sysmon 1: 부모가 MBAMService.exe인데 mbupdatrV5.exe의 경로가 C:\\Program Files\\Malwarebytes 밖인 것. Sysmon 7: mbupdatrV5.exe가 System32가 아닌 곳의 version.dll을 로드. ETW로는 Microsoft-Windows-Kernel-Process의 프로세스 시작(이벤트 1)과 이미지 로드(이벤트 5)에서 같은 조건을 걸면 돼. Sysmon 10에서 비특권 프로세스가 MbamBgNativeMsg.exe를 메모리 읽기 권한으로 여는 것도 앞 단계 신호야.",
+      "code": [
+        {
+          "kind": "vuln",
+          "label": "재구성, 실제 소스 아님 (연구자 문서 기반)",
+          "lang": "cpp",
+          "code": "// COM 호출자가 준 폴더를 그대로 사용\nstd::wstring exe = implFolderPath + L\"\\\\mbupdatrV5.exe\";\nif (VerifyFileEx(exe))                 // 1차 경로 해석: 정품 파일\n  CreateProcessW(exe.c_str(), ...);    // 2차 경로 해석: 바뀌었을 수 있음\n// 같은 폴더의 version.dll은 아무도 검증하지 않음"
+        },
+        {
+          "kind": "fix",
+          "label": "재구성, 실제 소스 아님 (수정 방향)",
+          "lang": "cpp",
+          "code": "if (!CallerIsTrusted(rpcContext)) return E_ACCESSDENIED; // 키가 아니라 호출자 확인\nstd::wstring exe = kInstallDir + L\"\\\\mbupdatrV5.exe\";   // 관리자 전용 폴더 고정\nHANDLE h = OpenNoReparse(exe, FILE_SHARE_READ); // 쓰기, 삭제 공유를 막고 유지\nif (VerifyHandle(h)) CreateProcessW(exe.c_str(), ...);\nCloseHandle(h);"
+        }
+      ]
+    },
+    "deepDive": null
+  },
+  {
+    "cve": "CVE-2026-155242",
+    "date": "2026-12-18",
+    "grade": "orange",
+    "title": "Chrome 159.0.8154.112, FileAPI UAF(Critical)로 샌드박스 밖 코드 실행, 이틀 새 두 번째 업데이트",
+    "product": "Google Chrome 159.0.8154.112 미만 (Edge 등 Chromium 기반 포함)",
+    "summary": "어제 기록한 159.0.8154.107에 이어 바로 나온 추가 패치야. CVE 16건 중 FileAPI UAF 하나가 Critical이고, 조작된 페이지 방문만으로 샌드박스 밖 코드 실행이 가능하다는 평가야. FileSystem과 Prerender UAF는 렌더러를 먼저 장악해야 하고, Browser UAF는 악성 확장 프로그램을 설치시켜야 해. 악용 표시는 레코드에 없어.",
+    "cvss": 9.6,
+    "kev": false,
+    "poc": false,
+    "tags": [
+      "chrome",
+      "browser",
+      "use-after-free",
+      "sandbox-escape",
+      "school-pc",
+      "CWE-416"
+    ],
+    "links": [
+      {
+        "label": "Chrome Releases 데스크톱 안정 채널",
+        "url": "https://chromereleases.googleblog.com/2026/12/stable-channel-update-for-desktop_01147941507.html"
+      },
+      {
+        "label": "Chromium 이슈 589815779 (비공개일 수 있음)",
+        "url": "https://issues.chromium.org/issues/589815779"
+      },
+      {
+        "label": "NVD",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-155242"
+      },
+      {
+        "label": "CVE.org",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-155242"
+      }
+    ],
+    "history": [],
+    "detail": {
+      "rootCause": "CWE-416. 공개된 건 'FileAPI의 UAF'라는 것과 Critical 등급뿐이고 이슈 상세는 비공개야. FileAPI는 Blob, File, FileReader처럼 렌더러가 잡은 참조를 브라우저 프로세스가 대신 관리하는 영역이야. 렌더러 선행 장악 조건 없이 '샌드박스 밖'으로 적힌 걸 보면 브라우저 프로세스 쪽 객체 수명 문제로 보여(추정). 같은 묶음의 FileSystem UAF(155248)는 설명에 렌더러 선행 장악이 명시돼 있어서 둘의 도달 경로가 달라. 어떤 객체가 어떤 순서로 해제되는지는 알려지지 않았어.",
+      "trigger": "원격, 조작된 HTML 페이지 방문. 추가 전제 조건은 레코드에 없어.",
+      "exploitation": "이론상 가능. 공개 PoC나 악용 보고는 확인 못 했어. 샌드박스 탈출용 버그를 따로 붙일 필요가 없는 종류라 한 건으로도 값어치가 커.",
+      "patch": "159.0.8154.112 이상. 어제 .107로 올렸어도 다시 올려야 해. 다운로드 후 브라우저를 재시작해야 적용돼. Edge, Whale 같은 Chromium 기반 브라우저가 이 수정을 반영했는지는 각 벤더 공지로 따로 확인해야 해(확인 못 했어).",
+      "detection": "공개 지표 없음. 학교 PC는 HKLM\\SOFTWARE\\Google\\Update 아래 버전 값이나 chrome.exe 파일 버전을 모아 .112 미만을 추려. 재시작을 안 한 구버전 프로세스가 남는 게 제일 흔한 구멍이야.",
+      "code": [
+        {
+          "kind": "vuln",
+          "label": "재구성, 실제 소스 아님 (브라우저 측 Blob 수명 버그 일반 패턴, 추정)",
+          "lang": "cpp",
+          "code": "// 비동기 읽기가 원시 포인터로 Blob 상태를 붙잡음\nBlobReader* reader = registry->GetReader(uuid);\nreader->ReadAsync(base::BindOnce(\n    [](BlobReader* r) { r->Finish(); }, reader));\nregistry->Remove(uuid); // 완료 전에 reader 해제 가능"
+        },
+        {
+          "kind": "fix",
+          "label": "재구성, 실제 소스 아님 (수정 방향)",
+          "lang": "cpp",
+          "code": "// 콜백을 객체 수명에 묶어 해제되면 실행되지 않게 함\nreader->ReadAsync(base::BindOnce(\n    &BlobReader::Finish, reader->weak_factory_.GetWeakPtr()));\nregistry->Remove(uuid); // 이후 콜백은 무효"
         }
       ]
     },
