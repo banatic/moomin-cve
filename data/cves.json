@@ -13471,6 +13471,71 @@
     "deepDive": null
   },
   {
+    "cve": "CVE-2026-142705",
+    "date": "2026-12-19",
+    "grade": "green",
+    "title": "Velociraptor 원격 filestore gRPC, 권한 목록이 OR로 해석돼 읽기 권한만으로 파일 쓰기와 삭제",
+    "product": "Rapid7 Velociraptor 0.77.4, 수정 0.77.5",
+    "summary": "0.77.4에 추가된 FSWriteBuffer, FSDelete gRPC 메서드가 권한 검사에 READ_RESULTS와 DATASTORE_ACCESS를 같이 넘겼는데, 검사 함수는 그 목록을 '둘 중 하나'로 해석해. 그래서 reader 역할 API 인증서만으로 서버 filestore의 파일을 쓰고 지울 수 있었어. 같은 패치 묶음의 CVE-2026-142704는 collect_client(org_id)가 공유 ACL 관리자의 기본 org를 바꾸고 되돌리지 않아 다른 org의 권한으로 검사되는 결함이야.",
+    "cvss": 8.7,
+    "kev": false,
+    "poc": false,
+    "tags": [
+      "velociraptor",
+      "dfir",
+      "edr",
+      "grpc",
+      "authorization",
+      "CWE-863",
+      "CWE-269"
+    ],
+    "links": [
+      {
+        "label": "Velociraptor 권고 CVE-2026-142705",
+        "url": "http://docs.velociraptor.app/announcements/advisories/cve-2026-142705"
+      },
+      {
+        "label": "Velocidex 커밋 fafeadf",
+        "url": "https://github.com/Velocidex/velociraptor/commit/fafeadfa6af530eb9d009d8a9e8198fcdf2383a2"
+      },
+      {
+        "label": "Velociraptor 권고 CVE-2026-142704",
+        "url": "http://docs.velociraptor.app/announcements/advisories/cve-2026-142704"
+      },
+      {
+        "label": "NVD",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-142705"
+      },
+      {
+        "label": "CVE.org",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-142705"
+      }
+    ],
+    "history": [],
+    "detail": {
+      "rootCause": "api/filestore.go의 FSWriteBuffer와 FSDelete는 checkDataStorePermissions(ctx, org, path, READ_RESULTS, DATASTORE_ACCESS)를 호출했어. 함수 시그니처의 alternative_permissions는 가변 인자로 받은 권한 중 하나만 있으면 통과시키는 의미라, 작성자는 '둘 다 필요'를 의도했겠지만 실제로는 '읽기 권한만 있어도 됨'이 됐어. API의 의미(OR)와 호출부의 기대(AND)가 어긋난 전형적인 인가 결함이야(CWE-863). 같은 커밋에서 경로 구성요소가 비었는지, datastore 타입 경로인지 검사도 각 핸들러에서 CheckDataStorePermissions 안으로 모았어.",
+      "code": [
+        {
+          "kind": "vuln",
+          "label": "Velocidex/velociraptor 커밋 fafeadf 이전 api/filestore.go 발췌",
+          "lang": "go",
+          "code": "// 쓰기 메서드인데 READ_RESULTS가 '대안 권한'으로 들어감\nconfig_obj, principal, err := checkDataStorePermissions(\n    ctx, in.OrgId, path_spec, acls.READ_RESULTS, acls.DATASTORE_ACCESS)\n// FSDelete도 동일\n    ctx, in.OrgId, filename, acls.DATASTORE_ACCESS, acls.READ_RESULTS)"
+        },
+        {
+          "kind": "fix",
+          "label": "Velocidex/velociraptor 커밋 fafeadf 발췌",
+          "lang": "go",
+          "code": "// 대안 권한 없이 DATASTORE_ACCESS만 요구\nconfig_obj, principal, err := CheckDataStorePermissions(ctx, in.OrgId, path_spec)\n// 공통 검사 안으로 경로 검증을 이동\nif len(filename.Components()) == 0 { return nil, \"\", utils.InvalidArgError }\nif filename.Type().IsDatastoreType() { return ..., \"Invalid path type\") }"
+        }
+      ],
+      "trigger": "원격, 인증 필요. Velociraptor 서버의 gRPC API에 접속할 수 있는 reader 역할(READ_RESULTS) 인증서나 계정이 있어야 해. 0.77.4에서만 해당(이 메서드가 그 버전에 추가됨).",
+      "exploitation": "이론상 가능(공개 PoC 확인 못 함). filestore에는 수집 결과, 업로드된 아티팩트 파일, 도구 바이너리가 있어. 읽기 전용 분석가 계정이 이를 덮어쓰거나 지우면 증거 변조나, 서버가 클라이언트에 배포하는 도구 파일을 바꿔치기해 엔드포인트 실행으로 이어지는 시나리오가 가능해(추정, 도구 무결성 검사 여부에 따라 다름).",
+      "patch": "0.77.5(커밋 fafeadf)에서 FSWriteBuffer, FSDelete가 대안 권한 없이 CheckDataStorePermissions를 불러 DATASTORE_ACCESS를 요구하고, 빈 경로와 datastore 타입 경로 거부를 공통 함수로 옮겼어. ACL 테스트(TestACLS)도 추가됐어. 142704는 SwitchDefaultOrg 문제로 같은 0.77.5에서 수정됐다고 권고에 나와.",
+      "detection": "Velociraptor 서버 감사 로그에서 reader 역할 주체의 FSWriteBuffer, FSDelete 호출, filestore 디렉터리 파일의 예상 밖 수정 시간, tools 디렉터리 해시 변경을 봐."
+    },
+    "deepDive": null
+  },
+  {
     "cve": "CVE-2026-142748",
     "date": "2026-12-10",
     "grade": "red",
@@ -13667,7 +13732,7 @@
     "summary": "V8 JSON 파서가 문법 오류로 일찍 빠져나갈 때 단계별 HandleScope를 순서대로 정리하지 않아, 아직 쓰는 핸들 블록이 해제돼. 예외를 잡아도 프로세스는 이미 메모리가 깨진 상태로 계속 돌아. JSON 본문을 받는 26.x 서버면 로그인 전 요청 하나로 닿는 위치라 9.8이고, 코드 실행은 프로젝트에 시연됐다고 해.",
     "cvss": 9.8,
     "kev": false,
-    "poc": false,
+    "poc": true,
     "tags": [
       "nodejs",
       "v8",
@@ -13706,9 +13771,18 @@
       {
         "label": "CVE.org",
         "url": "https://www.cve.org/CVERecord?id=CVE-2026-143945"
+      },
+      {
+        "label": "공개 재현 저장소 badrelhouari/cve-2026-143945",
+        "url": "https://github.com/badrelhouari/cve-2026-143945"
       }
     ],
-    "history": [],
+    "history": [
+      {
+        "date": "2026-12-19",
+        "note": "공개 재현 저장소(badrelhouari/cve-2026-143945)가 CVE 레코드 참조에 추가됨. README는 26.15.0에서 잡힌 SyntaxError 뒤 문자열 재사용 시 타입 혼동과 크래시(DoS)까지 재현했다고 설명하고, 26.15.1과 22.x는 깨끗하다고 함. poc를 true로 변경, 등급은 orange 유지."
+      }
+    ],
     "detail": {
       "rootCause": "JsonParser::ParseJsonValue()는 재귀 대신 JsonContinuation 스택(std::vector cont_stack)으로 중첩을 처리하고, continuation마다 HandleScope를 하나씩 들고 있어. HandleScope는 만든 순서의 역순(LIFO)으로 닫혀야 해. 닫힐 때 핸들 블록의 next와 limit를 이전 값으로 되돌리고 남는 확장 블록을 해제하는 구조라서야. 예기치 못한 토큰을 만난 case에는 cont_stack을 뒤에서부터 비우는 코드가 있었는데, EXPECT_RETURN_ON_ERROR 매크로로 빠지는 경로(따옴표 빠진 속성 이름, 쉼표나 닫는 괄호 누락)에는 없었어. 그 경로에서는 지역 변수 cont와 벡터의 소멸자에 정리를 맡기는데, 이 파괴 순서는 LIFO를 보장하지 않아. 그래서 바깥 스코프가 아직 쓰는 핸들 블록이 해제되고 나중에 재사용돼(CWE-416). C++에서 '소멸자가 알아서 정리한다'가 컨테이너 원소의 파괴 순서까지 약속하지는 않는다는 사례야.",
       "trigger": "원격, 무인증. 공격자가 준 문자열이 JSON.parse()나 프레임워크의 JSON 본문 파서에 들어가면 돼. 깊게 중첩되고 문법이 깨진 문서여야 하고 설정 조건은 없어. 24, 22, 20은 해당 없음.",
@@ -15140,6 +15214,140 @@
     "deepDive": null
   },
   {
+    "cve": "CVE-2026-146868",
+    "date": "2026-12-19",
+    "grade": "red",
+    "title": "Mitel MiCollab, MiVB SVI 클라이언트 서비스 임의 파일 업로드로 웹 셸 (실제 악용)",
+    "product": "Mitel MiCollab 10.3 (10.3.0.18) 이하, MiVoice Business Solution Virtual Instance 2.1 (2.1.0.9) 이하",
+    "summary": "MiCollab Client Service가 업로드 파일 내용을 검증하지 않아, 인증된 사용자가 실행 가능한 파일을 올려 웹 서버 권한으로 코드를 실행할 수 있어. CVSS 9.9이고 Mitel이 12월 실제 악용을 확인했어. MiVB SVI도 같이 영향을 받아.",
+    "cvss": 9.9,
+    "kev": false,
+    "poc": false,
+    "tags": [
+      "mitel",
+      "micollab",
+      "mivoice",
+      "file-upload",
+      "webshell",
+      "in-the-wild",
+      "CWE-434"
+    ],
+    "links": [
+      {
+        "label": "Mitel MISA-2026-0015",
+        "url": "https://www.mitel.com/support/security-advisories/mitel-product-security-advisory-misa-2026-0015"
+      },
+      {
+        "label": "TLDR, CVE-2026-146868 악용",
+        "url": "https://tldrdailynews.com/news/cybersecurity/cybersecurity/mitel-micollab-flaw-cve-2026-146868-exploited-in-wild-grzylhqiqo"
+      },
+      {
+        "label": "SecurityOnline",
+        "url": "https://securityonline.info/mitel-micollab-mivb-svi-zero-day-exploited/"
+      },
+      {
+        "label": "NVD",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-146868"
+      },
+      {
+        "label": "CVE.org",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-146868"
+      }
+    ],
+    "history": [],
+    "detail": {
+      "rootCause": "MiCollab Client Service의 업로드 처리기가 확장자나 MIME, 내용을 충분히 검증하지 않고 사용자가 지정한 파일을 웹 서버가 실행할 수 있는 위치에 저장해(CWE-434). 깨진 불변식은 '사용자 업로드는 데이터로만 저장되고 실행 경로에 놓이지 않는다'야. 업로드 엔드포인트와 저장 경로는 공개되지 않았어. CVSS 범위 변경(S:C)이 붙은 걸 보면 웹 서버를 넘어 연동 시스템까지 영향이 간다고 본 것 같아(추정).",
+      "code": [
+        {
+          "kind": "vuln",
+          "label": "재구성, 실제 소스 아님 (추정)",
+          "lang": "java",
+          "code": "// 파일 이름과 내용을 그대로 신뢰\nString name = part.getSubmittedFileName();\nPath dst = webRoot.resolve(\"uploads\").resolve(name);  // 실행 가능한 웹 루트 아래\nFiles.copy(part.getInputStream(), dst);"
+        },
+        {
+          "kind": "fix",
+          "label": "재구성, 실제 소스 아님 (추정)",
+          "lang": "java",
+          "code": "if (!ALLOWED.contains(sniffType(part))) throw new BadRequest();  // 내용 기반 허용 목록\nString id = UUID.randomUUID().toString();       // 서버가 이름을 정함\nPath dst = dataDir.resolve(id);                  // 웹 루트 밖, 실행 불가 위치\nFiles.copy(part.getInputStream(), dst);"
+        }
+      ],
+      "trigger": "원격, 인증 필요(낮은 권한, PR:L). 다만 같은 권고에서 하드코딩 계정(CVE-2026-146879) 같은 인증 우회 성격의 결함도 악용됐다고 밝혀져, 실제 장벽은 낮을 수 있어(추정).",
+      "exploitation": "실제 악용됨(Mitel 확인, CVE 레코드 명시). 업로드한 스크립트가 웹 서버 컨텍스트로 실행돼 설정, 통화 관련 데이터 접근과 서비스 방해로 이어져. 공격 주체와 캠페인 규모는 확인 못 했어.",
+      "patch": "MiCollab 10.3 HF1 (10.3.0.105), MiVB SVI R2.1.0.9-6 이상이 비영향으로 표기돼 있어. 패치 세부 diff는 비공개야. 외부 노출 차단과 웹 루트 무결성 점검을 같이 해.",
+      "detection": "웹 루트나 업로드 디렉터리에 최근 생성된 스크립트 파일(.jsp, .php 등), 웹 서버 프로세스의 비정상 자식 프로세스, 업로드 엔드포인트로의 대용량 POST 직후 해당 파일로의 GET 요청 패턴을 봐. 공개 IOC는 확인 못 했어."
+    },
+    "deepDive": null
+  },
+  {
+    "cve": "CVE-2026-146888",
+    "date": "2026-12-19",
+    "grade": "red",
+    "title": "Mitel MiCollab AWV 회의 기능, 회의 ID만 알면 무인증 명령 주입 (실제 악용)",
+    "product": "Mitel MiCollab 10.3 (10.3.0.18) 이하, 수정 10.3 HF1 (10.3.0.105)",
+    "summary": "MiCollab의 오디오, 웹, 비디오 회의(AWV) 컴포넌트가 요청 파라미터를 제대로 거르지 않고 시스템 명령에 넘겨, 진행 중인 회의 식별자를 아는 무인증 공격자가 OS 명령을 실행할 수 있어. Mitel이 MISA-2026-0015에서 12월 실제 악용을 확인한 8건 중 핵심이야. 같은 권고의 하드코딩 서비스 계정(CVE-2026-146879)으로 회의를 만들 수 있다는 점에서 회의 ID 전제가 생각보다 쉽게 풀릴 수 있어(추정). CISA KEV에는 아직 없어.",
+    "cvss": 9.0,
+    "kev": false,
+    "poc": false,
+    "tags": [
+      "mitel",
+      "micollab",
+      "command-injection",
+      "unauthenticated",
+      "in-the-wild",
+      "voip",
+      "CWE-78"
+    ],
+    "links": [
+      {
+        "label": "Mitel MISA-2026-0015",
+        "url": "https://www.mitel.com/support/security-advisories/mitel-product-security-advisory-misa-2026-0015"
+      },
+      {
+        "label": "SecurityOnline, MiCollab MiVB SVI 제로데이 악용",
+        "url": "https://securityonline.info/mitel-micollab-mivb-svi-zero-day-exploited/"
+      },
+      {
+        "label": "Threadlinqs, 8건 악용 정리",
+        "url": "https://intel.threadlinqs.com/threat/TL-2026-8805"
+      },
+      {
+        "label": "Loginsoft, 하드닝 스크립트 정리",
+        "url": "https://dev.to/loginsoft/mitel-micollab-is-being-exploited-again-and-the-latest-release-has-no-patch-yet-heres-the-attack-55dn"
+      },
+      {
+        "label": "NVD",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-146888"
+      },
+      {
+        "label": "CVE.org",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-146888"
+      }
+    ],
+    "history": [],
+    "detail": {
+      "rootCause": "AWV 회의 컴포넌트의 어떤 요청 처리 경로가 클라이언트가 보낸 파라미터를 셸 명령 문자열에 그대로 이어 붙여 실행해(CWE-78). 그 경로의 인증은 '활성 회의 식별자를 안다'는 사실만으로 대신되고 있어서, 회의 ID가 사실상 비밀번호 역할을 하는데 그 비밀은 회의 참가 링크 등에 노출되는 값이야. 깨진 불변식은 '외부 입력은 명령 인자 경계를 넘지 못한다'와 '시스템 명령에 닿는 기능은 인증된 관리자만 부른다' 두 가지야. 취약한 엔드포인트, 파라미터 이름, 호출 함수는 Mitel이 공개하지 않았어.",
+      "code": [
+        {
+          "kind": "vuln",
+          "label": "재구성, 실제 소스 아님 (추정)",
+          "lang": "php",
+          "code": "// 회의 ID만 맞으면 통과하는 경로\nif (!conference_is_active($_GET['confId'])) die();\n// 사용자 값이 셸 문자열에 그대로 들어감\n$cmd = \"/usr/awv/bin/tool \" . $_GET['opt'];\nshell_exec($cmd);   // 메타문자가 명령 경계를 넘음"
+        },
+        {
+          "kind": "fix",
+          "label": "재구성, 실제 소스 아님 (추정)",
+          "lang": "php",
+          "code": "require_admin_session();                 // 회의 ID를 인증 수단으로 쓰지 않음\nif (!preg_match('/^[a-z0-9_]{1,32}$/', $opt)) die();  // 허용 목록\n// 셸을 거치지 않고 인자 배열로 실행\nproc_open(['/usr/awv/bin/tool', $opt], $desc, $pipes);"
+        }
+      ],
+      "trigger": "원격, 무인증. 공격자가 활성 회의 식별자를 알아야 해(공격 복잡도가 붙어 CVSS 9.0). MiCollab AWV가 인터넷에 노출된 구성, 특히 MiCollab이 원격 근무용으로 외부에 열려 있는 환경이 대상이야.",
+      "exploitation": "실제 악용됨(Mitel이 2026년 12월 악용 확인, CVE 레코드에 명시). 명령은 시스템 컨텍스트에서 실행돼 MiCollab 서버 장악으로 이어져. Mitel은 같은 권고에서 AWV 하드코딩 서비스 계정(CVE-2026-146879, 회의 생성 가능), 웹 서버 설정 결함으로 미리 심어둔 콘텐츠 실행(CVE-2026-155111), NPM 설정 파일 검증 부재 로컬 상승(CVE-2026-155117) 등도 악용됐다고 밝혔어. 실제 공격에서 이들이 하나의 체인으로 쓰였는지는 확인 못 했어.",
+      "patch": "CVE 레코드 기준 MiCollab 10.3 HF1 (10.3.0.105) 미만이 영향이야. 일부 보도는 권고 초기에 정식 패치 없이 하드닝 스크립트만 제공됐다고 하는데, 현재 HF1 배포 상태와 스크립트 내용은 직접 확인 못 했어. 임시로 AWV 웹 인터페이스의 외부 노출을 막는 게 우선이야.",
+      "detection": "MiCollab 웹 서버 접근 로그에서 회의 관련 엔드포인트로 들어온 비정상 파라미터(셸 메타문자, 인코딩된 개행), 웹 서버 프로세스 아래에서 sh, bash, curl, wget이 자식으로 뜨는 프로세스 트리, 웹 루트의 새 파일을 봐. 벤더가 공개한 IOC 목록은 확인 못 했어."
+    },
+    "deepDive": null
+  },
+  {
     "cve": "CVE-2026-146958",
     "date": "2026-12-16",
     "grade": "green",
@@ -16084,6 +16292,74 @@
     "deepDive": null
   },
   {
+    "cve": "CVE-2026-151236",
+    "date": "2026-12-19",
+    "grade": "green",
+    "title": "Samba libtalloc _talloc_realloc_array, 원소 수를 32비트로 잘라 크기 검사 우회 후 힙 오버플로",
+    "product": "Samba talloc 2.6.0 미만 (Samba, SSSD 등 talloc 사용 프로그램)",
+    "summary": "_talloc_realloc_array()가 64비트 원소 수를 크기 상한 검사 전에 32비트 변수에 담아서, 4G를 넘는 값은 하위 32비트만 남아 작은 값으로 검사를 통과해. 호출자는 원래 큰 수만큼 쓰니까 짧은 버퍼 뒤로 쓰기가 넘어가. 공개 설명은 크래시(DoS)까지만 언급하고, 네트워크 값이 이 함수로 바로 들어가는 실제 호출 경로가 있는지는 밝히지 않았어.",
+    "cvss": 8.1,
+    "kev": false,
+    "poc": false,
+    "tags": [
+      "samba",
+      "talloc",
+      "integer-truncation",
+      "heap-overflow",
+      "linux",
+      "CWE-197"
+    ],
+    "links": [
+      {
+        "label": "Samba 보안 공지",
+        "url": "https://www.samba.org/samba/security/CVE-2026-151236.html"
+      },
+      {
+        "label": "Samba Bugzilla 16520",
+        "url": "https://bugzilla.samba.org/show_bug.cgi?id=16520"
+      },
+      {
+        "label": "Red Hat CVE 페이지",
+        "url": "https://access.redhat.com/security/cve/CVE-2026-151236"
+      },
+      {
+        "label": "Red Hat Bugzilla 2600773",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=2600773"
+      },
+      {
+        "label": "NVD",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-151236"
+      },
+      {
+        "label": "CVE.org",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-151236"
+      }
+    ],
+    "history": [],
+    "detail": {
+      "rootCause": "talloc.c의 배열 재할당 함수 _talloc_realloc_array(ctx, ptr, el_size, count, name)는 count가 MAX_TALLOC_SIZE / el_size를 넘는지 검사해 곱셈 오버플로를 막아. 그런데 CVE 설명에 따르면 count가 검사 전에 32비트 값으로 저장돼, 64비트 시스템에서 4G 이상의 count는 하위 32비트만 남은 작은 수로 검사돼. 검사와 할당은 잘린 값으로, 호출자의 쓰기는 원래 값으로 이뤄져 크기 계약이 깨져(CWE-197 수치 절단, 결과적으로 힙 버퍼 오버플로). 정확한 변수와 수정 diff는 직접 확인 못 했어.",
+      "code": [
+        {
+          "kind": "vuln",
+          "label": "재구성, 실제 소스 아님 (CVE 설명 기반)",
+          "lang": "c",
+          "code": "void *_talloc_realloc_array(const void *ctx, void *ptr, size_t el_size,\n                            size_t count, const char *name)\n{\n    unsigned n = count;            /* 64비트 count가 32비트로 잘림 */\n    if (n >= MAX_TALLOC_SIZE / el_size) return NULL;  /* 잘린 값으로 검사 */\n    return _talloc_realloc(ctx, ptr, el_size * n, name);  /* 작은 버퍼 */\n}"
+        },
+        {
+          "kind": "fix",
+          "label": "재구성, 실제 소스 아님 (수정 방향)",
+          "lang": "c",
+          "code": "    /* 원래 폭 그대로 상한 검사 */\n    if (count >= MAX_TALLOC_SIZE / el_size) return NULL;\n    return _talloc_realloc(ctx, ptr, el_size * count, name);"
+        }
+      ],
+      "trigger": "원격 또는 로컬, 호출 프로그램에 따라 달라. 네트워크에서 받은 원소 수를 이 함수에 그대로 넘기는 talloc 사용 프로그램이 있어야 해. 64비트 시스템에서만 의미가 있어.",
+      "exploitation": "이론상 가능(공개 PoC 확인 못 함). 공개 설명은 프로세스 크래시와 재시작 전까지의 서비스 중단만 언급해. 실제로 4G 이상 원소 수를 받아들이는 호출 경로가 Samba 안에 있는지는 공개되지 않았어. 힙 쓰기 오버플로라 원리상 더 나아갈 여지는 있지만 확인된 바 없어.",
+      "patch": "talloc 2.6.0에서 수정. 배포판들은 libtalloc 패키지 업데이트로 받게 돼 있어. Samba 자체 패치 diff는 직접 확인 못 했어.",
+      "detection": "smbd, winbindd, sssd 등 talloc 사용 프로세스의 SIGSEGV, SIGABRT 크래시와 코어 덤프, systemd 재시작 로그를 봐. 특정 IOC는 없어."
+    },
+    "deepDive": null
+  },
+  {
     "cve": "CVE-2026-151754",
     "date": "2026-12-17",
     "grade": "red",
@@ -16676,6 +16952,62 @@
     "deepDive": null
   },
   {
+    "cve": "CVE-2026-155121",
+    "date": "2026-12-19",
+    "grade": "orange",
+    "title": "Mitel MiCollab NuPoint 메시징, 사용자와 메일박스 관리 파라미터 무인증 명령 주입 (CVSS 10)",
+    "product": "Mitel MiCollab 10.3 (10.3.0.18) 이하, 수정 10.3 HF1 (10.3.0.105)",
+    "summary": "MiCollab의 NuPoint Unified Messaging(NPM) 컴포넌트가 사용자, 메일박스 관리 기능의 파라미터를 거르지 않아 무인증 원격 명령 실행이 돼. 같은 권고의 CVE-2026-155120(CVSS 10), CVE-2026-155119(사용자 디렉터리 검색, 9.8)도 같은 패턴이야. 이 세 건은 CVE 레코드상 악용 표기가 없어서 주의 등급으로 뒀어.",
+    "cvss": 10.0,
+    "kev": false,
+    "poc": false,
+    "tags": [
+      "mitel",
+      "micollab",
+      "nupoint",
+      "command-injection",
+      "unauthenticated",
+      "CWE-78"
+    ],
+    "links": [
+      {
+        "label": "Mitel MISA-2026-0015",
+        "url": "https://www.mitel.com/support/security-advisories/mitel-product-security-advisory-misa-2026-0015"
+      },
+      {
+        "label": "NVD",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-155121"
+      },
+      {
+        "label": "CVE.org",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-155121"
+      }
+    ],
+    "history": [],
+    "detail": {
+      "rootCause": "NPM 컴포넌트의 사용자, 메일박스 관리 함수(155121), 다른 처리 경로(155120), 사용자 디렉터리 검색 함수(155119)가 각각 요청 파라미터를 셸 명령에 넣기 전에 정화하지 않아(CWE-78). 동시에 이 관리 기능들이 인증 없이 도달 가능하다는 게 더 큰 설계 결함이야. 관리 기능에 대한 인증 누락과 명령 경계 붕괴가 겹친 구조고, 함수 이름이나 엔드포인트는 공개되지 않았어.",
+      "code": [
+        {
+          "kind": "vuln",
+          "label": "재구성, 실제 소스 아님 (추정)",
+          "lang": "perl",
+          "code": "# 인증 확인 없이 관리 동작 수행\nmy $mbox = param('mailbox');\n# 문자열 하나로 셸에 넘김, 메타문자 해석됨\nsystem(\"/opt/npm/bin/mboxctl --add $mbox\");"
+        },
+        {
+          "kind": "fix",
+          "label": "재구성, 실제 소스 아님 (추정)",
+          "lang": "perl",
+          "code": "require_admin_session() or deny();          # 관리 기능은 인증 필수\n$mbox =~ /^\\d{1,10}$/ or deny();            # 형식 허용 목록\nsystem('/opt/npm/bin/mboxctl', '--add', $mbox);  # 리스트 형식, 셸 미경유"
+        }
+      ],
+      "trigger": "원격, 무인증(155121, 155120은 CVSS 10.0, 범위 변경). NPM 웹 인터페이스에 네트워크로 닿기만 하면 돼.",
+      "exploitation": "이론상 가능(공개 PoC 확인 못 함, 악용 표기 없음). 하지만 같은 제품의 다른 결함 8건이 이미 악용 중이고 공격자가 이 제품을 들여다보고 있다는 뜻이라, 실제로는 red에 가깝게 다루는 게 맞아.",
+      "patch": "MiCollab 10.3 HF1 (10.3.0.105) 미만이 영향이야. 구체적인 수정 내용은 비공개. 외부에서 NPM 관리 인터페이스 접근을 막아.",
+      "detection": "NPM 관련 웹 요청 로그의 셸 메타문자, 메시징 서비스 프로세스 아래의 셸과 네트워크 도구 실행을 봐. 공개 IOC는 없어."
+    },
+    "deepDive": null
+  },
+  {
     "cve": "CVE-2026-155242",
     "date": "2026-12-18",
     "grade": "orange",
@@ -16732,6 +17064,136 @@
           "code": "// 콜백을 객체 수명에 묶어 해제되면 실행되지 않게 함\nreader->ReadAsync(base::BindOnce(\n    &BlobReader::Finish, reader->weak_factory_.GetWeakPtr()));\nregistry->Remove(uuid); // 이후 콜백은 무효"
         }
       ]
+    },
+    "deepDive": null
+  },
+  {
+    "cve": "CVE-2026-155918",
+    "date": "2026-12-19",
+    "grade": "green",
+    "title": "sudo SSSD 백엔드, cn=defaults 조회 실패를 무시해 사이트 Defaults가 빠진 채 root로 실행",
+    "product": "sudo 1.8.6 ~ 1.9.17p2 (SSSD sudo 백엔드 사용 시)",
+    "summary": "sudo_sss_getdefs()가 SSSD의 전역 Defaults 조회가 실패해도 '설정 안 됐나 보다' 하고 성공으로 처리했어. SSSD sudo 규칙이 있는 사용자가 cgroup v2 freezer로 자기 sudo 프로세스를 얼려 sssd_sudo 연결이 끊기게 하면, runas_default 같은 사이트 Defaults가 적용되지 않아 명령이 root로 돌아가. fail-open 패턴의 교과서 같은 사례고 실제 패치 diff가 깔끔해.",
+    "cvss": 7.0,
+    "kev": false,
+    "poc": false,
+    "tags": [
+      "sudo",
+      "sssd",
+      "linux",
+      "lpe",
+      "fail-open",
+      "cgroup",
+      "CWE-636"
+    ],
+    "links": [
+      {
+        "label": "VulnCheck 권고",
+        "url": "https://www.vulncheck.com/advisories/sudo-1.8.6-through-1.9-17p2-privilege-escalation-via-sssd-defaults-query-failure"
+      },
+      {
+        "label": "sudo 커밋 202323b",
+        "url": "https://github.com/sudo-project/sudo/commit/202323bcec3d0b150a24e0f50873ffc98e55ee74"
+      },
+      {
+        "label": "sudo 커밋 f18a2a7",
+        "url": "https://github.com/sudo-project/sudo/commit/f18a2a7479d03cb101b9850ac7cec35c42ac3a3b"
+      },
+      {
+        "label": "NVD",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-155918"
+      },
+      {
+        "label": "CVE.org",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-155918"
+      }
+    ],
+    "history": [],
+    "detail": {
+      "rootCause": "plugins/sudoers/sssd.c의 sudo_sss_getdefs()는 SSSD의 fn_send_recv_defaults로 cn=defaults 규칙을 가져오는데, ENOMEM 외의 모든 오류를 'SSSD가 sudo용으로 설정 안 됐다'로 간주해 0(성공)을 반환했어. 게다가 sudoers.c의 sudoers_init()은 getdefs()가 -1을 줘도 경고만 찍고 계속 진행했어. 그래서 조회가 도중에 끊기면 사이트 Defaults(runas_default 등) 없이 컴파일 기본값으로 정책이 평가돼. 깨진 불변식은 '정책 일부를 못 읽으면 결정을 내리지 않는다'야(CWE-636, Not Failing Securely).",
+      "code": [
+        {
+          "kind": "vuln",
+          "label": "sudo-project/sudo 커밋 202323b 이전 sssd.c 발췌",
+          "lang": "c",
+          "code": "default:\n    /*\n     * Unable to connect to the sudo SSSD connector.\n     * SSSD may not be configured for sudo, treat as non-fatal.\n     */\n    debug_return_int(0);   /* 모든 오류가 '성공'으로 처리됨 */"
+        },
+        {
+          "kind": "fix",
+          "label": "sudo-project/sudo 커밋 202323b, f18a2a7 발췌",
+          "lang": "c",
+          "code": "if (rc == ENOENT || rc == ECONNREFUSED) {\n    debug_return_int(0);   /* 정말 미설정인 경우만 무시 */\n}\ndebug_return_int(-1);      /* 그 밖의 통신 오류는 실패 */\n/* sudoers.c: getdefs() 실패는 이제 치명적 */\nif (nss->getdefs(&sudoers_ctx, nss) == -1) { log_warningx(...); goto cleanup; }"
+        }
+      ],
+      "trigger": "로컬. 사용자가 이미 SSSD로 배포된 sudo 규칙을 가지고 있어야 하고, 사이트가 Defaults로 runas_default를 root가 아닌 계정으로 바꾸는 식의 제한에 의존하는 구성이어야 의미가 있어. 사용자가 자기 프로세스를 cgroup v2 freezer에 넣을 수 있어야 해(systemd 사용자 위임 등).",
+      "exploitation": "이론상 가능(공개 PoC 확인 못 함). sudo가 Defaults 조회 중에 멈춰 있는 동안 sssd_sudo가 응답 타임아웃으로 연결을 끊고, 프로세스가 풀리면 조회 실패가 성공으로 처리돼 Defaults가 빠진 채 진행돼. 결과적으로 사이트가 막아둔 실행 대상(root)으로 명령이 실행돼. LDAP 백엔드도 같은 getdefs 처리 구조라 커밋 f18a2a7이 같이 막았어.",
+      "patch": "커밋 202323b는 sudo_sss_getdefs()가 ENOENT, ECONNREFUSED만 비치명으로 보고 나머지는 -1을 반환하게 했어. 커밋 f18a2a7은 sudoers_init()과 sudoers_reinit_defaults()에서 getdefs() 실패를 치명 오류로 바꿔 LDAP, SSSD 공통으로 막았어(Defaults 항목 파싱 오류는 여전히 비치명). 수정 릴리스 번호는 확인 못 했어(1.9.17p2 이후). 배포판 패키지 업데이트를 기다리면서 runas_default 같은 제한을 Defaults 대신 규칙의 Runas 지정으로 표현하는 게 완화책이야.",
+      "detection": "sudo 로그(auth.log, journal)의 'unable to get defaults from sss' 경고, sssd_sudo 로그의 클라이언트 타임아웃, 사용자 세션의 cgroup.freeze 쓰기 직후의 sudo 실행을 상관 분석해. auditd로 cgroup freeze 파일 쓰기를 감시할 수 있어."
+    },
+    "deepDive": null
+  },
+  {
+    "cve": "CVE-2026-155920",
+    "date": "2026-12-19",
+    "grade": "orange",
+    "title": "llama.cpp ggml-rpc-server, nb[0]이 0인 양자화 텐서로 버퍼 경계 검사 우회 메모리 읽기 쓰기",
+    "product": "llama.cpp b12658 ~ b13467 (ggml-rpc-server)",
+    "summary": "rpc-server의 deserialize_tensor()가 텐서 크기를 stride(nb)로 계산하는데, 첫 차원 stride nb[0]을 0으로 주면 계산된 바이트 수가 실제 접근 범위보다 훨씬 작아져 경계 검사를 통과해. 그 텐서를 GGML_OP_DUP 같은 연산에 넣으면 서버 프로세스 메모리를 읽고 쓸 수 있어. 무인증 원격(CVSS 9.8)이지만 rpc-server를 네트워크에 띄운 경우에만 해당해.",
+    "cvss": 9.8,
+    "kev": false,
+    "poc": false,
+    "tags": [
+      "llama.cpp",
+      "ggml",
+      "rpc",
+      "out-of-bounds",
+      "memory-corruption",
+      "ai-infra",
+      "CWE-1284"
+    ],
+    "links": [
+      {
+        "label": "llama.cpp PR 35110 (수정)",
+        "url": "https://github.com/ggml-org/llama.cpp/pull/35110"
+      },
+      {
+        "label": "VulnCheck 권고",
+        "url": "https://www.vulncheck.com/advisories/llama-cpp-b12658-through-b13467-out-of-bounds-read-write-via-ggml-rpc-zero-stride-tensor"
+      },
+      {
+        "label": "llama.cpp PR 34105",
+        "url": "https://github.com/ggml-org/llama.cpp/pull/34105"
+      },
+      {
+        "label": "NVD",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-155920"
+      },
+      {
+        "label": "CVE.org",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-155920"
+      }
+    ],
+    "history": [],
+    "detail": {
+      "rootCause": "ggml-rpc 서버는 클라이언트가 보낸 rpc_tensor를 deserialize_tensor()에서 ggml_tensor로 복원하고, rpc_tensor_nbytes()로 계산한 nbytes가 버퍼 안에 있는지 rpc_in_buffer()로 확인해. 그런데 nbytes는 ne(원소 수)와 nb(바이트 stride)로 계산되고 nb[0] 자체가 요소 크기 이상인지는 확인하지 않았어. nb[0]=0인 Q8_0 텐서면 nbytes가 작게 나와 검사를 통과하는데, 실제 연산 커널은 요소 크기만큼 진행하며 접근해서 검증된 범위를 벗어나. 또 rpc_check_view()는 nbytes가 0인 뷰를 무조건 통과시켰어. 깨진 불변식은 '경계 검사에 쓴 크기와 커널이 실제로 접근하는 크기가 같다'야(CWE-1284, 수량 검증 부적절).",
+      "code": [
+        {
+          "kind": "vuln",
+          "label": "ggml-org/llama.cpp PR 35110 커밋 ce6625a 이전 코드 발췌",
+          "lang": "cpp",
+          "code": "// nb[0]이 타입 크기보다 작은지 확인 없이 nbytes 계산\nif (!rpc_tensor_nbytes(*tensor, nbytes)) { ... }\nggml_backend_buffer_t buffer = find_buffer(tensor->buffer);\n// nbytes가 0이면 경계 검사 자체를 건너뜀\nif (buffer && nbytes > 0 && !rpc_in_buffer(buffer, tensor->data, nbytes)) {"
+        },
+        {
+          "kind": "fix",
+          "label": "ggml-org/llama.cpp PR 35110 커밋 ce6625a 발췌",
+          "lang": "cpp",
+          "code": "// 비어 있지 않은 텐서는 nb[0] >= 타입 크기를 강제\nif (!empty && tensor->nb[0] < ggml_type_size(type)) {\n    LOG_ERROR(...); return nullptr;\n}\n// 크기 0이어도 data가 지정됐으면 경계 검사 수행\nif (buffer && (nbytes > 0 || tensor->data != 0) && !rpc_in_buffer(buffer, tensor->data, nbytes)) {"
+        }
+      ],
+      "trigger": "원격, 무인증. ggml-rpc-server(rpc-server)가 네트워크에 열려 있어야 해. rpc-server는 분산 추론용 선택 기능이고 문서상으로도 신뢰하지 않는 네트워크에 노출하지 말라고 돼 있어. 일반 llama-server만 쓰는 구성은 해당 없음.",
+      "exploitation": "이론상 가능(공개 PoC 확인 못 함). 버퍼 바깥의 서버 힙을 읽고 쓰는 프리미티브라, 읽기로 주소를 알아내고 쓰기로 포인터를 덮어 코드 실행까지 갈 수 있는 구조야(개념 수준, 추정). rpc 프로토콜에는 인증이 없어서 도달만 하면 돼.",
+      "patch": "PR 35110(커밋 ce6625a)이 deserialize_tensor()에서 비어 있지 않은 텐서의 nb[0]이 ggml_type_size(type)보다 작으면 거부하고, nbytes가 0이어도 data 주소가 있으면 경계 검사를 하게 바꿨어. rpc_check_view()도 크기 0 뷰를 무조건 통과시키던 조건을 없애고, view_src->data가 null이면 크기 0, 오프셋 0만 허용해. b13467 이후 빌드로 올리고, rpc-server는 루프백이나 격리망에만 바인딩해.",
+      "detection": "rpc-server 로그의 'nb[0] ... smaller than type size'나 'out of buffer bounds' 오류(패치 후 빌드에서 출력), rpc 포트(기본 50052)로의 외부 접속, rpc-server 프로세스 크래시를 봐."
     },
     "deepDive": null
   },
@@ -18554,6 +19016,71 @@
           "code": "void onDocumentEvent(Doc& d, Event e) {\n    Macro* m = d.boundMacro(e);\n    if (!d.macroSecurity().allowsDocumentMacros())  // 다른 문서와 같은 게이트\n        return;\n    m->run();\n}"
         }
       ]
+    },
+    "deepDive": null
+  },
+  {
+    "cve": "CVE-2026-86036",
+    "date": "2026-12-19",
+    "grade": "orange",
+    "title": "WeeChat relay, plain 해시 알고리즘을 보내면 switch에 case가 없어 비밀번호 없이 인증 통과",
+    "product": "WeeChat 4.3.0 ~ 4.9.3, 수정 4.9.4",
+    "summary": "relay_auth_password_hash()가 해시 알고리즘으로 분기하는 switch에 plain(enum 값 0) case도 default도 없었고, 반환값 rc가 0(성공)으로 초기화돼 있었어. 그래서 해시 형식으로 plain을 보내면 아무 검사 없이 0이 반환돼 인증이 통과돼. 비밀번호가 걸린 relay를 무인증으로 쓸 수 있고, relay는 WeeChat 명령 실행까지 가능해서 CVSS 10이야.",
+    "cvss": 10.0,
+    "kev": false,
+    "poc": false,
+    "tags": [
+      "weechat",
+      "irc",
+      "relay",
+      "authentication-bypass",
+      "fail-open",
+      "CWE-287",
+      "CWE-288"
+    ],
+    "links": [
+      {
+        "label": "GHSA-68ff-gq39-pqjm",
+        "url": "https://github.com/weechat/weechat/security/advisories/GHSA-68ff-gq39-pqjm"
+      },
+      {
+        "label": "WeeChat 커밋 1a89d79",
+        "url": "https://github.com/weechat/weechat/commit/1a89d796c9cd5d99fcaafd76de55b20540efd4cc"
+      },
+      {
+        "label": "WeeChat 4.9.4 릴리스",
+        "url": "https://github.com/weechat/weechat/releases/tag/v4.9.4"
+      },
+      {
+        "label": "NVD",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-86036"
+      },
+      {
+        "label": "CVE.org",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-86036"
+      }
+    ],
+    "history": [],
+    "detail": {
+      "rootCause": "src/plugins/relay/relay-auth.c의 relay_auth_password_hash()는 클라이언트가 보낸 hash_algo로 switch해서 SHA256, SHA512, PBKDF2 검증 함수로 보내. 그런데 RELAY_AUTH_PASSWORD_HASH_PLAIN(enum 0) case가 없고 default도 없어서, plain이 들어오면 어떤 case도 실행되지 않아. rc는 함수 시작에서 0(인증 성공)으로 초기화돼 있었기 때문에 그대로 성공이 반환돼. 기본 설정 relay.network.password_hash_algo=\"*\"이 plain도 허용 목록에 넣어서 앞단 검사도 통과해. 실패를 기본값으로 두지 않은 fail-open 설계 결함이야(CWE-287, CWE-288).",
+      "code": [
+        {
+          "kind": "vuln",
+          "label": "weechat/weechat 커밋 1a89d79 이전 코드 발췌 (요약)",
+          "lang": "c",
+          "code": "rc = 0;                    /* 기본값이 '인증 성공' */\nswitch (hash_algo)\n{\n    /* PLAIN(0) case 없음, default 없음 */\n    case RELAY_AUTH_PASSWORD_HASH_SHA256:\n    case RELAY_AUTH_PASSWORD_HASH_SHA512: ...\n}\nreturn rc;                 /* plain이면 검사 없이 0 반환 */"
+        },
+        {
+          "kind": "fix",
+          "label": "weechat/weechat 커밋 1a89d79 발췌",
+          "lang": "c",
+          "code": "case RELAY_AUTH_PASSWORD_HASH_PLAIN:\n    /* plain은 relay_auth_check_password_plain에서만 검증 */\n    rc = -1;\n    break;\n...\ndefault:            /* 방어적 기본 분기 */\n    rc = -1;\n    break;"
+        }
+      ],
+      "trigger": "원격, 무인증. 비밀번호로 보호된 relay(api 또는 weechat 프로토콜)가 네트워크에 열려 있고 password_hash_algo가 plain을 허용(기본값 \"*\")하는 구성. api 프로토콜은 Authorization 헤더, weechat 프로토콜은 init 단계의 password_hash로 경로가 열려 있었어.",
+      "exploitation": "이론상 가능하지만 매우 쉬움(공개 PoC 확인 못 함). 인증된 relay 세션은 원격 클라이언트용이라 버퍼 읽기, 메시지 전송, WeeChat 명령 입력이 가능하고, /exec 같은 플러그인이 켜져 있으면 호스트 명령 실행까지 이어질 수 있어(추정).",
+      "patch": "4.9.4 커밋 1a89d79가 plain case를 추가해 해시 형식으로 들어온 plain을 거부(rc=-1)하고, default 분기도 -1로 추가했어. 단위 테스트도 이 커밋에서 처음 생겼어(이전엔 TODO). 바로 못 올리면 password_hash_algo에서 plain을 빼거나 relay를 루프백, VPN 뒤로 제한해.",
+      "detection": "relay 버퍼나 core 로그의 클라이언트 접속 기록에서 예상 밖 IP, api 프로토콜 요청의 Authorization 헤더에 hash:plain: 형식이 들어온 기록을 봐."
     },
     "deepDive": null
   },

@@ -274,5 +274,11 @@
     "note": "CISA 12/17 KEV 3건: Drupal JSON:API 필터, 정렬 오라클 정보 노출(실제 diff), PingAM 예약 이름 가입 권한 상승, Barracuda ESG 로그 명령 주입(기존 orange에서 red로 변화). 주의로 Node.js 26 JSON.parse HandleScope UAF(실제 diff), Chrome 159.0.8154.112 FileAPI UAF, UnRAR 7.30 solid 방식 혼용 힙 쓰기(실제 diff), VMware Workstation, ESX 게스트 탈출 묶음, PHP mod_php 재진입 UAF(실제 diff), Malwarebytes TrustMirage SYSTEM 상승(미패치, PoC 공개). 연구용으로 Malwarebytes Shieldfall 자체 보호 우회, PHP gb18030 이스케이프 우회, SQLite FTS5 u16 절단, Traffic Server 헤더 해시 충돌.",
     "count": 12,
     "deepDive": null
+  },
+  {
+    "date": "2026-12-19",
+    "note": "CISA KEV 신규 등재 없음. 핵심은 Mitel MISA-2026-0015: MiCollab AWV 회의 ID 기반 무인증 명령 주입과 Client Service 파일 업로드 등 8건 실제 악용 확인(KEV 미등재), 같은 권고의 NuPoint 무인증 명령 주입 CVSS 10 3건은 주의. 주의로 llama.cpp rpc-server nb[0]=0 경계 검사 우회(실제 diff), WeeChat relay plain 해시 switch 누락 인증 우회(실제 diff). 연구용으로 sudo SSSD Defaults 조회 fail-open(실제 diff), Velociraptor filestore 권한 OR 해석(실제 diff), talloc 32비트 절단. 변화로 Node.js JSON.parse UAF 공개 재현 저장소 등장.",
+    "count": 8,
+    "deepDive": null
   }
 ]
