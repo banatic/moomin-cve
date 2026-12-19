@@ -280,5 +280,11 @@
     "note": "CISA KEV 신규 등재 없음. 핵심은 Mitel MISA-2026-0015: MiCollab AWV 회의 ID 기반 무인증 명령 주입과 Client Service 파일 업로드 등 8건 실제 악용 확인(KEV 미등재), 같은 권고의 NuPoint 무인증 명령 주입 CVSS 10 3건은 주의. 주의로 llama.cpp rpc-server nb[0]=0 경계 검사 우회(실제 diff), WeeChat relay plain 해시 switch 누락 인증 우회(실제 diff). 연구용으로 sudo SSSD Defaults 조회 fail-open(실제 diff), Velociraptor filestore 권한 OR 해석(실제 diff), talloc 32비트 절단. 변화로 Node.js JSON.parse UAF 공개 재현 저장소 등장.",
     "count": 8,
     "deepDive": null
+  },
+  {
+    "date": "2026-12-20",
+    "note": "CISA 12/18 KEV 10건: Mitel MiCollab MISA-2026-0015 8건(기존 2건 변화, 하드코딩 서비스 계정, 웹 서버 기본 설정, 저권한과 관리자 명령 주입, SQL 주입, NuPoint 설정 파일 LPE 6건 신규, 기한 12/21)과 Acronis cPanel 플러그인 LPE 2건. 변화로 Trellix HX Console 3건 제로데이 악용 확인(orange에서 red). 주의로 Snipe-IT HTTP_ 헤더 원격 사용자 로그인 우회(실제 diff), Xen Orchestra 업데이터 WebSocket 무인증 root 실행. 연구용으로 FreeRDP TSMF 콜백 수명 UAF(실제 태그 diff).",
+    "count": 11,
+    "deepDive": null
   }
 ]

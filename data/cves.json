@@ -9991,10 +9991,10 @@
   {
     "cve": "CVE-2026-13403",
     "date": "2026-12-15",
-    "grade": "orange",
-    "title": "Trellix HX Console 무인증 PDF 생성 엔드포인트 SSRF로 명령 실행 (CVSS 4.0 10)",
+    "grade": "red",
+    "title": "Trellix HX Console 무인증 PDF 생성 엔드포인트 SSRF로 명령 실행, 실제 악용 확인 (CVSS 4.0 10)",
     "product": "Trellix HX Console (구 FireEye Endpoint Security) 10.0.5 및 이전",
-    "summary": "EDR 관리 서버인 Trellix HX Console이 PDF 생성 엔드포인트를 인증 없이 열어 두었고, 쿼리 파라미터로 서버가 임의 요청을 하게 만드는 SSRF(CWE-918)를 거쳐 명령 실행까지 간다고 벤더가 밝혔어(CVSS 4.0 10). 같은 날 호스트 헤더 주입 인증 우회(CVE-2026-107101)와 보안 콘텐츠 업데이트 디렉터리 임의 파일 업로드로 이어지는 전면 인가 우회(CVE-2026-107105)도 같이 공개됐어. 악용과 PoC 보고는 아직 없지만, 에이전트 전체를 지휘하는 서버라 뚫리면 관리 대상 엔드포인트 전부가 위험해.",
+    "summary": "EDR 관리 서버인 Trellix HX Console이 PDF 생성 엔드포인트를 인증 없이 열어 두었고, 쿼리 파라미터로 서버가 임의 요청을 하게 만드는 SSRF(CWE-918)를 거쳐 명령 실행까지 간다고 벤더가 밝혔어(CVSS 4.0 10). 같은 날 호스트 헤더 주입 인증 우회(CVE-2026-107101)와 보안 콘텐츠 업데이트 디렉터리 임의 파일 업로드로 이어지는 전면 인가 우회(CVE-2026-107105)도 같이 공개됐어. 이후 Trellix가 세 건이 제로데이로 실제 악용됐다고 확인하고 자동 핫픽스를 배포했어(CISA KEV에는 아직 없음). 에이전트 전체를 지휘하는 서버라 뚫리면 관리 대상 엔드포인트 전부가 위험해.",
     "cvss": 10,
     "kev": false,
     "poc": false,
@@ -10029,13 +10029,26 @@
       {
         "label": "CVE.org",
         "url": "https://www.cve.org/CVERecord?id=CVE-2026-13403"
+      },
+      {
+        "label": "Trellix 보안 권고 페이지",
+        "url": "https://www.trellix.com/trust/security-advisory/"
+      },
+      {
+        "label": "Ostorlab 정리: HX Console 제로데이",
+        "url": "https://blog.ostorlab.co/trellix-hx-console-rce-cve-2026-13403.html"
       }
     ],
-    "history": [],
+    "history": [
+      {
+        "date": "2026-12-20",
+        "note": "Trellix가 13403, 107105, 107101의 제로데이 실제 악용을 확인하고 자동 핫픽스 배포(정확한 공지 시각은 확인 못 함). orange에서 red로. CISA KEV는 미등재."
+      }
+    ],
     "detail": {
       "rootCause": "CVE 설명 기준으로 HX Console은 보고서용 PDF 생성 엔드포인트를 인증 경계 밖에 노출했고, 이 엔드포인트가 쿼리 파라미터 값을 검증 없이 서버 측 렌더링이나 요청에 써서 공격자가 서버로 하여금 임의 대상(내부 전용 서비스 포함)에 요청하게 만든다(CWE-918). 벤더는 결과를 '임의 명령 실행'으로 적었는데, SSRF에서 명령 실행까지 어떤 내부 서비스를 거치는지는 공개되지 않았다. 함께 공개된 CVE-2026-107101은 Host 헤더 값을 신뢰한 인증 판단(CWE-290), CVE-2026-107105는 애플리케이션 전반의 인가 우회로 보안 콘텐츠 업데이트 디렉터리에 제한 없이 파일을 올릴 수 있는 문제(CWE-288)다. 공통 패턴은 '외부 요청이 신뢰 경계 안쪽 기능에 인증 없이 닿는다'이다.",
       "trigger": "원격, 무인증. HX Console 웹 인터페이스에 네트워크로 닿기만 하면 된다. 관리 콘솔이 인터넷이나 넓은 내부망에 노출된 배치가 가장 위험하다.",
-      "exploitation": "SSRF로 콘솔 서버만 접근할 수 있는 내부 서비스에 요청을 보내 명령 실행에 이르는 것으로 설명된다(세부 경로는 공개 안 됨). 107105의 콘텐츠 업데이트 디렉터리 쓰기는 에이전트에 배포되는 콘텐츠를 오염시킬 가능성이 있어 더 넓은 피해로 이어질 수 있다(추정). 악용 보고, 공개 PoC는 확인 못 했다.",
+      "exploitation": "실제 악용됨(Trellix가 13403, 107105, 107101 세 건의 제로데이 악용을 확인, 보안 업체 정리에 따르면 최초 악용 시점은 12월 5일경). SSRF로 콘솔 서버만 접근할 수 있는 내부 서비스에 요청을 보내 명령 실행에 이르는 것으로 설명된다(세부 경로는 공개 안 됨). 107105의 콘텐츠 업데이트 디렉터리 쓰기는 에이전트에 배포되는 콘텐츠를 오염시킬 가능성이 있어 더 넓은 피해로 이어질 수 있다(추정). 공개 PoC는 확인 못 했다. CISA KEV 미등재.",
       "patch": "CVE 레코드는 영향 범위를 '10.0.5 및 이전 전부'로만 적고 수정 버전을 명시하지 않았다. Trellix 권고 000015975에서 수정 빌드를 확인해야 한다(직접 확인 못 함). 패치 전까지 콘솔 웹 포트를 관리망으로 제한하는 것이 현실적인 완화다.",
       "detection": "공개된 지표 없음. 콘솔 웹 서버 접근 로그에서 인증 세션 없는 PDF 생성 경로 요청, 비정상 Host 헤더, 콘솔 서버발 내부 주소(127.0.0.1, 메타데이터 주소 등)로의 아웃바운드 연결, 콘텐츠 업데이트 디렉터리의 예정에 없는 파일 변경을 본다.",
       "code": [
@@ -15214,14 +15227,132 @@
     "deepDive": null
   },
   {
+    "cve": "CVE-2026-146857",
+    "date": "2026-12-20",
+    "grade": "red",
+    "title": "Mitel MiCollab AWV 관리자 SQL 주입에서 OS 명령 실행 (실제 악용, CISA KEV)",
+    "product": "Mitel MiCollab 10.3(10.3.0.18) 이하, 수정 10.3 HF1(10.3.0.105)",
+    "summary": "AWV 컴포넌트의 입력 검증 부족으로 관리자 권한 인증 사용자가 SQL 주입을 할 수 있고, 벤더는 이게 OS 명령 실행까지 이어진다고 밝혔어(CVSS 7.2). 12/18 CISA KEV 등재.",
+    "cvss": 7.2,
+    "kev": true,
+    "poc": false,
+    "tags": [
+      "mitel",
+      "micollab",
+      "awv",
+      "sql-injection",
+      "CWE-89"
+    ],
+    "links": [
+      {
+        "label": "Mitel MISA-2026-0015",
+        "url": "https://www.mitel.com/support/security-advisories/mitel-product-security-advisory-misa-2026-0015"
+      },
+      {
+        "label": "CISA KEV 카탈로그",
+        "url": "https://www.cisa.gov/known-exploited-vulnerabilities-catalog"
+      },
+      {
+        "label": "NVD",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-146857"
+      },
+      {
+        "label": "CVE.org",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-146857"
+      }
+    ],
+    "history": [],
+    "detail": {
+      "rootCause": "AWV 관리 기능에서 사용자 입력을 SQL 문자열에 직접 이어 붙여 쿼리를 만든 SQL 주입이야(CWE-89). 벤더가 '임의 OS 명령 실행'까지 언급한 걸 보면, DB 계정 권한이 높거나 DB 기능(파일 쓰기, 외부 프로그램 호출 등)을 통해 OS로 넘어가는 경로가 있었던 걸로 보여(추정). 어떤 DB, 어떤 쿼리인지는 공개되지 않았어.",
+      "code": [
+        {
+          "kind": "vuln",
+          "label": "재구성, 실제 소스 아님(추정)",
+          "lang": "php",
+          "code": "// 입력이 쿼리 문법의 일부가 됨\n$q = \"SELECT * FROM conferences WHERE owner = '\" . $_POST['owner'] . \"'\";\n$db->query($q);"
+        },
+        {
+          "kind": "fix",
+          "label": "재구성, 실제 소스 아님(추정)",
+          "lang": "php",
+          "code": "// 바인딩 파라미터로 데이터와 문법 분리, DB 계정 권한 최소화\n$st = $db->prepare('SELECT * FROM conferences WHERE owner = ?');\n$st->execute([$_POST['owner']]);"
+        }
+      ],
+      "trigger": "원격, 관리자 권한 인증 필요(PR:H).",
+      "exploitation": "실제 악용됨(Mitel 확인, CISA KEV). SQL 주입에서 OS 명령 실행으로 이어지는 구체적 경로는 공개되지 않았어. 공개 PoC는 확인 못 했어.",
+      "patch": "MiCollab 10.3 HF1(10.3.0.105)에서 수정. 벤더 권고 외에 바뀐 코드나 검증 로직의 세부는 공개되지 않았어. CISA KEV 조치 기한이 2026-12-21로 매우 짧아. 패치 전에는 MiCollab 웹 인터페이스(AWV, NPM 포함)를 인터넷에서 차단하고 VPN 뒤로 두는 게 현실적인 완화책이야.",
+      "detection": "공개된 IOC는 확인 못 했어. MiCollab 웹 서버(Apache) 접근 로그에서 AWV 경로로 들어온 비정상 파라미터 요청, 웹 서버 계정이 부모인 sh, bash, curl, wget 프로세스, 웹 루트에 새로 생긴 스크립트 파일을 봐. 12월 악용이 확인된 만큼 패치와 별개로 침해 여부 점검이 필요해. DB 로그에 남은 비정상 쿼리 패턴(UNION, 스택 쿼리, 파일 함수 호출)도 확인해."
+    },
+    "deepDive": null
+  },
+  {
+    "cve": "CVE-2026-146859",
+    "date": "2026-12-20",
+    "grade": "red",
+    "title": "Mitel MiCollab AWV 관리자 권한 명령 주입 (실제 악용, CISA KEV)",
+    "product": "Mitel MiCollab 10.3(10.3.0.18) 이하, 수정 10.3 HF1(10.3.0.105)",
+    "summary": "AWV 컴포넌트에서 관리자 권한 인증 사용자가 사용자 입력 처리 결함을 이용해 시스템 컨텍스트로 임의 명령을 실행할 수 있어(CVSS 7.2). 관리자 권한이 필요해 단독으로는 약해 보이지만, 같은 권고의 무인증, 저권한 버그로 관리자 세션을 얻은 뒤 지속성이나 확장 단계에 쓰였을 가능성이 있어(추정). 12/18 CISA KEV 등재.",
+    "cvss": 7.2,
+    "kev": true,
+    "poc": false,
+    "tags": [
+      "mitel",
+      "micollab",
+      "awv",
+      "command-injection",
+      "CWE-78"
+    ],
+    "links": [
+      {
+        "label": "Mitel MISA-2026-0015",
+        "url": "https://www.mitel.com/support/security-advisories/mitel-product-security-advisory-misa-2026-0015"
+      },
+      {
+        "label": "CISA KEV 카탈로그",
+        "url": "https://www.cisa.gov/known-exploited-vulnerabilities-catalog"
+      },
+      {
+        "label": "NVD",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-146859"
+      },
+      {
+        "label": "CVE.org",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-146859"
+      }
+    ],
+    "history": [],
+    "detail": {
+      "rootCause": "관리자용 AWV 기능에서 사용자 입력이 시스템 명령에 그대로 들어가는 OS 명령 주입이야(CWE-78). 관리 UI는 '이미 신뢰된 사용자'라는 가정 때문에 입력 검증이 빠지기 쉽고, 그 결과 웹 애플리케이션 관리자 권한이 OS 시스템 권한으로 승격되는 경계가 생겨. 해당 기능과 파라미터 이름은 공개되지 않았어.",
+      "code": [
+        {
+          "kind": "vuln",
+          "label": "재구성, 실제 소스 아님(추정)",
+          "lang": "php",
+          "code": "// 관리자 화면이니 괜찮다는 가정으로 검증 없음\nif ($session->isAdmin()) {\n    system(\"/usr/local/awv/bin/admin_op \" . $_GET['arg']);\n}"
+        },
+        {
+          "kind": "fix",
+          "label": "재구성, 실제 소스 아님(추정)",
+          "lang": "php",
+          "code": "// 관리자 입력도 신뢰하지 않음: 허용 목록 + 인자 이스케이프\n$allowed = ['restart', 'status'];\nif (!in_array($_GET['arg'], $allowed, true)) { http_response_code(400); exit; }\nsystem('/usr/local/awv/bin/admin_op ' . escapeshellarg($_GET['arg']));"
+        }
+      ],
+      "trigger": "원격, 관리자 권한 인증 필요(PR:H).",
+      "exploitation": "실제 악용됨(Mitel 확인, CISA KEV). 관리자 웹 권한에서 OS 명령 실행으로 넘어가는 단계. 공개 PoC는 확인 못 했어.",
+      "patch": "MiCollab 10.3 HF1(10.3.0.105)에서 수정. 벤더 권고 외에 바뀐 코드나 검증 로직의 세부는 공개되지 않았어. CISA KEV 조치 기한이 2026-12-21로 매우 짧아. 패치 전에는 MiCollab 웹 인터페이스(AWV, NPM 포함)를 인터넷에서 차단하고 VPN 뒤로 두는 게 현실적인 완화책이야.",
+      "detection": "공개된 IOC는 확인 못 했어. MiCollab 웹 서버(Apache) 접근 로그에서 AWV 경로로 들어온 비정상 파라미터 요청, 웹 서버 계정이 부모인 sh, bash, curl, wget 프로세스, 웹 루트에 새로 생긴 스크립트 파일을 봐. 12월 악용이 확인된 만큼 패치와 별개로 침해 여부 점검이 필요해. 관리자 계정의 비정상 시간대 로그인과 새 관리자 계정 생성도 같이 봐."
+    },
+    "deepDive": null
+  },
+  {
     "cve": "CVE-2026-146868",
     "date": "2026-12-19",
     "grade": "red",
-    "title": "Mitel MiCollab, MiVB SVI 클라이언트 서비스 임의 파일 업로드로 웹 셸 (실제 악용)",
+    "title": "Mitel MiCollab, MiVB SVI 클라이언트 서비스 임의 파일 업로드로 웹 셸 (실제 악용, CISA KEV)",
     "product": "Mitel MiCollab 10.3 (10.3.0.18) 이하, MiVoice Business Solution Virtual Instance 2.1 (2.1.0.9) 이하",
     "summary": "MiCollab Client Service가 업로드 파일 내용을 검증하지 않아, 인증된 사용자가 실행 가능한 파일을 올려 웹 서버 권한으로 코드를 실행할 수 있어. CVSS 9.9이고 Mitel이 12월 실제 악용을 확인했어. MiVB SVI도 같이 영향을 받아.",
     "cvss": 9.9,
-    "kev": false,
+    "kev": true,
     "poc": false,
     "tags": [
       "mitel",
@@ -15236,6 +15367,10 @@
       {
         "label": "Mitel MISA-2026-0015",
         "url": "https://www.mitel.com/support/security-advisories/mitel-product-security-advisory-misa-2026-0015"
+      },
+      {
+        "label": "CISA KEV 카탈로그",
+        "url": "https://www.cisa.gov/known-exploited-vulnerabilities-catalog"
       },
       {
         "label": "TLDR, CVE-2026-146868 악용",
@@ -15254,7 +15389,12 @@
         "url": "https://www.cve.org/CVERecord?id=CVE-2026-146868"
       }
     ],
-    "history": [],
+    "history": [
+      {
+        "date": "2026-12-20",
+        "note": "CISA가 12/18 MISA-2026-0015의 MiCollab 8건과 함께 KEV에 등재(조치 기한 2026-12-21). kev를 true로."
+      }
+    ],
     "detail": {
       "rootCause": "MiCollab Client Service의 업로드 처리기가 확장자나 MIME, 내용을 충분히 검증하지 않고 사용자가 지정한 파일을 웹 서버가 실행할 수 있는 위치에 저장해(CWE-434). 깨진 불변식은 '사용자 업로드는 데이터로만 저장되고 실행 경로에 놓이지 않는다'야. 업로드 엔드포인트와 저장 경로는 공개되지 않았어. CVSS 범위 변경(S:C)이 붙은 걸 보면 웹 서버를 넘어 연동 시스템까지 영향이 간다고 본 것 같아(추정).",
       "code": [
@@ -15279,14 +15419,73 @@
     "deepDive": null
   },
   {
+    "cve": "CVE-2026-146879",
+    "date": "2026-12-20",
+    "grade": "red",
+    "title": "Mitel MiCollab AWV 하드코딩 서비스 계정으로 무인증 회의 생성 (실제 악용, CISA KEV)",
+    "product": "Mitel MiCollab 10.3(10.3.0.18) 이하, 수정 10.3 HF1(10.3.0.105)",
+    "summary": "AWV 컴포넌트에 서비스 계정 자격 증명이 박혀 있어, 무인증 원격 공격자가 회의를 만들고 예약하고 회의 메타데이터를 볼 수 있어. 단독 영향은 CVSS 6.5지만, 회의 ID만 알면 되는 무인증 명령 주입(CVE-2026-146888)의 전제를 스스로 만들어 주는 연결 고리로 보여(추정). 12/18 CISA KEV 등재.",
+    "cvss": 6.5,
+    "kev": true,
+    "poc": false,
+    "tags": [
+      "mitel",
+      "micollab",
+      "awv",
+      "hardcoded-credentials",
+      "CWE-798"
+    ],
+    "links": [
+      {
+        "label": "Mitel MISA-2026-0015",
+        "url": "https://www.mitel.com/support/security-advisories/mitel-product-security-advisory-misa-2026-0015"
+      },
+      {
+        "label": "CISA KEV 카탈로그",
+        "url": "https://www.cisa.gov/known-exploited-vulnerabilities-catalog"
+      },
+      {
+        "label": "NVD",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-146879"
+      },
+      {
+        "label": "CVE.org",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-146879"
+      }
+    ],
+    "history": [],
+    "detail": {
+      "rootCause": "AWV(오디오, 웹, 영상 회의) 컴포넌트가 내부 서비스 호출용 계정의 아이디와 비밀번호를 배포본에 고정값으로 넣고, 외부에서 오는 요청에도 같은 계정 인증을 받아 준 게 원인이야(CWE-798). 모든 설치본이 같은 자격 증명을 공유하니 한 번 추출되면 어디서나 통해. 정확한 파일 이름이나 계정 이름은 공개되지 않았어. 이 계정으로 할 수 있는 건 회의 생성과 예약이고, 이게 146888의 '진행 중인 회의 식별자' 조건을 공격자 손으로 채우게 해 줘(추정).",
+      "code": [
+        {
+          "kind": "vuln",
+          "label": "재구성, 실제 소스 아님(추정)",
+          "lang": "python",
+          "code": "# 모든 설치본이 같은 서비스 계정을 공유\nSVC_USER = \"awv_service\"   # 이름은 가상의 예\nSVC_PASS = \"<고정 문자열>\"\n\ndef authenticate(user, pw):\n    if user == SVC_USER and pw == SVC_PASS:\n        return Principal(role=\"conference_admin\")  # 외부 요청에도 통과"
+        },
+        {
+          "kind": "fix",
+          "label": "재구성, 실제 소스 아님(추정)",
+          "lang": "python",
+          "code": "# 설치 시 생성한 비밀값을 쓰고, 서비스 계정은 내부 호출로만 제한\nSVC_PASS = load_secret(\"/etc/awv/svc.secret\")  # 설치본마다 다름\n\ndef authenticate(user, pw, peer):\n    if user == SVC_USER:\n        return peer.is_loopback() and hmac.compare_digest(pw, SVC_PASS)\n    return directory_auth(user, pw)"
+        }
+      ],
+      "trigger": "원격, 무인증. MiCollab 웹 인터페이스(AWV)에 네트워크로 닿기만 하면 돼.",
+      "exploitation": "실제 악용됨(Mitel이 12월 악용 확인, CISA KEV). 자격 증명으로 회의를 만들고, 그 회의 식별자를 146888 명령 주입에 쓰는 체인이 가능해(추정). 공개 PoC는 확인 못 했어.",
+      "patch": "MiCollab 10.3 HF1(10.3.0.105)에서 수정. 벤더 권고 외에 바뀐 코드나 검증 로직의 세부는 공개되지 않았어. CISA KEV 조치 기한이 2026-12-21로 매우 짧아. 패치 전에는 MiCollab 웹 인터페이스(AWV, NPM 포함)를 인터넷에서 차단하고 VPN 뒤로 두는 게 현실적인 완화책이야.",
+      "detection": "공개된 IOC는 확인 못 했어. MiCollab 웹 서버(Apache) 접근 로그에서 AWV 경로로 들어온 비정상 파라미터 요청, 웹 서버 계정이 부모인 sh, bash, curl, wget 프로세스, 웹 루트에 새로 생긴 스크립트 파일을 봐. 12월 악용이 확인된 만큼 패치와 별개로 침해 여부 점검이 필요해. 계획에 없던 회의 생성, 예약 기록이 서비스 계정 이름으로 남아 있는지도 확인해."
+    },
+    "deepDive": null
+  },
+  {
     "cve": "CVE-2026-146888",
     "date": "2026-12-19",
     "grade": "red",
-    "title": "Mitel MiCollab AWV 회의 기능, 회의 ID만 알면 무인증 명령 주입 (실제 악용)",
+    "title": "Mitel MiCollab AWV 회의 기능, 회의 ID만 알면 무인증 명령 주입 (실제 악용, CISA KEV)",
     "product": "Mitel MiCollab 10.3 (10.3.0.18) 이하, 수정 10.3 HF1 (10.3.0.105)",
-    "summary": "MiCollab의 오디오, 웹, 비디오 회의(AWV) 컴포넌트가 요청 파라미터를 제대로 거르지 않고 시스템 명령에 넘겨, 진행 중인 회의 식별자를 아는 무인증 공격자가 OS 명령을 실행할 수 있어. Mitel이 MISA-2026-0015에서 12월 실제 악용을 확인한 8건 중 핵심이야. 같은 권고의 하드코딩 서비스 계정(CVE-2026-146879)으로 회의를 만들 수 있다는 점에서 회의 ID 전제가 생각보다 쉽게 풀릴 수 있어(추정). CISA KEV에는 아직 없어.",
+    "summary": "MiCollab의 오디오, 웹, 비디오 회의(AWV) 컴포넌트가 요청 파라미터를 제대로 거르지 않고 시스템 명령에 넘겨, 진행 중인 회의 식별자를 아는 무인증 공격자가 OS 명령을 실행할 수 있어. Mitel이 MISA-2026-0015에서 12월 실제 악용을 확인한 8건 중 핵심이야. 같은 권고의 하드코딩 서비스 계정(CVE-2026-146879)으로 회의를 만들 수 있다는 점에서 회의 ID 전제가 생각보다 쉽게 풀릴 수 있어(추정). 12/18 CISA KEV에도 올랐어.",
     "cvss": 9.0,
-    "kev": false,
+    "kev": true,
     "poc": false,
     "tags": [
       "mitel",
@@ -15301,6 +15500,10 @@
       {
         "label": "Mitel MISA-2026-0015",
         "url": "https://www.mitel.com/support/security-advisories/mitel-product-security-advisory-misa-2026-0015"
+      },
+      {
+        "label": "CISA KEV 카탈로그",
+        "url": "https://www.cisa.gov/known-exploited-vulnerabilities-catalog"
       },
       {
         "label": "SecurityOnline, MiCollab MiVB SVI 제로데이 악용",
@@ -15323,7 +15526,12 @@
         "url": "https://www.cve.org/CVERecord?id=CVE-2026-146888"
       }
     ],
-    "history": [],
+    "history": [
+      {
+        "date": "2026-12-20",
+        "note": "CISA가 12/18 MISA-2026-0015의 MiCollab 8건과 함께 KEV에 등재(조치 기한 2026-12-21). kev를 true로."
+      }
+    ],
     "detail": {
       "rootCause": "AWV 회의 컴포넌트의 어떤 요청 처리 경로가 클라이언트가 보낸 파라미터를 셸 명령 문자열에 그대로 이어 붙여 실행해(CWE-78). 그 경로의 인증은 '활성 회의 식별자를 안다'는 사실만으로 대신되고 있어서, 회의 ID가 사실상 비밀번호 역할을 하는데 그 비밀은 회의 참가 링크 등에 노출되는 값이야. 깨진 불변식은 '외부 입력은 명령 인자 경계를 넘지 못한다'와 '시스템 명령에 닿는 기능은 인증된 관리자만 부른다' 두 가지야. 취약한 엔드포인트, 파라미터 이름, 호출 함수는 Mitel이 공개하지 않았어.",
       "code": [
@@ -16437,6 +16645,130 @@
     "deepDive": null
   },
   {
+    "cve": "CVE-2026-152070",
+    "date": "2026-12-20",
+    "grade": "red",
+    "title": "Acronis Backup cPanel, WHM 플러그인 로그 수집 인가 결함 로컬 권한 상승 (CISA KEV)",
+    "product": "Acronis Backup plugin for cPanel & WHM(Linux) 빌드 1.9.3.1039 이전",
+    "summary": "cPanel 서버용 Acronis 백업 플러그인의 시스템 로그 수집 기능에 인가 검사가 잘못돼, 낮은 권한 로컬 사용자(호스팅 테넌트)가 root 권한을 얻을 수 있어(CVSS 8.8, S:C). 12/18 CISA KEV 등재로 실제 악용이 확인됐고, 같은 플러그인은 9월과 12/3에도 KEV에 올랐어.",
+    "cvss": 8.8,
+    "kev": true,
+    "poc": false,
+    "tags": [
+      "acronis",
+      "cpanel",
+      "hosting",
+      "lpe",
+      "authorization",
+      "CWE-863"
+    ],
+    "links": [
+      {
+        "label": "Acronis SEC-12765",
+        "url": "https://security-advisory.acronis.com/advisories/SEC-12765"
+      },
+      {
+        "label": "CISA KEV 카탈로그",
+        "url": "https://www.cisa.gov/known-exploited-vulnerabilities-catalog"
+      },
+      {
+        "label": "NVD",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-152070"
+      },
+      {
+        "label": "CVE.org",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-152070"
+      }
+    ],
+    "history": [],
+    "detail": {
+      "rootCause": "벤더 설명은 '시스템 로그 수집에서의 부적절한 인가(CWE-863)로 인한 로컬 권한 상승' 한 줄뿐이야. 로그 수집은 보통 root 권한 헬퍼가 여러 경로의 파일을 모아 압축하는 기능이라, 호출자가 누구인지, 어떤 경로를 모으는지 검사가 틀리면 일반 사용자가 root의 파일 읽기, 쓰기 능력을 빌려 쓰는 구조가 돼(추정). 호출자 신원 확인과 대상 경로 제한 중 어느 쪽이 깨졌는지는 공개되지 않았어.",
+      "code": [
+        {
+          "kind": "vuln",
+          "label": "재구성, 실제 소스 아님(추정)",
+          "lang": "python",
+          "code": "# root 헬퍼: 호출자 확인 없이 요청한 경로를 모아 요청자 위치에 저장\ndef collect_logs(req):\n    out = req['output']            # 호출자가 지정\n    for p in req['paths']:         # 호출자가 지정\n        archive.add(p)             # root 권한으로 읽음\n    archive.save(out)              # root 권한으로 씀"
+        },
+        {
+          "kind": "fix",
+          "label": "재구성, 실제 소스 아님(추정)",
+          "lang": "python",
+          "code": "# 호출자 UID 확인 + 고정 경로 목록 + 결과는 root 소유 디렉터리에만\ndef collect_logs(req, peer_uid):\n    if peer_uid != 0 and not is_whm_admin(peer_uid):\n        raise PermissionError\n    for p in FIXED_LOG_PATHS:\n        archive.add(p)\n    archive.save('/var/lib/acronis/support/logs.tgz')"
+        }
+      ],
+      "trigger": "로컬, 낮은 권한 인증 필요(cPanel 사용자 계정 수준). 공유 호스팅에서는 테넌트 하나가 곧 로컬 사용자야.",
+      "exploitation": "실제 악용됨(CISA KEV, 벤더도 제한적 공격 확인으로 보도됨). 테넌트 계정에서 root로 올라가 서버 내 모든 사이트, 백업 자격 증명에 접근하는 흐름으로 보여(추정). 공개 PoC는 확인 못 했어.",
+      "patch": "Acronis Backup plugin for cPanel & WHM(Linux) 빌드 1.9.3.1039에서 수정. 같은 플러그인의 별도 권한 누락 LPE(CVE-2026-155513, SEC-12799)는 1.9.3.1040에서 고쳐졌으니 1.9.3.1040 이상으로 올려야 세 건이 다 막혀. 바뀐 코드는 공개되지 않았어(클로즈드 소스). CISA 조치 기한 2027-01-01.",
+      "detection": "공개 IOC는 확인 못 했어. cPanel 서버에서 Acronis 플러그인 헬퍼 프로세스의 자식으로 뜬 셸, 플러그인 로그 수집 기능 호출 기록, 일반 cPanel 사용자 계정 소유 프로세스가 root 권한 파일을 건드린 흔적(auditd)을 봐. 공유 호스팅이라 한 테넌트 계정만 털려도 서버 전체가 위험해진다는 점이 핵심이야."
+    },
+    "deepDive": null
+  },
+  {
+    "cve": "CVE-2026-152079",
+    "date": "2026-12-20",
+    "grade": "red",
+    "title": "Acronis Backup cPanel, WHM 플러그인 OS 명령 주입 로컬 권한 상승 (CISA KEV)",
+    "product": "Acronis Backup plugin for cPanel & WHM(Linux) 빌드 1.9.3.1039 이전",
+    "summary": "같은 플러그인에서 OS 명령 주입(CWE-78)으로 낮은 권한 로컬 사용자가 root 권한 명령을 실행할 수 있어(CVSS 8.8). 152070과 같은 날 패치, 같은 날 KEV에 올랐고, 하루 뒤 세 번째 권한 누락 LPE(CVE-2026-155513)도 공개돼 1.9.3.1040이 필요해.",
+    "cvss": 8.8,
+    "kev": true,
+    "poc": false,
+    "tags": [
+      "acronis",
+      "cpanel",
+      "hosting",
+      "lpe",
+      "command-injection",
+      "CWE-78"
+    ],
+    "links": [
+      {
+        "label": "Acronis SEC-12778",
+        "url": "https://security-advisory.acronis.com/advisories/SEC-12778"
+      },
+      {
+        "label": "Acronis SEC-12799(CVE-2026-155513)",
+        "url": "https://security-advisory.acronis.com/advisories/SEC-12799"
+      },
+      {
+        "label": "CISA KEV 카탈로그",
+        "url": "https://www.cisa.gov/known-exploited-vulnerabilities-catalog"
+      },
+      {
+        "label": "NVD",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-152079"
+      },
+      {
+        "label": "CVE.org",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-152079"
+      }
+    ],
+    "history": [],
+    "detail": {
+      "rootCause": "벤더 설명은 'OS 명령 주입으로 인한 로컬 권한 상승' 뿐이야. cPanel 플러그인은 사용자 UI(낮은 권한)에서 받은 값을 root로 도는 백엔드에 넘기는 구조라, 그 값을 셸 문자열에 이어 붙이면 신뢰 경계를 넘는 순간 명령 경계가 무너져(CWE-78). 어떤 기능, 어떤 파라미터인지는 공개되지 않았어.",
+      "code": [
+        {
+          "kind": "vuln",
+          "label": "재구성, 실제 소스 아님(추정)",
+          "lang": "perl",
+          "code": "# cPanel 사용자 요청값이 root 백엔드의 셸 문자열로\nmy $name = $args->{backup_name};\nsystem(\"/usr/local/acronis/bin/helper --restore $name\");  # 셸 해석"
+        },
+        {
+          "kind": "fix",
+          "label": "재구성, 실제 소스 아님(추정)",
+          "lang": "perl",
+          "code": "# 값 검증 + 리스트 형식 system으로 셸 우회\ndie unless $name =~ /\\A[\\w.-]{1,128}\\z/;\nsystem('/usr/local/acronis/bin/helper', '--restore', $name);"
+        }
+      ],
+      "trigger": "로컬, 낮은 권한 인증 필요(cPanel 사용자 계정 수준).",
+      "exploitation": "실제 악용됨(CISA KEV). root 권한 명령 실행으로 서버 장악. 공개 PoC는 확인 못 했어.",
+      "patch": "Acronis Backup plugin for cPanel & WHM(Linux) 빌드 1.9.3.1039에서 수정. 같은 플러그인의 별도 권한 누락 LPE(CVE-2026-155513, SEC-12799)는 1.9.3.1040에서 고쳐졌으니 1.9.3.1040 이상으로 올려야 세 건이 다 막혀. 바뀐 코드는 공개되지 않았어(클로즈드 소스). CISA 조치 기한 2027-01-01.",
+      "detection": "공개 IOC는 확인 못 했어. cPanel 서버에서 Acronis 플러그인 헬퍼 프로세스의 자식으로 뜬 셸, 플러그인 로그 수집 기능 호출 기록, 일반 cPanel 사용자 계정 소유 프로세스가 root 권한 파일을 건드린 흔적(auditd)을 봐. 공유 호스팅이라 한 테넌트 계정만 털려도 서버 전체가 위험해진다는 점이 핵심이야."
+    },
+    "deepDive": null
+  },
+  {
     "cve": "CVE-2026-152184",
     "date": "2026-12-17",
     "grade": "green",
@@ -16952,6 +17284,185 @@
     "deepDive": null
   },
   {
+    "cve": "CVE-2026-155111",
+    "date": "2026-12-20",
+    "grade": "red",
+    "title": "Mitel MiCollab AWV 웹 서버 기본 설정 결함으로 미리 올린 콘텐츠 실행 (실제 악용, CISA KEV)",
+    "product": "Mitel MiCollab 10.3(10.3.0.18) 이하, 수정 10.3 HF1(10.3.0.105)",
+    "summary": "AWV 웹 서버의 안전하지 않은 기본 설정 때문에, 무인증 공격자가 미리 올려 둔(pre-staged) 악성 콘텐츠를 웹 서버 권한으로 실행시킬 수 있어. 공격 복잡도가 높게 매겨진 건(AC:H) 업로드 단계가 따로 필요하기 때문으로 보여(추정). 12/18 CISA KEV 등재.",
+    "cvss": 8.1,
+    "kev": true,
+    "poc": false,
+    "tags": [
+      "mitel",
+      "micollab",
+      "awv",
+      "misconfiguration",
+      "CWE-1188"
+    ],
+    "links": [
+      {
+        "label": "Mitel MISA-2026-0015",
+        "url": "https://www.mitel.com/support/security-advisories/mitel-product-security-advisory-misa-2026-0015"
+      },
+      {
+        "label": "CISA KEV 카탈로그",
+        "url": "https://www.cisa.gov/known-exploited-vulnerabilities-catalog"
+      },
+      {
+        "label": "NVD",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-155111"
+      },
+      {
+        "label": "CVE.org",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-155111"
+      }
+    ],
+    "history": [],
+    "detail": {
+      "rootCause": "AWV가 쓰는 웹 서버가 업로드 또는 콘텐츠 디렉터리에서도 스크립트 실행을 허용하는 기본 설정으로 배포된 게 원인이야(CWE-1188, 안전하지 않은 기본값으로 자원 초기화). 데이터만 있어야 할 경로가 실행 가능한 경로가 되면서, '파일을 올릴 수 있다'는 약한 결함이 '코드를 실행할 수 있다'로 승격돼. 어떤 디렉터리, 어떤 핸들러 설정인지는 공개되지 않았어. 11월 KEV에 오른 AWV 업로드 결함(CVE-2026-133275)과 같은 계열의 체인으로 보여(추정).",
+      "code": [
+        {
+          "kind": "vuln",
+          "label": "재구성, 실제 소스 아님(추정, Apache 설정 예)",
+          "lang": "apache",
+          "code": "# 업로드 디렉터리에도 스크립트 핸들러가 살아 있음\n<Directory \"/var/www/awv/content\">\n    Options +ExecCGI\n    AddHandler application/x-httpd-php .php\n    Require all granted\n</Directory>"
+        },
+        {
+          "kind": "fix",
+          "label": "재구성, 실제 소스 아님(추정)",
+          "lang": "apache",
+          "code": "# 데이터 디렉터리는 정적 파일만, 실행 차단\n<Directory \"/var/www/awv/content\">\n    Options -ExecCGI\n    php_admin_flag engine off\n    <FilesMatch \"\\.(php|phtml|cgi|pl)$\">\n        Require all denied\n    </FilesMatch>\n</Directory>"
+        }
+      ],
+      "trigger": "원격, 무인증. 다만 실행할 콘텐츠를 먼저 서버에 올려 두는 단계가 필요해(벤더 표현 pre-staged).",
+      "exploitation": "실제 악용됨(Mitel 확인, CISA KEV). 업로드 결함으로 파일을 놓고 이 설정 결함으로 실행하는 2단계 체인으로 웹 서버 권한 코드 실행에 이르는 구조야(추정). 공개 PoC는 확인 못 했어.",
+      "patch": "MiCollab 10.3 HF1(10.3.0.105)에서 수정. 벤더 권고 외에 바뀐 코드나 검증 로직의 세부는 공개되지 않았어. CISA KEV 조치 기한이 2026-12-21로 매우 짧아. 패치 전에는 MiCollab 웹 인터페이스(AWV, NPM 포함)를 인터넷에서 차단하고 VPN 뒤로 두는 게 현실적인 완화책이야.",
+      "detection": "공개된 IOC는 확인 못 했어. MiCollab 웹 서버(Apache) 접근 로그에서 AWV 경로로 들어온 비정상 파라미터 요청, 웹 서버 계정이 부모인 sh, bash, curl, wget 프로세스, 웹 루트에 새로 생긴 스크립트 파일을 봐. 12월 악용이 확인된 만큼 패치와 별개로 침해 여부 점검이 필요해."
+    },
+    "deepDive": null
+  },
+  {
+    "cve": "CVE-2026-155112",
+    "date": "2026-12-20",
+    "grade": "red",
+    "title": "Mitel MiCollab AWV 저권한 인증 사용자 명령 주입 (실제 악용, CISA KEV)",
+    "product": "Mitel MiCollab 10.3(10.3.0.18) 이하, 수정 10.3 HF1(10.3.0.105)",
+    "summary": "AWV 컴포넌트가 파라미터를 제대로 거르지 않고 시스템 명령에 넘겨, 낮은 권한의 인증 사용자가 시스템 컨텍스트로 OS 명령을 실행할 수 있어(CVSS 8.8). 하드코딩 계정(CVE-2026-146879)으로 인증 조건이 풀린다면 사실상 무인증이 될 수 있어(추정). 12/18 CISA KEV 등재.",
+    "cvss": 8.8,
+    "kev": true,
+    "poc": false,
+    "tags": [
+      "mitel",
+      "micollab",
+      "awv",
+      "command-injection",
+      "CWE-78"
+    ],
+    "links": [
+      {
+        "label": "Mitel MISA-2026-0015",
+        "url": "https://www.mitel.com/support/security-advisories/mitel-product-security-advisory-misa-2026-0015"
+      },
+      {
+        "label": "CISA KEV 카탈로그",
+        "url": "https://www.cisa.gov/known-exploited-vulnerabilities-catalog"
+      },
+      {
+        "label": "NVD",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-155112"
+      },
+      {
+        "label": "CVE.org",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-155112"
+      }
+    ],
+    "history": [],
+    "detail": {
+      "rootCause": "AWV의 어떤 요청 핸들러가 사용자 입력을 셸 명령 문자열에 그대로 이어 붙여 실행하는 전형적인 OS 명령 주입이야(CWE-78). 입력이 데이터로 남아야 하는데 셸이 메타 문자를 해석하면서 명령 경계가 무너져. 어떤 파라미터, 어떤 기능인지는 공개되지 않았어. 같은 권고의 146888(무인증), 146859(관리자)와 같은 패턴이 권한 수준만 다르게 여러 곳에 있다는 점이 눈에 띄어.",
+      "code": [
+        {
+          "kind": "vuln",
+          "label": "재구성, 실제 소스 아님(추정)",
+          "lang": "php",
+          "code": "// 사용자 입력이 셸 문자열에 그대로 들어감\n$name = $_POST['param'];\nshell_exec(\"/usr/local/awv/bin/tool --name \" . $name);"
+        },
+        {
+          "kind": "fix",
+          "label": "재구성, 실제 소스 아님(추정)",
+          "lang": "php",
+          "code": "// 허용 문자 검증 후 인자를 하나의 토큰으로 고정\nif (!preg_match('/^[A-Za-z0-9_-]{1,64}$/', $name)) { http_response_code(400); exit; }\nshell_exec('/usr/local/awv/bin/tool --name ' . escapeshellarg($name));\n// 더 나은 방향: 셸을 거치지 않는 proc_open 배열 인자"
+        }
+      ],
+      "trigger": "원격, 낮은 권한 인증 필요(PR:L). MiCollab 웹 인터페이스 접근.",
+      "exploitation": "실제 악용됨(Mitel 확인, CISA KEV). 시스템 컨텍스트 명령 실행으로 바로 서버 장악까지 이어져. 공개 PoC는 확인 못 했어.",
+      "patch": "MiCollab 10.3 HF1(10.3.0.105)에서 수정. 벤더 권고 외에 바뀐 코드나 검증 로직의 세부는 공개되지 않았어. CISA KEV 조치 기한이 2026-12-21로 매우 짧아. 패치 전에는 MiCollab 웹 인터페이스(AWV, NPM 포함)를 인터넷에서 차단하고 VPN 뒤로 두는 게 현실적인 완화책이야.",
+      "detection": "공개된 IOC는 확인 못 했어. MiCollab 웹 서버(Apache) 접근 로그에서 AWV 경로로 들어온 비정상 파라미터 요청, 웹 서버 계정이 부모인 sh, bash, curl, wget 프로세스, 웹 루트에 새로 생긴 스크립트 파일을 봐. 12월 악용이 확인된 만큼 패치와 별개로 침해 여부 점검이 필요해."
+    },
+    "deepDive": null
+  },
+  {
+    "cve": "CVE-2026-155117",
+    "date": "2026-12-20",
+    "grade": "red",
+    "title": "Mitel MiCollab NuPoint 외부 설정 파일 신뢰로 로컬 권한 상승 (실제 악용, CISA KEV)",
+    "product": "Mitel MiCollab 10.3(10.3.0.18) 이하, 수정 10.3 HF1(10.3.0.105)",
+    "summary": "MiCollab의 NuPoint Unified Messaging(NPM) 컴포넌트가 외부에서 주어진 설정 파일을 제대로 검증하지 않아, 로컬 인증 사용자가 높은 권한으로 임의 명령을 실행할 수 있어(CVSS 7.8, CWE-426). 웹 쪽 버그로 낮은 권한 셸을 얻은 뒤 root로 올라가는 마지막 단계로 쓰였을 가능성이 커(추정). 12/18 CISA KEV 등재.",
+    "cvss": 7.8,
+    "kev": true,
+    "poc": false,
+    "tags": [
+      "mitel",
+      "micollab",
+      "nupoint",
+      "npm",
+      "lpe",
+      "untrusted-search-path",
+      "CWE-426"
+    ],
+    "links": [
+      {
+        "label": "Mitel MISA-2026-0015",
+        "url": "https://www.mitel.com/support/security-advisories/mitel-product-security-advisory-misa-2026-0015"
+      },
+      {
+        "label": "CISA KEV 카탈로그",
+        "url": "https://www.cisa.gov/known-exploited-vulnerabilities-catalog"
+      },
+      {
+        "label": "NVD",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-155117"
+      },
+      {
+        "label": "CVE.org",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-155117"
+      }
+    ],
+    "history": [],
+    "detail": {
+      "rootCause": "NPM 컴포넌트의 권한 높은 프로세스가 낮은 권한 사용자도 쓸 수 있는 위치의 설정 파일(또는 그 파일이 가리키는 경로)을 읽어 실행 경로를 결정하는 구조라, 신뢰 경계가 뒤집혀 있어. CWE-426(신뢰할 수 없는 검색 경로)로 분류된 걸 보면, 설정에 적힌 프로그램이나 라이브러리 경로를 공격자가 바꿀 수 있었던 걸로 보여(추정). 파일 이름과 실행 주체는 공개되지 않았어.",
+      "code": [
+        {
+          "kind": "vuln",
+          "label": "재구성, 실제 소스 아님(추정)",
+          "lang": "bash",
+          "code": "# root로 도는 스크립트가 누구나 쓸 수 있는 설정을 source\n. /var/npm/conf/runtime.conf   # 웹 계정이 쓰기 가능\n\"$HELPER_BIN\" --sync            # 설정에서 온 경로를 그대로 실행"
+        },
+        {
+          "kind": "fix",
+          "label": "재구성, 실제 소스 아님(추정)",
+          "lang": "bash",
+          "code": "# 설정 파일 소유자, 권한 확인 후 값만 파싱, 실행 경로는 고정\n[ \"$(stat -c %U:%a /etc/npm/runtime.conf)\" = \"root:600\" ] || exit 1\nHELPER_BIN=/usr/lib/npm/helper   # 설정에서 받지 않음\n\"$HELPER_BIN\" --sync"
+        }
+      ],
+      "trigger": "로컬, 낮은 권한 인증 필요(AV:L, PR:L). 웹 계정 셸처럼 이미 서버 안에 발판이 있어야 해.",
+      "exploitation": "실제 악용됨(Mitel 확인, CISA KEV). 무인증 웹 명령 주입이나 업로드로 얻은 웹 계정 권한을 root로 올리는 체인의 마지막 고리로 보여(추정). 공개 PoC는 확인 못 했어.",
+      "patch": "MiCollab 10.3 HF1(10.3.0.105)에서 수정. 벤더 권고 외에 바뀐 코드나 검증 로직의 세부는 공개되지 않았어. CISA KEV 조치 기한이 2026-12-21로 매우 짧아. 패치 전에는 MiCollab 웹 인터페이스(AWV, NPM 포함)를 인터넷에서 차단하고 VPN 뒤로 두는 게 현실적인 완화책이야.",
+      "detection": "공개 IOC는 확인 못 했어. NPM 설정 디렉터리 파일의 소유자, 권한, 수정 시각 변화와, root 프로세스가 /tmp나 웹 디렉터리의 바이너리를 실행한 흔적(auditd execve)을 봐."
+    },
+    "deepDive": null
+  },
+  {
     "cve": "CVE-2026-155121",
     "date": "2026-12-19",
     "grade": "orange",
@@ -17194,6 +17705,134 @@
       "exploitation": "이론상 가능(공개 PoC 확인 못 함). 버퍼 바깥의 서버 힙을 읽고 쓰는 프리미티브라, 읽기로 주소를 알아내고 쓰기로 포인터를 덮어 코드 실행까지 갈 수 있는 구조야(개념 수준, 추정). rpc 프로토콜에는 인증이 없어서 도달만 하면 돼.",
       "patch": "PR 35110(커밋 ce6625a)이 deserialize_tensor()에서 비어 있지 않은 텐서의 nb[0]이 ggml_type_size(type)보다 작으면 거부하고, nbytes가 0이어도 data 주소가 있으면 경계 검사를 하게 바꿨어. rpc_check_view()도 크기 0 뷰를 무조건 통과시키던 조건을 없애고, view_src->data가 null이면 크기 0, 오프셋 0만 허용해. b13467 이후 빌드로 올리고, rpc-server는 루프백이나 격리망에만 바인딩해.",
       "detection": "rpc-server 로그의 'nb[0] ... smaller than type size'나 'out of buffer bounds' 오류(패치 후 빌드에서 출력), rpc 포트(기본 50052)로의 외부 접속, rpc-server 프로세스 크래시를 봐."
+    },
+    "deepDive": null
+  },
+  {
+    "cve": "CVE-2026-156038",
+    "date": "2026-12-20",
+    "grade": "green",
+    "title": "FreeRDP TSMF 채널, 샘플이 채널 콜백 포인터를 따로 들고 있어 채널 닫힌 뒤 UAF",
+    "product": "FreeRDP 클라이언트 3.34.0 이전(TSMF 채널 활성 빌드)",
+    "summary": "FreeRDP의 레거시 TSMF(멀티미디어 리디렉션) 가상 채널에서, tsmf_on_close가 콜백의 stream_id와 일치하는 스트림만 멈추고 채널 콜백을 해제하는데, 다른 stream id의 ack 스레드가 그 콜백을 계속 참조해 UAF가 나. 악성 RDP 서버가 클라이언트 쪽 메모리를 오염시키는 방향의 버그야. 3.34.0에 FreeRDP 버그 10여 건이 같이 고쳐졌어.",
+    "cvss": 8.2,
+    "kev": false,
+    "poc": false,
+    "tags": [
+      "freerdp",
+      "rdp",
+      "tsmf",
+      "use-after-free",
+      "lifetime",
+      "CWE-416"
+    ],
+    "links": [
+      {
+        "label": "GHSA-9vf8-9p84-28m7",
+        "url": "https://github.com/FreeRDP/FreeRDP/security/advisories/GHSA-9vf8-9p84-28m7"
+      },
+      {
+        "label": "FreeRDP 3.34.0 태그",
+        "url": "https://github.com/FreeRDP/FreeRDP/releases/tag/3.34.0"
+      },
+      {
+        "label": "VulnCheck 권고",
+        "url": "https://www.vulncheck.com/advisories/freerdp-before-3.34.0-use-after-free-in-tsmf-channel-close"
+      },
+      {
+        "label": "NVD",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-156038"
+      },
+      {
+        "label": "CVE.org",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-156038"
+      }
+    ],
+    "history": [],
+    "detail": {
+      "rootCause": "TSMF_SAMPLE 구조체가 생성 시점의 IWTSVirtualChannelCallback* channel_callback과 TSMF_STREAM* stream을 복사해 들고 있었고, 샘플 ack 스레드는 재생이 끝나면 sample->channel_callback으로 tsmf_playback_ack를 보냈어. 그런데 채널 하나는 presentation_id, stream_id를 SET_CHANNEL_PARAMS로 받고, 닫힐 때 tsmf_on_close는 callback->stream_id에 해당하는 스트림만 정지한 뒤 콜백을 free해. 같은 프레젠테이션에 다른 stream id로 추가된 스트림의 샘플은 여전히 해제된 콜백 포인터를 들고 있으니, 콜백의 수명과 그것을 참조하는 샘플들의 수명이 분리된 게 깨진 불변식이야(CWE-416). SET_CHANNEL_PARAMS를 여러 번 보내 콜백의 stream_id를 바꿀 수 있었던 점도 정지 대상과 실제 사용 스트림을 어긋나게 만드는 데 기여해.",
+      "code": [
+        {
+          "kind": "vuln",
+          "label": "FreeRDP 3.33.0 channels/tsmf/client/tsmf_media.c 발췌",
+          "lang": "c",
+          "code": "struct _TSMF_SAMPLE {\n    ...\n    TSMF_STREAM* stream;\n    IWTSVirtualChannelCallback* channel_callback; /* 복사본, 수명 추적 안 됨 */\n};\nstatic BOOL tsmf_sample_ack(TSMF_SAMPLE* sample) {\n    return tsmf_playback_ack(sample->channel_callback, /* 해제됐을 수 있음 */\n                             sample->sample_id, sample->duration, sample->data_size);\n}"
+        },
+        {
+          "kind": "fix",
+          "label": "FreeRDP 3.33.0과 3.34.0 태그 diff 발췌(tsmf_media.c, tsmf_main.c)",
+          "lang": "c",
+          "code": "/* 샘플은 포인터 복사본 대신 스트림의 presentation을 통해 조회 */\nstatic BOOL tsmf_sample_ack(TSMF_STREAM* stream, const TSMF_SAMPLE* sample) {\n    if (!sample || !stream) return FALSE;\n    return tsmf_playback_ack(stream->presentation->channel_callback, sample->sample_id,\n                             sample->duration, sample->data_size);\n}\n/* tsmf_main.c: SET_CHANNEL_PARAMS는 한 번만 허용 */\nif (memcmp(&zero, callback->presentation_id, sizeof(zero)) != 0) { error = ERROR_INVALID_DATA; goto out; }"
+        }
+      ],
+      "trigger": "원격, 사용자 상호작용 필요: 피해자가 악성(또는 장악된) RDP 서버에 FreeRDP 클라이언트로 접속해야 해. TSMF 채널이 빌드와 연결 옵션에서 켜져 있어야 하는데, TSMF는 오래된 레거시 채널이라 많은 배포판 빌드에서 꺼져 있을 가능성이 커(추정, 빌드별 확인 필요).",
+      "exploitation": "이론상 가능(공개 PoC 확인 못 함). 서버가 채널 열기, 스트림 추가, 샘플 전송, 채널 닫기 순서를 조절해 ack 스레드가 해제된 콜백을 쓰게 만들 수 있어. 해제 직후 같은 크기 할당으로 그 자리를 채우면 콜백 vtable 호출 경로를 통한 제어 흐름 탈취로 이어질 수 있는 클래스지만, 스레드 경합이 끼어 신뢰성 있는 익스플로잇은 어려워(추정).",
+      "patch": "3.34.0에서 TSMF_SAMPLE의 channel_callback, stream 필드를 없애고, 재생, ack 함수가 TSMF_STREAM*를 인자로 받아 stream->presentation->channel_callback을 조회하도록 바꿨어. 비디오 재생 경로에는 stream_list 잠금을 실패 경로까지 일관되게 푸는 goto fail 정리가 들어갔고, SET_CHANNEL_PARAMS는 presentation_id가 0일 때만 받아 재설정을 막아. 같은 릴리스에 cliprdr 32비트 절단 힙 오버플로(CVE-2026-156030), TSMF 비디오 경합 OOB(CVE-2026-156039) 등이 같이 고쳐졌어. 임시 완화는 TSMF 채널을 쓰지 않는 것.",
+      "detection": "공개된 탐지 지표는 없어. 클라이언트 측이라 서버 로그로는 못 보고, xfreerdp 비정상 종료(코어 덤프, ASan 빌드라면 heap-use-after-free 보고)와 신뢰하지 않는 RDP 서버 접속 이력을 보는 정도야."
+    },
+    "deepDive": null
+  },
+  {
+    "cve": "CVE-2026-156125",
+    "date": "2026-12-20",
+    "grade": "orange",
+    "title": "Snipe-IT 원격 사용자 로그인, HTTP_ 헤더 이름 설정 시 헤더 하나로 아무 계정 로그인",
+    "product": "Grokability Snipe-IT 8.8.1 이전",
+    "summary": "자산 관리 도구 Snipe-IT의 원격 사용자(REMOTE_USER) 로그인에서, 헤더 이름 설정이 HTTP_로 시작하면 PHP가 요청 헤더로 그 서버 변수를 채우기 때문에 무인증 공격자가 헤더 하나로 슈퍼유저를 포함한 아무 계정에 로그인할 수 있어(CVSS 9.8). MFA와 감사 로그도 건너뛰어. 기본값(REMOTE_USER)이면 해당 없고, 그 설정을 바꾼 설치본만 영향이야.",
+    "cvss": 9.8,
+    "kev": false,
+    "poc": false,
+    "tags": [
+      "snipe-it",
+      "asset-management",
+      "authentication-bypass",
+      "php",
+      "header-spoofing",
+      "CWE-290"
+    ],
+    "links": [
+      {
+        "label": "GHSA-hr9m-63rg-9v85",
+        "url": "https://github.com/grokability/snipe-it/security/advisories/GHSA-hr9m-63rg-9v85"
+      },
+      {
+        "label": "grokability/snipe-it 커밋 a5927ca",
+        "url": "https://github.com/grokability/snipe-it/commit/a5927ca21e97b0568223f6ae4f65d097d392ad6b"
+      },
+      {
+        "label": "VulnCheck 권고",
+        "url": "https://www.vulncheck.com/advisories/snipe-it-before-8.8.1-authentication-bypass-via-remote-user-header-spoofing"
+      },
+      {
+        "label": "NVD",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-156125"
+      },
+      {
+        "label": "CVE.org",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-156125"
+      }
+    ],
+    "history": [],
+    "detail": {
+      "rootCause": "LoginController::loginViaRemoteUser()는 설정값 login_remote_user_header_name(기본 REMOTE_USER)을 키로 $request->server()에서 사용자 이름을 읽고, 값이 있으면 그 사용자로 세션을 만들어. REMOTE_USER는 앞단 웹 서버(SSO 모듈)가 인증 후 넣는 서버 변수라 클라이언트가 못 바꾸지만, PHP는 모든 요청 헤더 X-Foo를 $_SERVER['HTTP_X_FOO']로 자동 노출해. 그래서 관리자가 헤더 이름을 HTTP_X_REMOTE_USER처럼 설정하면 '앞단이 보증한 값'이라는 가정이 깨지고 클라이언트가 직접 신원을 주장하게 돼(CWE-290, 스푸핑에 의한 인증 우회). 설정 저장 시 검증도 없었어.",
+      "code": [
+        {
+          "kind": "vuln",
+          "label": "grokability/snipe-it 커밋 a5927ca 이전 LoginController.php 발췌",
+          "lang": "php",
+          "code": "$header_name = Setting::getSettings()->login_remote_user_header_name ?: 'REMOTE_USER';\n// HTTP_* 이면 클라이언트 요청 헤더가 그대로 들어옴\n$remote_user = $request->server($header_name);\nif (! isset($remote_user)) {\n    $remote_user = $request->server('REDIRECT_'.$header_name);\n}"
+        },
+        {
+          "kind": "fix",
+          "label": "grokability/snipe-it 커밋 a5927ca 발췌",
+          "lang": "php",
+          "code": "$header_name = Setting::getSettings()->login_remote_user_header_name ?: 'REMOTE_USER';\n// 이미 저장된 HTTP_ 값도 런타임에서 거부\nif (preg_match('/^HTTP_/i', $header_name)) {\n    Log::warning(sprintf('Refusing to honor HTTP_-prefixed ...', $header_name));\n    return;\n}\n$remote_user = $request->server($header_name);"
+        }
+      ],
+      "trigger": "원격, 무인증. 단 관리자가 원격 사용자 로그인을 켜고 헤더 이름을 HTTP_로 시작하는 값으로 설정한 경우만 해당(기본값 REMOTE_USER는 안전). 리버스 프록시 SSO를 헤더로 붙인 설치본이 이런 설정을 쓰기 쉬워.",
+      "exploitation": "이론상 가능(공개 PoC, 악용 보고 확인 못 함). 조건이 맞으면 GET /login 한 번으로 슈퍼유저 세션을 얻고, 자산, 사용자, 라이선스 키 데이터 전체를 읽고 바꿀 수 있어. 앞단 프록시가 같은 이름의 클라이언트 헤더를 지우도록 설정돼 있었다면 막혔을 수 있어(추정).",
+      "patch": "8.8.1(커밋 a5927ca)에서 런타임에 HTTP_ 접두 헤더 이름을 거부하고 경고 로그를 남기며, StoreSecuritySettings 요청 검증으로 저장 시점에도 막아. 회귀 테스트 RemoteUserHeaderSpoofingTest 추가. 같은 8.8.1에 비활성 사용자의 SCIM 토큰 우회(CVE-2026-156145) 등 20건 가까운 수정이 같이 들어가 있어. 임시로는 앞단 프록시에서 해당 헤더를 클라이언트 요청에서 제거하거나 설정을 REMOTE_USER로 되돌려.",
+      "detection": "패치 후에는 laravel.log의 'Refusing to honor HTTP_-prefixed login_remote_user_header_name' 경고가 설정 취약 여부 지표야. 패치 전 침해 확인은 웹 접근 로그에서 /login GET 직후 로그인 폼 POST 없이 생긴 세션, 평소와 다른 IP의 관리자 활동을 봐. 이 경로는 감사 로그를 남기지 않는다고 권고에 나와."
     },
     "deepDive": null
   },
@@ -19447,6 +20086,75 @@
       "exploitation": "Oracle 분류상 서버 장악(takeover)과 범위 변경(S:C)까지 가능. 공개 PoC, 악용 보고 없음. WebLogic은 과거 패치 공개 후 diff 분석으로 수일에서 수주 내 익스플로잇이 나온 이력이 많아.",
       "patch": "Oracle 2026년 11월 CSPU 패치. 세부 변경 내용은 비공개. 임시로는 WebLogic 관리 및 애플리케이션 포트를 신뢰 구간으로 제한.",
       "detection": "공개된 지표 없음. WebLogic 액세스 로그의 비정상 요청과 java 프로세스가 cmd.exe, powershell.exe, /bin/sh를 자식으로 띄우는 프로세스 트리(Sysmon EID 1, Linux auditd execve)를 일반 지표로 봐."
+    },
+    "deepDive": null
+  },
+  {
+    "cve": "CVE-2026-91974",
+    "date": "2026-12-20",
+    "grade": "orange",
+    "title": "Xen Orchestra Appliance 업데이터 WebSocket 무인증, 임의 npm 패키지 설치로 root 실행",
+    "product": "Vates Xen Orchestra Appliance xoa-updater 0.53.0 이전",
+    "summary": "XOA의 업데이트 서비스 /api/updater WebSocket에 인증이 없어, 무인증 공격자가 자기 URL과 그 SHA-1을 넘겨 악성 npm 패키지를 설치시키고 root로 코드를 실행할 수 있어(CVSS 9.8). 같은 날 XenStore 평문 SSH 비밀번호 노출(CVE-2026-91975)과 LDAP null 비밀번호 인증 우회(CVE-2026-91976)도 공개됐고, Xen Orchestra는 11월에 인증 우회가 실제 악용된 전력이 있어.",
+    "cvss": 9.8,
+    "kev": false,
+    "poc": false,
+    "tags": [
+      "xen-orchestra",
+      "xcp-ng",
+      "virtualization",
+      "websocket",
+      "missing-authentication",
+      "update-integrity",
+      "CWE-306"
+    ],
+    "links": [
+      {
+        "label": "GHSA-49m6-wr7w-2vch",
+        "url": "https://github.com/vatesfr/xen-orchestra/security/advisories/GHSA-49m6-wr7w-2vch"
+      },
+      {
+        "label": "VulnCheck 권고",
+        "url": "https://www.vulncheck.com/advisories/xen-orchestra-before-0.53.0-unauthenticated-rce-via-api-updater-websocket"
+      },
+      {
+        "label": "GHSA-2rm4-7pjj-q4gq(CVE-2026-91975)",
+        "url": "https://github.com/vatesfr/xen-orchestra/security/advisories/GHSA-2rm4-7pjj-q4gq"
+      },
+      {
+        "label": "GHSA-639q-f4mp-w69f(CVE-2026-91976)",
+        "url": "https://github.com/vatesfr/xen-orchestra/security/advisories/GHSA-639q-f4mp-w69f"
+      },
+      {
+        "label": "NVD",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-91974"
+      },
+      {
+        "label": "CVE.org",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-91974"
+      }
+    ],
+    "history": [],
+    "detail": {
+      "rootCause": "xo-server의 setUpProxies()가 /api/updater 경로의 WebSocket 업그레이드를 로컬 xoa-updater 서비스로 그대로 프록시하면서 사용자 세션을 확인하지 않았어. xoa-updater 쪽은 '앞단에서 인증된 요청만 온다'고 가정했으니 인증이 어디에도 없는 상태가 된 거야(CWE-306). 게다가 update()가 받는 패키지 URL과 무결성 해시를 둘 다 호출자가 주니, 해시 검사는 전송 오류만 잡을 뿐 출처 신뢰를 전혀 보장하지 못해. 서명이 아니라 호출자 제공 다이제스트로 무결성을 대신한 설계 결함이야.",
+      "code": [
+        {
+          "kind": "vuln",
+          "label": "재구성, 실제 소스 아님(권고 설명 기반)",
+          "lang": "javascript",
+          "code": "// xo-server: 업그레이드 요청을 세션 확인 없이 내부 서비스로 전달\nserver.on('upgrade', (req, socket, head) => {\n  if (req.url.startsWith('/api/updater')) {\n    proxy.ws(req, socket, head, { target: 'ws://localhost:9001' })\n  }\n})\n// updater: update({ url, sha1 }) 둘 다 호출자가 제공"
+        },
+        {
+          "kind": "fix",
+          "label": "재구성, 실제 소스 아님(추정)",
+          "lang": "javascript",
+          "code": "// 업그레이드 전에 세션과 관리자 권한 확인\nserver.on('upgrade', async (req, socket, head) => {\n  const user = await authenticateFromCookie(req)\n  if (!user || user.permission !== 'admin') return socket.destroy()\n  proxy.ws(req, socket, head, { target: 'ws://localhost:9001' })\n})\n// 패키지는 고정 레지스트리 + 벤더 서명 검증"
+        }
+      ],
+      "trigger": "원격, 무인증. XOA 웹 인터페이스(HTTP/HTTPS)에 닿으면 돼. XOA를 관리망 밖으로 노출한 환경이 가장 위험해.",
+      "exploitation": "이론상 가능(공개 PoC, 악용 보고 확인 못 함). 업데이터가 root로 패키지를 설치하니 설치 스크립트 실행만으로 XOA 장악이고, XOA는 관리 대상 XCP-ng 풀 전체의 자격 증명을 갖고 있어 하이퍼바이저와 모든 VM으로 이어질 수 있어. 11월 인증 우회(CVE-2026-133469)가 실제 악용된 제품이라 공격자 관심이 이미 있는 표면이야.",
+      "patch": "xoa-updater 0.53.0에서 수정. 정확한 diff는 확인 못 했어(xoa-updater는 공개 저장소 밖 컴포넌트로 보여). 91975는 같은 0.53.0, 91976은 xo-server-auth-ldap 0.10.14에서 수정. 임시로 XOA 웹 포트를 관리망으로 제한하고, XenStore의 vm-data/system-account-xoa-password가 남아 있으면 SSH 비밀번호를 바꿔.",
+      "detection": "XOA의 xo-server 로그에서 인증 세션 없는 /api/updater 업그레이드 요청, xoa-updater가 공식 레지스트리가 아닌 URL에서 패키지를 받은 기록, /usr/local/lib/node_modules 아래 예상 밖 패키지, root 소유 node 프로세스의 자식 셸을 봐."
     },
     "deepDive": null
   },
