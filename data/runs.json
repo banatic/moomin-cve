@@ -286,5 +286,11 @@
     "note": "CISA 12/18 KEV 10건: Mitel MiCollab MISA-2026-0015 8건(기존 2건 변화, 하드코딩 서비스 계정, 웹 서버 기본 설정, 저권한과 관리자 명령 주입, SQL 주입, NuPoint 설정 파일 LPE 6건 신규, 기한 12/21)과 Acronis cPanel 플러그인 LPE 2건. 변화로 Trellix HX Console 3건 제로데이 악용 확인(orange에서 red). 주의로 Snipe-IT HTTP_ 헤더 원격 사용자 로그인 우회(실제 diff), Xen Orchestra 업데이터 WebSocket 무인증 root 실행. 연구용으로 FreeRDP TSMF 콜백 수명 UAF(실제 태그 diff).",
     "count": 11,
     "deepDive": null
+  },
+  {
+    "date": "2026-12-21",
+    "note": "주말이라 CISA KEV 신규 등재 없음(마지막 12/18), 실제 악용이나 PoC가 붙은 주요 제품 이슈 없음. 연구용으로 Dokany 커널 드라이버 볼륨 레이블 길이 미검증(실제 diff), Overwolf Updater SYSTEM LPE, LLDAP 실패한 재바인드 권한 잔존(실제 diff), SQLite 숨김 열 ipkColumn 계산 오류(실제 diff). 과장 점검으로 IrfanView TXT 목록 스택 오버플로. 심층 설명은 Comodo ccekrnl.sys 커널 프로세스 핸들 브로커.",
+    "count": 5,
+    "deepDive": "CVE-2026-135485"
   }
 ]

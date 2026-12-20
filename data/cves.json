@@ -10733,6 +10733,14 @@
         "url": "https://www.vulncheck.com/advisories/comodo-internet-security-ccekrnl-sys-privilege-escalation-via-ioctl-0x22e01f"
       },
       {
+        "label": "LOLDrivers ccekrnl.dat 항목",
+        "url": "https://www.loldrivers.io/drivers/c08e6fc3-38f6-56fa-b937-922442dcbfba/"
+      },
+      {
+        "label": "LOLDrivers 이슈 443",
+        "url": "https://github.com/magicsword-io/LOLDrivers/issues/443"
+      },
+      {
         "label": "Comodo 포럼 보안 업데이트 공지",
         "url": "https://forums.comodo.com/t/important-security-update-cis-kill-switch-and-cleaning-essentials/364775"
       },
@@ -10745,29 +10753,34 @@
         "url": "https://www.cve.org/CVERecord?id=CVE-2026-135485"
       }
     ],
-    "history": [],
+    "history": [
+      {
+        "date": "2026-12-21",
+        "note": "심층 설명 추가. LOLDrivers 등재(12.2.2.8012 샘플, 해시와 파일명 Sigma 규칙) 반영, LOLDrivers 실측은 관리자 환경에서 일반 프로세스 종료까지이고 PPL, EDR 종료는 미확인이라는 점을 trigger, exploitation에 구분해 적음. METHOD_NEITHER 출력 포인터 문제(추정) 추가."
+      }
+    ],
     "detail": {
-      "rootCause": "ccekrnl.sys(디스크에는 ccekrnl.dat로 배포)는 IoCreateDevice로 \\Device\\CCEKrnl을 만들면서 보안 설명자를 지정하지 않아 기본 DACL이 적용되고, 결과적으로 인증된 로컬 사용자 누구나 디바이스를 열 수 있어(CWE-782). IOCTL 0x22e01f 핸들러는 호출자가 준 PID와 ACCESS_MASK로 ZwOpenProcess를 호출하는데, Zw 계열을 커널에서 부르면 PreviousMode가 KernelMode가 돼서 오브젝트 매니저의 접근 검사와 PPL 보호 수준 검사를 건너뛰어. 그렇게 얻은 핸들을 OBJ_KERNEL_HANDLE 없이 호출 프로세스의 핸들 테이블에 만들어 그대로 출력 버퍼로 돌려주니, 사용자 모드는 원래라면 절대 못 얻을 PROCESS_ALL_ACCESS 핸들을 갖게 돼(핸들 생성 방식 세부는 추정). 깨진 불변식은 '사용자 모드가 쥐는 핸들은 사용자 모드 기준 접근 검사를 통과한 것'이야. IOCTL 코드 자체를 풀면 DeviceType 0x22(FILE_DEVICE_UNKNOWN), Function 0x807, METHOD_NEITHER, FILE_READ_ACCESS와 FILE_WRITE_ACCESS 요구인데, 디바이스 DACL이 없으니 그 접근 비트 요구도 의미가 없어.",
-      "trigger": "로컬, 인증된 일반 사용자. Comodo CIS에 Cleaning Essentials나 Kill Switch가 설치돼 드라이버가 로드돼 있어야 해. BYOVD 시나리오에서는 관리자가 서명된 취약 드라이버를 직접 로드해야 하므로 이미 관리자인 공격자가 PPL과 EDR을 무력화하는 용도가 돼.",
-      "exploitation": "임의 프로세스에 대한 PROCESS_ALL_ACCESS 핸들이 프리미티브야. CVE 설명대로 NtTerminateProcess로 PPL 보호 백신, EDR 에이전트를 죽일 수 있고, SYSTEM 프로세스 핸들을 부모 프로세스 지정(PROC_THREAD_ATTRIBUTE_PARENT_PROCESS)에 써서 SYSTEM 토큰을 상속한 자식 프로세스를 만드는 식으로 권한 상승이 돼. 커널 메모리 손상 없이 순수 로직 결함이라 안정적이라는 점이 EDR 킬러 도구들이 이런 드라이버를 선호하는 이유야.",
-      "patch": "Comodo Internet Security 13.0.1.8194(ccekrnl.sys 13.0.1.8194)에서 수정, Xcitium Client Security에서는 11/5까지 해당 컴포넌트를 제거. 수정 바이너리 diff는 공개된 게 없어 무엇을 바꿨는지(디바이스 DACL 추가인지, IOCTL 제거인지) 확인 못 했어. 구버전 서명 드라이버는 패치와 무관하게 계속 BYOVD로 쓸 수 있으니 Microsoft 취약 드라이버 차단 목록(HVCI, WDAC) 반영 여부가 실질적인 완화책인데 반영 여부는 확인 못 했어.",
-      "detection": "Sysmon 이벤트 6(Driver loaded)에서 ccekrnl.sys 또는 ccekrnl.dat 로드, 특히 Comodo가 설치되지 않은 호스트에서의 로드. 서비스 생성(System 로그 7045, Sysmon 13의 HKLM\\SYSTEM\\CurrentControlSet\\Services 키 쓰기). EDR, 백신 프로세스의 예기치 않은 종료(Microsoft-Windows-Kernel-Process ETW의 ProcessStop, 보안 로그 4689). 핸들을 커널이 만들었으므로 ObRegisterCallbacks 기반 자기보호가 KernelHandle 플래그가 선 요청을 통과시키면 막지 못해(추정). 부모 PID 위장으로 생긴 SYSTEM 자식 프로세스는 Microsoft-Windows-Kernel-Process 이벤트의 ParentProcessID와 실제 생성 프로세스(생성 스레드의 프로세스)가 다른지로 찾을 수 있어.",
+      "rootCause": "ccekrnl.sys(디스크에는 ccekrnl.dat로 배포, 파일 설명 'COMODO Cleaning Essentials Driver')는 DriverEntry에서 IoCreateDevice로 \\Device\\CCEKrnl을 만들고 IoCreateSymbolicLink로 사용자 모드에 노출해. LOLDrivers 항목의 임포트 목록에 IoCreateDevice는 있고 IoCreateDeviceSecure는 없어서, 디바이스 오브젝트는 INF나 레지스트리로 따로 보안 설명자를 주지 않는 한 기본 DACL을 받아(CVE 설명은 '인증된 로컬 사용자 누구나 열 수 있음', CWE-782). IOCTL 0x22e01f를 풀면 DeviceType 0x22, Function 0x807, METHOD_NEITHER, FILE_READ_ACCESS|FILE_WRITE_ACCESS인데, 디바이스 DACL이 넓으면 이 접근 비트 요구는 열 때 이미 충족돼. 핸들러는 호출자 버퍼에서 PID, ACCESS_MASK, 출력 핸들 포인터를 꺼내 ZwOpenProcess에 그대로 넘기고 대상 프로세스나 접근 마스크를 제한하지 않아(LOLDrivers 정적 분석). 핵심은 Zw 계열을 커널에서 호출하면 시스템 서비스 디스패치를 거치며 PreviousMode가 KernelMode로 설정되고, NtOpenProcess는 그 모드를 ObOpenObjectByPointer의 AccessMode로 써서 SeAccessCheck를 건너뛴다는 점이야. 깨진 불변식은 '사용자 모드 프로세스 핸들 테이블에 들어가는 핸들은 그 사용자의 토큰으로 접근 검사를 통과한 것'이고, 드라이버가 이걸 대리(브로커)해 버리는 CWE-269 구조야.",
+      "trigger": "로컬. Comodo CIS에 Cleaning Essentials나 Kill Switch가 설치돼 드라이버가 로드돼 있어야 해. CVE와 VulnCheck는 일반 사용자 권한 상승으로 설명하지만, LOLDrivers 제출자의 런타임 재현은 관리자 환경에서 자기가 만든 평범한 자식 프로세스에 PROCESS_TERMINATE 핸들을 받아 종료한 것까지만이야. 즉 일반 사용자 접근 가능성은 CVE 설명 근거, 실측은 관리자 환경이라는 차이가 있어. BYOVD 시나리오에서는 관리자가 서명된 구버전 드라이버를 서비스로 등록해 로드해야 하므로, 이미 관리자인 공격자가 보호 프로세스를 다루는 용도가 돼.",
+      "exploitation": "프리미티브는 '임의 PID, 임의 접근 마스크의 프로세스 핸들'이야. 핸들이 OBJ_KERNEL_HANDLE 없이 호출 스레드의 프로세스(METHOD_NEITHER라 IOCTL이 호출자 문맥에서 실행)에 만들어지면 사용자 모드에서 바로 쓸 수 있어(핸들 속성 세부는 추정). 여기서 개념적으로 두 갈래가 나와. 하나는 PROCESS_TERMINATE로 백신, EDR 프로세스 종료, 다른 하나는 SYSTEM 프로세스 핸들을 부모 프로세스 지정 속성에 써서 SYSTEM 토큰을 상속한 자식을 만드는 권한 상승이야(CVE 설명 기준). PPL에 대해서는, 커널 모드 오픈이 PspProcessOpen의 보호 수준 검사를 피하는지가 관건인데 LOLDrivers는 '보호 프로세스 접근과 EDR 종료는 확인되지 않음'이라고 명시하고 있어 공개 실측은 없어. 또 출력 핸들 포인터를 검증 없이 ZwOpenProcess에 넘기면 KernelMode라 ProbeForWrite도 안 돼서 임의 주소에 핸들 값을 쓰는 부가 프리미티브가 될 수 있어(추정, 공개 확인 없음). 메모리 손상 없는 순수 로직 결함이라 안정적이라는 점이 EDR 킬러 도구가 이런 드라이버를 찾는 이유야.",
+      "patch": "Comodo Internet Security 13.0.1.8194(ccekrnl.sys 13.0.1.8194)에서 수정, Xcitium Client Security에서는 11/5까지 해당 컴포넌트를 제거. 수정 바이너리 diff는 공개된 게 없어 무엇을 바꿨는지(디바이스 DACL 추가, 호출자 검증, IOCTL 제거 중 무엇인지) 확인 못 했어. LOLDrivers에는 2026-09-19 생성, 2026-10-26 탐지 규칙 생성으로 12.2.2.8012 샘플(SHA256 bf0c3dde...81e5)이 등재돼 있어. 구버전 서명 드라이버는 패치와 무관하게 계속 BYOVD로 쓸 수 있으니 Microsoft 취약 드라이버 차단 목록(HVCI, WDAC) 반영이 실질적인 완화책인데 반영 여부는 확인 못 했어. 해당 제품을 안 쓰는 환경이면 WDAC 해시 거부 규칙으로 직접 막는 게 확실해.",
+      "detection": "드라이버 로드: Sysmon 이벤트 6(ImageLoaded가 \\ccekrnl.dat 또는 ccekrnl.sys로 끝남, 서명자 COMODO), Microsoft-Windows-Kernel-Process ETW의 ImageLoad. LOLDrivers는 해시 규칙(level high)과 파일명 규칙(level low, 수정 버전도 걸릴 수 있음)을 Sigma로 제공해. Comodo가 설치되지 않은 호스트에서의 로드가 가장 강한 신호야. 서비스 생성: System 로그 7045, Sysmon 13의 HKLM\\SYSTEM\\CurrentControlSet\\Services 쓰기. 핸들 오용: Microsoft-Windows-Threat-Intelligence ETW는 PPL 소비자만 받을 수 있고 핸들 오픈 자체는 기록 안 하니, ObRegisterCallbacks 기반 보호가 현실적인데 콜백은 커널 핸들(KernelHandle 플래그)도 보지만 이를 무시하도록 짠 제품이면 못 막아(추정). 결과 관측: EDR, 백신 프로세스의 예기치 않은 종료(Kernel-Process ProcessStop, 보안 로그 4689), 부모 PID 위장 SYSTEM 자식은 Kernel-Process ProcessStart 이벤트의 ParentProcessID와 이벤트 헤더의 실제 생성 프로세스 ID 불일치로 찾을 수 있어.",
       "code": [
         {
           "kind": "vuln",
-          "label": "재구성, 실제 소스 아님: CVE 설명 기반",
+          "label": "재구성, 실제 소스 아님: CVE 설명과 LOLDrivers 정적 분석 기반",
           "lang": "c",
-          "code": "IoCreateDevice(drv, 0, &name /* \\\\Device\\\\CCEKrnl */, FILE_DEVICE_UNKNOWN,\n               0, FALSE, &dev);            /* 보안 설명자 없음 */\n/* IOCTL 0x22e01f */\nCLIENT_ID cid = { (HANDLE)in->Pid, NULL };\nZwOpenProcess(&h, in->DesiredAccess, &oa, &cid); /* PreviousMode=KernelMode, 접근 검사 생략 */\nout->Handle = h;                           /* 사용자에게 그대로 반환 */"
+          "code": "IoCreateDevice(drv, 0, &name /* \\\\Device\\\\CCEKrnl */, FILE_DEVICE_UNKNOWN,\n               0, FALSE, &dev);             /* 보안 설명자 지정 없음 */\n/* IOCTL 0x22e01f, METHOD_NEITHER: 호출자 문맥에서 실행 */\nCLIENT_ID cid = { (HANDLE)in->Pid, NULL };  /* 대상 제한 없음 */\nZwOpenProcess(in->OutHandle /* 호출자 포인터 */, in->DesiredAccess, &oa, &cid);\n/* Zw -> PreviousMode=KernelMode -> ObOpenObjectByPointer(..., KernelMode) 접근 검사 생략 */"
         },
         {
           "kind": "fix",
           "label": "재구성, 실제 소스 아님: 일반적인 수정 방향",
           "lang": "c",
-          "code": "/* 디바이스를 SYSTEM, Administrators만 열 수 있게 */\nIoCreateDeviceSecure(drv, 0, &name, FILE_DEVICE_UNKNOWN, 0, FALSE,\n                     &SDDL_DEVOBJ_SYS_ALL_ADM_ALL, &guid, &dev);\n/* 핸들은 호출자 권한으로 검사해서 만들기 */\nObOpenObjectByPointer(proc, 0, NULL, in->DesiredAccess,\n                      *PsProcessType, UserMode, &h); /* UserMode 접근 검사 */"
+          "code": "/* 디바이스를 SYSTEM, Administrators만 열 수 있게 */\nIoCreateDeviceSecure(drv, 0, &name, FILE_DEVICE_UNKNOWN, FILE_DEVICE_SECURE_OPEN,\n                     FALSE, &SDDL_DEVOBJ_SYS_ALL_ADM_ALL, &guid, &dev);\n/* 핸들은 호출자 모드로 접근 검사해서 만들기 */\nPsLookupProcessByProcessId((HANDLE)pid, &proc);\nObOpenObjectByPointer(proc, 0, NULL, access, *PsProcessType,\n                      Irp->RequestorMode /* UserMode면 검사 수행 */, &h);"
         }
       ]
     },
-    "deepDive": null
+    "deepDive": "2026-12-21"
   },
   {
     "cve": "CVE-2026-136270",
@@ -17709,6 +17722,141 @@
     "deepDive": null
   },
   {
+    "cve": "CVE-2026-155962",
+    "date": "2026-12-21",
+    "grade": "gray",
+    "title": "IrfanView TXT 파일 목록 가져오기 스택 오버플로, VulDB의 원격 7.5는 과장",
+    "product": "IrfanView 4.76 이하 (i_view64.exe), 수정판은 2027년 봄 예정",
+    "summary": "IrfanView의 슬라이드쇼, 일괄 변환, 썸네일 창에서 TXT 파일 목록을 불러올 때, 확장자 없는 줄을 TXT 파일 폴더 경로 뒤에 길이 검사 없이 이어 붙여 스택 버퍼를 넘쳐. 크래시 PoC가 공개됐고 수정판은 아직 없어. 다만 피해자가 메뉴에서 그 TXT를 직접 골라 불러와야 하고 /GS 쿠키에 걸리는 크래시 수준이라, VulDB가 붙인 '원격, CVSS v2 7.5'는 실제 위험보다 커.",
+    "cvss": 6.3,
+    "kev": false,
+    "poc": true,
+    "tags": [
+      "windows",
+      "irfanview",
+      "stack-overflow",
+      "user-interaction",
+      "school-pc",
+      "cwe-121"
+    ],
+    "links": [
+      {
+        "label": "연구자 분석과 PoC (dwBruijn/CVEs)",
+        "url": "https://github.com/dwBruijn/CVEs/blob/main/IrfanView/TXT/filelist.md"
+      },
+      {
+        "label": "VulDB 461630",
+        "url": "https://vuldb.com/vuln/461630"
+      },
+      {
+        "label": "IrfanView 공식",
+        "url": "https://www.irfanview.com/"
+      },
+      {
+        "label": "NVD",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-155962"
+      },
+      {
+        "label": "CVE.org",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-155962"
+      }
+    ],
+    "history": [],
+    "detail": {
+      "rootCause": "연구자의 i_view64.exe 4.76 디컴파일에 따르면, TXT 목록의 각 줄을 1072 WCHAR 스택 버퍼(local_1318)로 읽고, 줄에 인식 가능한 확장자가 없으면 두 번째 스택 버퍼(local_8a8)에 TXT 파일 자신의 드라이브와 폴더 경로를 채운 뒤 NUL 위치를 찾아 거기서부터 현재 줄을 NUL이 나올 때까지 복사해. 이 복사 루프는 대상 버퍼 크기를 전혀 검사하지 않아(디스어셈블리상 MOVZX, MOV 두 명령 루프에 종료 조건은 원본 NUL뿐). 한 줄은 1071자로 잘려 읽히지만 앞에 붙는 폴더 경로 길이만큼 대상 버퍼를 넘치니, 넘치는 양은 폴더 경로 길이에 묶여. CWE-121.",
+      "trigger": "사용자 상호작용 필수. 피해자가 IrfanView에서 슬라이드쇼(또는 일괄 변환, 썸네일) 대화상자를 열고 'TXT 파일에서 파일 이름 불러오기'로 공격자가 준 TXT를 직접 골라야 해. 이미지 파일을 여는 것만으로는 트리거되지 않아. 원격은 그 TXT를 전달하는 경로가 원격이라는 뜻일 뿐이야.",
+      "exploitation": "공개된 것은 크래시 PoC(긴 줄 하나)뿐이야. 스택 쿠키(/GS)를 넘어 쓰는 양이 폴더 경로 길이로 제한되고, 쿠키 검사에서 프로세스가 종료되는 수준으로 보이며 코드 실행 시연은 없어. 그래서 과장 점검(gray)으로 분류했어.",
+      "patch": "벤더는 다음 정식판(2027년 봄)에서 고친다고만 했고 현재 패치 없음. 완화책은 출처 모를 TXT 목록을 불러오지 않는 것. 학교 PC 관점에서 실질 위험은 낮아.",
+      "detection": "i_view64.exe 비정상 종료(Application 로그 EID 1000, 예외 코드 0xC0000409 STATUS_STACK_BUFFER_OVERRUN이면 /GS 검출). 매우 긴 줄을 가진 .txt를 IrfanView가 연 직후의 크래시.",
+      "code": [
+        {
+          "kind": "vuln",
+          "label": "연구자 디컴파일 발췌 (dwBruijn, i_view64.exe 4.76)",
+          "lang": "c",
+          "code": "FUN_14010e270(param_1, local_8a8, (int)lVar12 + 4); // local_8a8 <- TXT 파일 폴더 경로\ndo { puVar14 = puVar5; puVar5 = puVar14 + 2; }\nwhile (*(short *)(puVar14 + 2) != 0);            // 경로 끝(NUL) 찾기\ndo {\n    WVar3 = local_1318[lVar8]; lVar8 = lVar8 + 1;\n    *(WCHAR *)(puVar14 + lVar8 * 2) = WVar3;      // 대상 크기 검사 없이 현재 줄 이어 붙임\n} while (WVar3 != L'\\0');"
+        },
+        {
+          "kind": "fix",
+          "label": "재구성, 실제 소스 아님: 일반적인 수정 방향",
+          "lang": "c",
+          "code": "WCHAR full[MAX_PATH_W];\nif (FAILED(StringCchCopyW(full, ARRAYSIZE(full), folder)) ||\n    FAILED(StringCchCatW(full, ARRAYSIZE(full), line))) // 남은 크기 안에서만 결합\n    continue;                                         // 너무 길면 그 줄은 건너뜀"
+        }
+      ]
+    },
+    "deepDive": null
+  },
+  {
+    "cve": "CVE-2026-155977",
+    "date": "2026-12-21",
+    "grade": "green",
+    "title": "Dokany 커널 드라이버, 볼륨 레이블 길이 미검증으로 커널 풀 경계 밖 읽기 쓰기",
+    "product": "Dokany 2.3.1.1000 이하 (dokan2.sys, sys/volume.c)",
+    "summary": "사용자 모드 파일 시스템 드라이버 Dokany의 커널 쪽 볼륨 정보 처리에서 길이 검증이 빠져 있었어. 질의 완료 경로는 사용자 모드 FS가 돌려준 응답 버퍼(EventInfo->Buffer)에 커스텀 레이블을 IRP 출력 길이 기준으로 덮어써서 응답 할당보다 멀리 쓸 수 있고, 레이블 설정 경로는 VolumeLabelLength를 입력 길이와 비교하지 않고 그만큼 복사해. Google 쪽 기여자가 고친 하드닝 커밋 c1c140a로 확인했고, 공개 익스플로잇은 없어.",
+    "cvss": 4.4,
+    "kev": false,
+    "poc": false,
+    "tags": [
+      "windows",
+      "kernel-driver",
+      "dokany",
+      "filesystem",
+      "irp",
+      "pool-overflow",
+      "cwe-787"
+    ],
+    "links": [
+      {
+        "label": "dokan-dev/dokany 수정 커밋 c1c140a",
+        "url": "https://github.com/dokan-dev/dokany/commit/c1c140a3f1a68144307be67035b6d8167b2be9ee"
+      },
+      {
+        "label": "dokany PR 1483",
+        "url": "https://github.com/dokan-dev/dokany/pull/1483"
+      },
+      {
+        "label": "VulDB 461645",
+        "url": "https://vuldb.com/vuln/461645"
+      },
+      {
+        "label": "NVD",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-155977"
+      },
+      {
+        "label": "CVE.org",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-155977"
+      }
+    ],
+    "history": [],
+    "detail": {
+      "rootCause": "Dokany는 IRP_MJ_QUERY_VOLUME_INFORMATION을 사용자 모드 FS 프로세스로 넘기고, 그 응답(EVENT_INFORMATION)을 받아 DokanCompleteQueryVolumeInformation에서 IRP의 SystemBuffer로 복사해. 수정 전 코드는 FileFsVolumeInformation이고 Dcb->VolumeLabel이 설정돼 있으면, 레이블을 먼저 EventInfo->Buffer 위에 직접 쓰는데 상한을 IRP 출력 길이(bufferLen)에서 헤더를 뺀 값으로 잡았어. EventInfo->Buffer의 실제 크기는 사용자 모드가 돌려준 EventInfo->BufferLength라서(이 값은 bufferLen 이하라는 것만 검사됨), 응답을 짧게 주면 레이블 복사가 응답 할당 끝을 넘어가(할당 크기 관계는 추정). 또 bufferLen이 FIELD_OFFSET(FILE_FS_VOLUME_INFORMATION, VolumeLabel)보다 작으면 remainingLength가 ULONG 언더플로해서 상한 자체가 사라져. 레이블 설정 쪽 DokanDispatchSetVolumeInformation은 sizeof(FILE_FS_LABEL_INFORMATION)만 검사하고 Info->VolumeLabelLength를 SetVolume.Length와 비교하지 않은 채 그 길이만큼 SystemBuffer에서 복사해 풀 경계 밖 읽기가 되고, Dcb->VolumeLabel 교체와 질의 쪽 읽기 사이에 잠금도 없었어. 깨진 불변식은 '커널이 쓰는 길이는 그 버퍼를 할당한 쪽이 정한 길이를 넘지 않는다'이고, CWE-787, CWE-125, CWE-191 조합이야.",
+      "trigger": "로컬. Dokany 드라이버가 설치돼 있고 공격자가 사용자 모드 FS(마운트 프로세스)를 제어해야 해. 일반 사용자가 Dokan 볼륨을 마운트할 수 있는 구성이면 권한 상승 경계가 되고(추정), 관리자만 마운트하는 구성이면 경계가 약해. 레이블 설정 경로는 그 볼륨에 FSCTL 수준 SetVolumeInformation을 보낼 수 있는 아무 프로세스나 가능해.",
+      "exploitation": "질의 경로는 커널 풀에서 레이블 내용(공격자가 SetVolumeInformation으로 정한 문자열)으로 선형 OOB 쓰기를 주는 프리미티브고, 레이블 설정 경로는 SystemBuffer 뒤쪽 풀 데이터를 레이블로 끌어와 이후 질의로 사용자에게 돌려주는 정보 노출로 이어질 수 있어(추정). 공개 자료는 크래시, 하드닝 수준이고 코드 실행 시연은 없어. CNA 점수도 4.4로 낮게 매겼어.",
+      "patch": "커밋 c1c140a(2026-12-04)에서 질의 완료는 EventInfo->Buffer를 먼저 SystemBuffer로 복사한 뒤 SystemBuffer 위에서 레이블을 고치게 바꿨고, 상태가 성공 또는 STATUS_BUFFER_OVERFLOW이며 writtenLength와 bufferLen이 헤더 크기 이상일 때만 수정, Dcb->Resource 공유 잠금, WCHAR 정렬 절단, 잘리면 STATUS_BUFFER_OVERFLOW 반환을 넣었어. FILE_READ_ONLY_VOLUME 플래그 쓰기도 헤더 크기 검사 뒤로 옮겼어. 설정 경로는 VolumeLabelLength가 입력 길이 minus 헤더 이하, 2바이트 정렬, MAXIMUM_VOLUME_LABEL_LENGTH 이하, 중간 NUL 없음을 검사하고 DokanAllocZero로 할당해. 이 커밋이 포함된 정식 릴리스 번호는 확인 못 했어.",
+      "detection": "공개 IoC 없음. 드라이버 로드는 Sysmon 이벤트 6(dokan2.sys), 마운트는 Dokan 서비스 로그와 Mount Manager 이벤트로 볼 수 있어. 레이블이 비정상적으로 길거나 NUL을 품은 SetVolumeInformation, 짧은 응답 직후 BSOD(풀 손상, BugCheck 0x19, 0xC1 등)가 단서야. 일반 사용자 세션에서 Dokan 볼륨이 마운트되는지 자체를 인벤토리로 확인하는 게 현실적이야.",
+      "code": [
+        {
+          "kind": "vuln",
+          "label": "dokan-dev/dokany 커밋 c1c140a 이전 sys/volume.c 발췌",
+          "lang": "c",
+          "code": "PFILE_FS_VOLUME_INFORMATION volumeInfo =\n    (PFILE_FS_VOLUME_INFORMATION)EventInfo->Buffer; // 사용자 모드 응답 버퍼에 직접 씀\nULONG remainingLength = bufferLen;               // IRP 출력 길이 기준\nremainingLength -= FIELD_OFFSET(FILE_FS_VOLUME_INFORMATION, VolumeLabel[0]); // 작으면 언더플로\n...\nRtlCopyMemory(volumeInfo->VolumeLabel, RequestContext->Dcb->VolumeLabel,\n              bytesToCopy);                      // 응답 할당 크기와 무관한 길이"
+        },
+        {
+          "kind": "fix",
+          "label": "dokan-dev/dokany 커밋 c1c140a 발췌",
+          "lang": "c",
+          "code": "RtlCopyMemory(buffer, EventInfo->Buffer, EventInfo->BufferLength); // 먼저 SystemBuffer로\n...\nif (... hasValidOutput && bufferLen >= volumeHeaderSize &&\n    writtenLength >= volumeHeaderSize) {\n  ExAcquireResourceSharedLite(&RequestContext->Dcb->Resource, TRUE); // 레이블 교체와 직렬화\n  PFILE_FS_VOLUME_INFORMATION volumeInfo = (PFILE_FS_VOLUME_INFORMATION)buffer;\n  ULONG remainingLength = bufferLen - volumeHeaderSize; // 검사 뒤라 언더플로 없음"
+        },
+        {
+          "kind": "fix",
+          "label": "dokan-dev/dokany 커밋 c1c140a 발췌 (레이블 설정 경로)",
+          "lang": "c",
+          "code": "const ULONG maxLabelBytes = inputLength - headerSize;\nif (Info->VolumeLabelLength > maxLabelBytes ||        // 입력 버퍼 밖 복사 차단\n    (Info->VolumeLabelLength % sizeof(WCHAR)) != 0) {\n  return STATUS_INVALID_PARAMETER;\n}\nif (Info->VolumeLabelLength > MAXIMUM_VOLUME_LABEL_LENGTH) {\n  return STATUS_INVALID_VOLUME_LABEL;\n}"
+        }
+      ]
+    },
+    "deepDive": null
+  },
+  {
     "cve": "CVE-2026-156038",
     "date": "2026-12-20",
     "grade": "green",
@@ -17833,6 +17981,201 @@
       "exploitation": "이론상 가능(공개 PoC, 악용 보고 확인 못 함). 조건이 맞으면 GET /login 한 번으로 슈퍼유저 세션을 얻고, 자산, 사용자, 라이선스 키 데이터 전체를 읽고 바꿀 수 있어. 앞단 프록시가 같은 이름의 클라이언트 헤더를 지우도록 설정돼 있었다면 막혔을 수 있어(추정).",
       "patch": "8.8.1(커밋 a5927ca)에서 런타임에 HTTP_ 접두 헤더 이름을 거부하고 경고 로그를 남기며, StoreSecuritySettings 요청 검증으로 저장 시점에도 막아. 회귀 테스트 RemoteUserHeaderSpoofingTest 추가. 같은 8.8.1에 비활성 사용자의 SCIM 토큰 우회(CVE-2026-156145) 등 20건 가까운 수정이 같이 들어가 있어. 임시로는 앞단 프록시에서 해당 헤더를 클라이언트 요청에서 제거하거나 설정을 REMOTE_USER로 되돌려.",
       "detection": "패치 후에는 laravel.log의 'Refusing to honor HTTP_-prefixed login_remote_user_header_name' 경고가 설정 취약 여부 지표야. 패치 전 침해 확인은 웹 접근 로그에서 /login GET 직후 로그인 폼 POST 없이 생긴 세션, 평소와 다른 IP의 관리자 활동을 봐. 이 경로는 감사 로그를 남기지 않는다고 권고에 나와."
+    },
+    "deepDive": null
+  },
+  {
+    "cve": "CVE-2026-156293",
+    "date": "2026-12-21",
+    "grade": "green",
+    "title": "LLDAP 실패한 재바인드가 이전 관리자 권한을 그대로 남김",
+    "product": "LLDAP 0.6.4 미만",
+    "summary": "LLDAP의 LdapHandler::do_bind는 바인드가 성공할 때만 self.user_info를 덮어쓰고 실패하면 손대지 않아서, 같은 연결에서 먼저 관리자로 바인드했던 권한이 실패한 재바인드 뒤에도 남아. 관리자 연결 하나로 사용자 비밀번호를 검증하는 애플리케이션이라면 로그인 실패 뒤 작업이 관리자 권한으로 돌 수 있어. 인증 상태 기계의 '실패 시 초기화' 누락이라는 고전 버그 클래스라 볼 만해.",
+    "cvss": 4.8,
+    "kev": false,
+    "poc": false,
+    "tags": [
+      "ldap",
+      "authentication",
+      "state-machine",
+      "rust",
+      "lldap",
+      "cwe-287"
+    ],
+    "links": [
+      {
+        "label": "lldap 수정 커밋 b96e3e1",
+        "url": "https://github.com/lldap/lldap/commit/b96e3e14e09d21b1a6c71dcb8a55bfbbf923e156"
+      },
+      {
+        "label": "lldap 이슈 1548",
+        "url": "https://github.com/lldap/lldap/issues/1548"
+      },
+      {
+        "label": "lldap v0.6.4 릴리스",
+        "url": "https://github.com/lldap/lldap/releases/tag/v0.6.4"
+      },
+      {
+        "label": "VulnCheck 권고",
+        "url": "https://www.vulncheck.com/advisories/lldap-before-0.6.4-improper-authentication-via-retained-authorization-after-failed-bind"
+      },
+      {
+        "label": "NVD",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-156293"
+      },
+      {
+        "label": "CVE.org",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-156293"
+      }
+    ],
+    "history": [],
+    "detail": {
+      "rootCause": "crates/ldap/src/handler.rs의 LdapHandler는 연결마다 하나씩 있고 self.user_info(Option)가 '지금 이 연결이 누구로 인증됐는가'를 담아. do_bind는 password::do_bind가 Ok면 get_permissions_for_user 결과로 user_info를 덮어쓰지만, Err면 결과 코드만 돌려주고 user_info는 그대로 둬. RFC 4511상 바인드 요청은 이전 인증 상태를 먼저 익명으로 되돌려야 하는데, 이 불변식이 실패 경로에서 깨진 거야. 게다가 성공 경로도 get_permissions_for_user가 실패하면 .ok()로 None을 넣으면서 결과는 Success로 돌려주는 불일치가 있었어. CWE-287.",
+      "trigger": "원격, 무인증이지만 AC:H, AT:P. 애플리케이션이 서비스 계정(관리자 권한)으로 LDAP 연결을 열어 둔 채, 사용자 로그인 검증을 그 같은 연결에서 사용자 DN 재바인드로 하고, 실패 뒤에도 그 연결로 검색이나 수정을 계속하는 구현이어야 해.",
+      "exploitation": "공격자는 틀린 비밀번호로 로그인을 시도하는 것만으로, 이후 그 연결에서 애플리케이션이 하는 LDAP 작업이 관리자 권한으로 실행되게 만들어. 애플리케이션이 실패 응답을 제대로 처리하면 영향이 없고, 실패 뒤 같은 연결로 사용자 정보를 조회해 판단하는 로직이 있을 때만 의미가 있어. 공개 PoC는 없고 수정 커밋의 단위 테스트가 동작을 보여줘.",
+      "patch": "0.6.4(커밋 b96e3e1)에서 do_bind 첫 줄에 self.user_info = None을 넣어 어떤 결과든 먼저 익명으로 되돌리고, 권한 조회 실패는 OperationsError로 돌려 성공으로 보고하지 않게 바꿨어. 테스트 test_failed_rebind_clears_previous_authorization가 실패 뒤 whoami가 빈 값이고 검색이 거부되는지 확인해.",
+      "detection": "LLDAP 로그에서 같은 연결의 관리자 바인드 성공 뒤 다른 DN의 바인드 실패, 그 직후 검색이나 수정 요청이 이어지는 패턴. 애플리케이션 쪽에서는 로그인 실패 직후 같은 LDAP 세션의 쓰기 작업.",
+      "code": [
+        {
+          "kind": "vuln",
+          "label": "lldap v0.6.3 crates/ldap/src/handler.rs 발췌",
+          "lang": "rust",
+          "code": "match password::do_bind(self.ldap_info, request, self.get_login_handler()).await {\n    Ok(user_id) => {\n        self.user_info = self.backend_handler\n            .get_permissions_for_user(user_id).await.ok(); // 실패해도 Success 반환\n        (LdapResultCode::Success, \"\".to_string())\n    }\n    Err(err) => (err.code, err.message), // user_info 그대로, 이전 관리자 권한 잔존\n};"
+        },
+        {
+          "kind": "fix",
+          "label": "lldap 커밋 b96e3e1 발췌",
+          "lang": "rust",
+          "code": "self.user_info = None; // 바인드 시작 시 항상 익명으로 초기화\nmatch password::do_bind(...).await {\n    Ok(user_id) => match self.backend_handler.get_permissions_for_user(user_id).await {\n        Ok(user_info) => { self.user_info = Some(user_info); (LdapResultCode::Success, ...) }\n        Err(_) => (LdapResultCode::OperationsError, ...), // 권한 못 읽으면 실패로\n    },\n    Err(err) => (err.code, err.message),\n}"
+        }
+      ]
+    },
+    "deepDive": null
+  },
+  {
+    "cve": "CVE-2026-156319",
+    "date": "2026-12-21",
+    "grade": "green",
+    "title": "Overwolf Updater 서비스, 업데이트 내용 진위 미검증으로 일반 사용자 SYSTEM 실행",
+    "product": "Overwolf for Windows 0.314.1.1 미만",
+    "summary": "게임 오버레이 플랫폼 Overwolf의 Updater 서비스는 SYSTEM으로 도는데, 처리하는 업데이트 내용의 진위를 검증하지 않아 로컬 일반 사용자가 SYSTEM으로 코드를 실행할 수 있어(CWE-345, VulnCheck 공개). 구체적인 IPC나 파일 경로 세부는 공개되지 않았어. 학생이 게임용으로 설치하는 경우가 있어 학교 PC 인벤토리 관점에서 볼 만해.",
+    "cvss": 7.8,
+    "kev": false,
+    "poc": false,
+    "tags": [
+      "windows",
+      "lpe",
+      "updater",
+      "system-service",
+      "overwolf",
+      "cwe-345"
+    ],
+    "links": [
+      {
+        "label": "VulnCheck 권고",
+        "url": "https://www.vulncheck.com/advisories/overwolf-for-windows-before-0.314.1.1-local-privilege-escalation-via-updater-service"
+      },
+      {
+        "label": "Overwolf 변경 기록",
+        "url": "https://dev.overwolf.com/ow-native/getting-started/changelog/ow-changelog/"
+      },
+      {
+        "label": "NVD",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-156319"
+      },
+      {
+        "label": "CVE.org",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-156319"
+      }
+    ],
+    "history": [],
+    "detail": {
+      "rootCause": "Overwolf Updater 서비스(SYSTEM)가 낮은 권한 사용자가 영향을 줄 수 있는 업데이트 입력을 받아 처리하면서, 그 내용이 Overwolf가 서명한 것인지 확인하지 않아(CWE-345). 깨진 불변식은 '권한 높은 업데이터가 실행하는 코드는 벤더 서명으로 진위가 확인된 것'이야. 입력이 들어오는 경로(명명된 파이프, 로컬 소켓, 사용자 쓰기 가능 디렉터리 등)와 검증이 빠진 함수 이름은 공개되지 않았어. Overwolf는 2020년 심볼릭 링크 LPE(CVE-2020-15932), 2024년 LPE(CVE-2024-7834)도 있었던 같은 계열 컴포넌트야.",
+      "trigger": "로컬, 관리자 아닌 일반 사용자 계정, 사용자 상호작용 불필요(CVSS AV:L/PR:L/UI:N). Overwolf가 설치돼 Updater 서비스가 돌고 있어야 해.",
+      "exploitation": "공격자가 고른 내용을 업데이터가 SYSTEM 문맥에서 실행하거나 설치하게 만드는 구조라 메모리 손상 없이 바로 SYSTEM 코드 실행이 돼. 공개 PoC는 확인 못 했어(검색에 Overwolf2SYSTEM이라는 GitHub 저장소가 보였지만 git으로 접근이 안 돼 내용과 존재를 확인 못 함).",
+      "patch": "0.314.1.1에서 수정. 무엇을 바꿨는지(서명 검증 추가, IPC 접근 제어 등)는 공개 세부가 없어 확인 못 했어. 임시 완화책은 Overwolf 제거 또는 서비스 비활성화.",
+      "detection": "공개 IoC 없음. 일반적인 업데이터 LPE 관점으로는 Overwolf Updater 서비스 프로세스가 Overwolf 서명이 아닌 바이너리나 cmd.exe, powershell.exe를 자식으로 만드는지(Sysmon 1, ParentImage 기준), 사용자 쓰기 가능 경로의 파일을 SYSTEM이 로드하는지(Sysmon 7)를 보면 돼(추정).",
+      "code": [
+        {
+          "kind": "vuln",
+          "label": "재구성, 실제 소스 아님: CWE-345 일반 패턴",
+          "lang": "c",
+          "code": "/* SYSTEM 서비스: 사용자 쪽에서 온 업데이트 요청 처리 */\npkg = ReceiveUpdateRequest(pipe);          // 낮은 권한 사용자가 내용 제어 가능\nExtract(pkg, installDir);                  // 서명, 출처 확인 없음\nCreateProcess(installDir \"\\\\setup.exe\", ...); // SYSTEM으로 실행"
+        },
+        {
+          "kind": "fix",
+          "label": "재구성, 실제 소스 아님: 일반적인 수정 방향",
+          "lang": "c",
+          "code": "pkg = ReceiveUpdateRequest(pipe);\nCopyToProtectedDir(pkg, sysOnlyDir);       // 사용자가 못 건드리는 위치로 먼저 복사\nif (!VerifyVendorSignature(sysOnlyDir))    // WinVerifyTrust + 서명자 고정\n    return ERROR_INVALID_DATA;\nRunInstaller(sysOnlyDir);"
+        }
+      ]
+    },
+    "deepDive": null
+  },
+  {
+    "cve": "CVE-2026-156335",
+    "date": "2026-12-21",
+    "grade": "green",
+    "title": "SQLite 숨김 열이 INTEGER PRIMARY KEY 앞에 있으면 sqlite3Insert가 열 위치를 잘못 계산",
+    "product": "SQLite 3.55.0 미만, SQLITE_ENABLE_HIDDEN_COLUMNS로 빌드한 경우",
+    "summary": "열 목록 없는 INSERT에서 sqlite3Insert()는 INTEGER PRIMARY KEY의 위치(ipkColumn)를 값 목록 인덱스로 바꾸려고 앞쪽의 입력 불가 열 수만큼 빼는데, 생성 열만 빼고 숨김 열은 빼지 않았어. 숨김 열이 앞에 있으면 rowid 값을 엉뚱한 슬롯에서 읽어 힙 범위 밖 읽기, rowid 손상, 크래시가 나. 기본 빌드에는 해당하지 않는 컴파일 옵션 의존 버그야.",
+    "cvss": 6.1,
+    "kev": false,
+    "poc": false,
+    "tags": [
+      "sqlite",
+      "heap-over-read",
+      "compile-option",
+      "index-mismatch",
+      "cwe-125"
+    ],
+    "links": [
+      {
+        "label": "sqlite/sqlite 수정 커밋 c490851",
+        "url": "https://github.com/sqlite/sqlite/commit/c490851f1c38d0366870d0e1befbdf1028219f8b"
+      },
+      {
+        "label": "SQLite 포럼 버그 보고",
+        "url": "https://sqlite.org/bugs/forumpost/8c41d47ab9"
+      },
+      {
+        "label": "SQLite 3.55.0 릴리스 노트",
+        "url": "https://sqlite.org/releaselog/3_55_0.html"
+      },
+      {
+        "label": "VulnCheck 권고",
+        "url": "https://www.vulncheck.com/advisories/sqlite-before-3.55.0-heap-buffer-over-read-in-sqlite3insert"
+      },
+      {
+        "label": "NVD",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-156335"
+      },
+      {
+        "label": "CVE.org",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-156335"
+      }
+    ],
+    "history": [],
+    "detail": {
+      "rootCause": "src/insert.c의 sqlite3Insert()는 열 목록 없이(pColumn==0) INSERT할 때 pTab->iPKey(테이블 정의상 INTEGER PRIMARY KEY 열 번호)를 VALUES 목록 안의 위치로 바꿔야 해. VALUES에는 사용자가 값을 줄 수 없는 열(COLFLAG_NOINSERT: 생성 열과 숨김 열)이 빠져 있으니 그 앞에 있는 그런 열 수만큼 ipkColumn을 줄여야 하는데, 수정 전 코드는 TF_HasGenerated일 때 COLFLAG_GENERATED만 세고 숨김 열(COLFLAG_HIDDEN, 가상 테이블이 아닌 일반 테이블에서는 SQLITE_ENABLE_HIDDEN_COLUMNS 빌드에서만 생김)은 빼먹었어. 그래서 ipkColumn이 실제 값 개수 기준보다 커져 rowid 값을 다른 열 값이나 레지스터 배열 끝 너머에서 가져와. 두 좌표계(테이블 열 번호와 입력 값 번호) 변환이 일부 플래그만 고려해서 생긴 인덱스 불일치, CWE-125.",
+      "trigger": "SQL을 실행할 수 있는 공격자(로컬 또는 SQL을 받아 실행하는 애플리케이션), 그리고 SQLITE_ENABLE_HIDDEN_COLUMNS로 빌드된 SQLite. 숨김 열 뒤에 INTEGER PRIMARY KEY가 오는 테이블에 열 목록 없는 INSERT를 해야 해.",
+      "exploitation": "힙 범위 밖 읽기와 rowid 손상, 크래시까지가 공개된 영향이야. 쓰기 프리미티브는 언급되지 않았어. 브라우저, OS 기본 SQLite가 이 옵션을 켜는지는 확인 못 했고, 켜지 않으면 해당 없음.",
+      "patch": "3.55.0(커밋 c490851)에서 #ifndef SQLITE_OMIT_GENERATED_COLUMNS 가드를 없애고 조건을 TF_HasGenerated|TF_HasHidden으로, 열 검사를 COLFLAG_GENERATED에서 COLFLAG_NOINSERT로 넓혔어. 같은 3.55.0에 FTS3, R-Tree, VACUUM 재귀, CLI qrfEscape 정수 오버플로 등 다른 CVE 10여 건도 함께 공개됐어(CVE-2026-156327부터 156334).",
+      "detection": "애플리케이션 크래시(SIGSEGV, Windows면 EID 1000) 외 특별한 지표 없음. 빌드 옵션 확인은 PRAGMA compile_options 결과에 ENABLE_HIDDEN_COLUMNS가 있는지로 가능해.",
+      "code": [
+        {
+          "kind": "vuln",
+          "label": "sqlite/sqlite 커밋 c490851 이전 src/insert.c 발췌",
+          "lang": "c",
+          "code": "ipkColumn = pTab->iPKey;\n#ifndef SQLITE_OMIT_GENERATED_COLUMNS\nif( ipkColumn>=0 && (pTab->tabFlags & TF_HasGenerated)!=0 ){ // 숨김 열 테이블은 건너뜀\n  for(i=ipkColumn-1; i>=0; i--){\n    if( pTab->aCol[i].colFlags & COLFLAG_GENERATED ){ // 숨김 열은 세지 않음\n      ipkColumn--;\n    }"
+        },
+        {
+          "kind": "fix",
+          "label": "sqlite/sqlite 커밋 c490851 발췌",
+          "lang": "c",
+          "code": "ipkColumn = pTab->iPKey;\nif( ipkColumn>=0 && (pTab->tabFlags & (TF_HasGenerated|TF_HasHidden))!=0 ){\n  for(i=ipkColumn-1; i>=0; i--){\n    if( pTab->aCol[i].colFlags & COLFLAG_NOINSERT ){ // 생성 열 + 숨김 열 모두\n      ipkColumn--;\n    }"
+        }
+      ]
     },
     "deepDive": null
   },
