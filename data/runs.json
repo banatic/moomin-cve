@@ -292,5 +292,11 @@
     "note": "주말이라 CISA KEV 신규 등재 없음(마지막 12/18), 실제 악용이나 PoC가 붙은 주요 제품 이슈 없음. 연구용으로 Dokany 커널 드라이버 볼륨 레이블 길이 미검증(실제 diff), Overwolf Updater SYSTEM LPE, LLDAP 실패한 재바인드 권한 잔존(실제 diff), SQLite 숨김 열 ipkColumn 계산 오류(실제 diff). 과장 점검으로 IrfanView TXT 목록 스택 오버플로. 심층 설명은 Comodo ccekrnl.sys 커널 프로세스 핸들 브로커.",
     "count": 5,
     "deepDive": "CVE-2026-135485"
+  },
+  {
+    "date": "2026-12-22",
+    "note": "CISA KEV 신규 등재 없음(마지막 12/18). 실제 악용으로 iOS 27.3.1 MobileBackup SQLite 처리 제로데이(Apple이 표적 공격 악용 인정, KEV 미등재). 주의로 Webmin miniserv PAM 대화형 로그인 공백 필드 주입 인증 우회(실제 diff, 정식 릴리스 미확인). 연구용으로 dnf5daemon releasever 주입과 comps ID 경로 탈출(실제 diff), NTFS-3G 매핑 페어 vcn 오버플로(실제 diff), Trend Micro Apex One 에이전트 LPE 18건 일괄 CVE.",
+    "count": 5,
+    "deepDive": null
   }
 ]

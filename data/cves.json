@@ -3022,6 +3022,72 @@
     "deepDive": null
   },
   {
+    "cve": "CVE-2026-111779",
+    "date": "2026-12-22",
+    "grade": "green",
+    "title": "Trend Micro Apex One 에이전트 출처 검증 누락 LPE, 에이전트 로컬 LPE 18건 일괄 CVE 공개",
+    "product": "TrendAI Apex One (온프레미스) 2019 (14.0) 14.0.0.20113 미만 에이전트, 일부는 SEP 에이전트 포함",
+    "summary": "Apex One 11월 보안 공지(KA-0024778)에 담긴 에이전트 로컬 권한 상승 묶음이 이번에 CVE-2026-111773부터 111790까지 18건으로 발행됐어. 대표인 111779는 에이전트가 권한 있는 요청을 보낸 쪽의 출처를 제대로 검증하지 않아 저권한 코드가 SYSTEM 동작을 유도할 수 있는 문제(CWE-346, ZDI-26-978)야. 같은 묶음에 DLL 검색 순서, COM 하이재킹, SYSTEM 신뢰 디렉터리 쓰기 권한, OPIC 인터페이스 접근 통제, 타입 혼동, 힙, 스택 오버플로가 있고, 모두 먼저 저권한 코드 실행이 필요해.",
+    "cvss": 7.8,
+    "kev": false,
+    "poc": false,
+    "tags": [
+      "windows",
+      "trend-micro",
+      "apex-one",
+      "edr",
+      "lpe",
+      "origin-validation",
+      "av-self-protection",
+      "cwe-346"
+    ],
+    "links": [
+      {
+        "label": "Trend Micro 보안 공지 KA-0024778",
+        "url": "https://success.trendmicro.com/en-US/solution/KA-0024778"
+      },
+      {
+        "label": "ZDI-26-978",
+        "url": "https://www.zerodayinitiative.com/advisories/ZDI-26-978/"
+      },
+      {
+        "label": "ZDI-26-989 (CVE-2026-111777)",
+        "url": "https://www.zerodayinitiative.com/advisories/ZDI-26-989/"
+      },
+      {
+        "label": "NVD",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-111779"
+      },
+      {
+        "label": "CVE.org",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-111779"
+      }
+    ],
+    "history": [],
+    "detail": {
+      "rootCause": "CVE 설명은 'Apex One/SEP 에이전트의 출처 검증(origin validation) 결함'까지만 밝혀(CWE-346). 보안 제품 에이전트는 보통 SYSTEM 서비스가 named pipe, ALPC, 로컬 소켓 같은 IPC로 사용자 세션의 UI 프로세스 요청을 받는데, 이때 호출자가 서명된 자사 프로세스인지 확인하는 로직이 PID, 이미지 경로 같은 위조 가능한 속성에 기대거나 일부 명령에서 빠지면 저권한 프로세스가 권한 있는 명령을 보낼 수 있어(추정, 일반 패턴). 같은 계열인 111780, 111781, 111789, 111790은 '111779와 유사'로만 설명돼 같은 IPC의 다른 명령이나 다른 컴포넌트로 보여(추정). 구체적인 IPC 이름, 명령 코드는 공개된 세부 없음.",
+      "trigger": "로컬. 공격자가 이미 대상 PC에서 저권한 코드를 실행할 수 있어야 해(벤더 명시). 에이전트가 설치되어 동작 중인 Windows 엔드포인트.",
+      "exploitation": "공개 PoC 없음, 실제 악용 보고 없음(이 묶음 기준). 개념적으로는 위조된 요청으로 SYSTEM 서비스가 파일 조작이나 프로세스 실행을 대신하게 만드는 구조이고, 111775는 SYSTEM 프로세스 실행이나 격리 파일 조작까지 언급돼. 이론상 가능.",
+      "patch": "Apex One 2019 에이전트 빌드 14.0.0.20113 이상(11월 공지). Apex One as a Service는 서버 측 배포. 패치 내부 변경은 비공개. 완화책은 에이전트 자동 업데이트 확인과 표준 사용자 권한 운용.",
+      "detection": "공개 탐지 지표 없음. 일반 관점에서 에이전트 서비스 프로세스(예: 에이전트 서비스, 실시간 검색 서비스)가 비정상 자식 프로세스를 띄우는지 Sysmon EID 1 부모 자식 관계로, 에이전트 설치 폴더 내 새 DLL 생성은 EID 11, 이미지 로드는 EID 7로 볼 수 있어. Microsoft-Windows-Kernel-Process ETW 프로바이더로도 같은 부모 자식 관계를 잡을 수 있어.",
+      "code": [
+        {
+          "kind": "vuln",
+          "label": "재구성, 실제 소스 아님 (추정): IPC 호출자 출처 검증 누락 패턴",
+          "lang": "c",
+          "code": "DWORD pid; GetNamedPipeClientProcessId(hPipe, &pid);\nGetProcessImagePath(pid, path);\nif (wcsstr(path, L\"\\\\Trend Micro\\\\\"))   // 경로 문자열만 보고 신뢰\n    HandlePrivilegedCommand(req);       // SYSTEM 권한으로 실행"
+        },
+        {
+          "kind": "fix",
+          "label": "재구성, 실제 소스 아님 (추정): 서명과 토큰 기반 검증",
+          "lang": "c",
+          "code": "ImpersonateNamedPipeClient(hPipe);\nif (!CallerIsSignedVendorBinary(pid) ||   // Authenticode 서명 확인\n    !CallerTokenHasRequiredLevel()) {     // 무결성 수준, 권한 확인\n    RevertToSelf(); return ERROR_ACCESS_DENIED;\n}\nRevertToSelf(); HandlePrivilegedCommand(req);"
+        }
+      ]
+    },
+    "deepDive": null
+  },
+  {
     "cve": "CVE-2026-111793",
     "date": "2026-11-11",
     "grade": "red",
@@ -14085,6 +14151,75 @@
     "deepDive": null
   },
   {
+    "cve": "CVE-2026-144748",
+    "date": "2026-12-22",
+    "grade": "green",
+    "title": "dnf5daemon 무인증 세션의 releasever 주입과 comps 그룹 ID 경로 탈출로 root 파일 쓰기",
+    "product": "dnf5, dnf5daemon-server (Fedora, RHEL 10 계열, GNOME Software 사용 환경)",
+    "summary": "dnf5daemon-server D-Bus 서비스가 세션 열기에 인가를 하지 않고 호출자가 준 releasever를 저장소 URL에 그대로 치환해, 로컬 사용자가 루트 데몬이 공격자 메타데이터를 받게 만들 수 있었어. libdnf5는 그 메타데이터의 그룹, 환경 ID를 파일 이름으로 그대로 써서 경로 탈출과 심볼릭 링크 추종으로 root 권한 임의 파일 덮어쓰기가 가능했어. 실제 패치 diff 두 개로 확인했고, 같은 데몬의 download-only 인가 우회는 CVE-2026-144981로 따로 나왔어.",
+    "cvss": 7.8,
+    "kev": false,
+    "poc": false,
+    "tags": [
+      "linux",
+      "dnf5",
+      "d-bus",
+      "lpe",
+      "path-traversal",
+      "polkit",
+      "cwe-22"
+    ],
+    "links": [
+      {
+        "label": "dnf5 커밋 741e660 (comps ID 이스케이프)",
+        "url": "https://github.com/rpm-software-management/dnf5/commit/741e6601b439a1264cf84e1976b87c55b35f3bc3"
+      },
+      {
+        "label": "dnf5 커밋 6fdd519 (releasever 검증)",
+        "url": "https://github.com/rpm-software-management/dnf5/commit/6fdd519b3a40e01e5f3ff10ff883cca6a40d6fe4"
+      },
+      {
+        "label": "Red Hat CVE 페이지",
+        "url": "https://access.redhat.com/security/cve/CVE-2026-144748"
+      },
+      {
+        "label": "Red Hat Bugzilla 2598317",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=2598317"
+      },
+      {
+        "label": "NVD",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-144748"
+      },
+      {
+        "label": "CVE.org",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-144748"
+      }
+    ],
+    "history": [],
+    "detail": {
+      "rootCause": "두 결함이 이어져. 첫째, dnf5daemon-server의 open_session()은 아무 D-Bus 클라이언트나 호출할 수 있고, 세션 옵션 releasever를 검증 없이 받아 저장소 baseurl과 repo id의 $releasever에 치환했어. 커밋 메시지 예처럼 '../'가 섞인 값이면 같은 호스트의 다른 경로(예: 다른 COPR 프로젝트)에서 메타데이터를 받게 돼. 둘째, libdnf5의 build_comps_xml_path()와 Transaction::Impl::_run()은 저장소 메타데이터에서 온 그룹 ID, 환경 ID에 '.xml'만 붙여 comps 저장 디렉터리 아래 파일 경로로 썼어. ID에 경로 구분자나 절대 경로가 들어가면 std::filesystem의 operator/ 규칙상 대상 디렉터리를 벗어나고, 쓰기 시 심볼릭 링크도 따라가. 신뢰할 수 없는 문자열을 파일 이름으로 쓴 경로 탐색(CWE-22)과 D-Bus 인가 누락의 조합이야.",
+      "trigger": "로컬 비특권 사용자. dnf5daemon-server가 설치되어 D-Bus로 활성화 가능해야 해(GNOME Software가 쓰는 환경). 오프라인(download-only) 트랜잭션 경로는 인가 검사를 건너뛰었고(CVE-2026-144981), 관리자가 승인한 업데이트에서도 오염된 comps가 로드되면 쓰기가 일어나.",
+      "exploitation": "공개 PoC 없음. 프리미티브는 root 데몬의 '공격자 제어 경로에 공격자 제어 XML 쓰기'이고, 이는 시스템 설정 파일 덮어쓰기를 통한 root 권한 상승으로 이어질 수 있어(Red Hat 설명). 이론상 가능.",
+      "patch": "6fdd519: check_releasever_option()을 추가해 releasever, releasever_major, releasever_minor 값을 영숫자와 . _ - +로 제한하고 '.', '..'과 빈 값을 거부, 위반 시 open_session()이 sdbus::Error로 실패. 741e660: comps::id_to_xml_filename()을 새로 만들어 ID의 '/'와 '%'를 %XX로 이스케이프한 뒤 '.xml'을 붙이고, 그룹, 환경 저장 경로 세 곳을 모두 이 함수로 교체. 인가 누락(144981)은 별도 수정. 완화책: dnf5daemon-server를 쓰지 않으면 제거하거나 D-Bus 활성화를 막기.",
+      "detection": "journalctl에서 dnf5daemon-server 세션 생성 기록과 비정상 releasever 값, /usr/lib/sysimage/libdnf5/comps_groups 등 comps 저장 디렉터리 밖에 생긴 .xml 파일, auditd로 dnf5daemon-server 프로세스의 /etc 하위 쓰기 감시.",
+      "code": [
+        {
+          "kind": "vuln",
+          "label": "rpm-software-management/dnf5 커밋 741e660 부모 발췌 (libdnf5/base/transaction.cpp)",
+          "lang": "cpp",
+          "code": "std::filesystem::path build_comps_xml_path(std::filesystem::path path, const std::string & id) {\n    path = path / id;            // id는 저장소 메타데이터 값, '/'나 절대 경로면 디렉터리 탈출\n    path.replace_extension(\"xml\");\n    return path;\n}\nauto group_xml_path = comps_xml_dir_groups / (group.get_groupid() + \".xml\");"
+        },
+        {
+          "kind": "fix",
+          "label": "rpm-software-management/dnf5 커밋 741e660 발췌 (comps_id.hpp)",
+          "lang": "cpp",
+          "code": "inline std::string id_to_xml_filename(const std::string & id) {\n    for (const char c : id) {\n        const auto byte = static_cast<unsigned char>(c);\n        if (byte == '%' || byte == '/') {   // 구분자를 %XX로 이스케이프\n            filename += '%'; filename += HEX_DIGITS[byte >> 4]; ...\n        } else filename += c;\n    }\n    return filename + \".xml\";"
+        }
+      ]
+    },
+    "deepDive": null
+  },
+  {
     "cve": "CVE-2026-145050",
     "date": "2026-12-05",
     "grade": "green",
@@ -14139,6 +14274,71 @@
           "label": "FreeRDP 3.33.0 -> 3.33.1 diff 발췌 (수정 후)",
           "lang": "c",
           "code": "if (new_size > (SIZE_MAX - 128ull) / sizeof(formatMapping))\n    return FALSE;                        // 곱셈 오버플로 방지\nconst size_t diff = new_size - clipboard->map_size;\n...\nmemset(&new_map[clipboard->map_size], 0, sizeof(formatMapping) * diff); // 새 슬롯 NULL\n/* 루프: 쓰기 전에 map_ensure_capacity() 호출 */"
+        }
+      ]
+    },
+    "deepDive": null
+  },
+  {
+    "cve": "CVE-2026-145459",
+    "date": "2026-12-22",
+    "grade": "red",
+    "title": "iOS 27.3.1 MobileBackup SQLite 처리 제로데이, Apple이 표적 공격 악용 인정",
+    "product": "Apple iOS, iPadOS 27.3.1 미만",
+    "summary": "iOS 백업 처리 과정에서 SQLite 데이터베이스를 처리하는 폴더 범위가 제한되지 않아, 조작된 SQLite DB 처리로 임의 코드 실행이 가능했어. Apple은 iOS 27.3 이전 버전에서 특정 개인을 노린 매우 정교한 공격에 악용됐을 수 있다는 보고를 인지했다고 밝혔어. iOS 27.3이 나온 지 약 일주일 만의 긴급 패치이고, CISA KEV에는 아직 없어.",
+    "cvss": 7.0,
+    "kev": false,
+    "poc": false,
+    "tags": [
+      "apple",
+      "ios",
+      "zero-day",
+      "in-the-wild",
+      "sqlite",
+      "mobilebackup",
+      "targeted-attack"
+    ],
+    "links": [
+      {
+        "label": "Apple 보안 공지 (iOS 27.3.1, iPadOS 27.3.1)",
+        "url": "https://support.apple.com/en-us/150281"
+      },
+      {
+        "label": "SecurityOnline 보도",
+        "url": "https://securityonline.info/apple-ios-zero-day-cve-2026-145459-exploited/"
+      },
+      {
+        "label": "HOL 분석 (MobileBackup)",
+        "url": "https://hol.org/blog/ios-27-3-1-145459-mobilebackup-exploited"
+      },
+      {
+        "label": "NVD",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-145459"
+      },
+      {
+        "label": "CVE.org",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-145459"
+      }
+    ],
+    "history": [],
+    "detail": {
+      "rootCause": "Apple 설명은 'SQLite 데이터베이스가 백업 중 처리되는 폴더를 제한해서 고쳤다'는 한 줄뿐이야. 즉 백업 데몬이 처리 대상 SQLite 파일을 고를 때 경로 범위를 강제하지 않아, 공격자가 놓은 조작 DB가 권한 있는 백업 경로에서 열리는 신뢰 경계 결함으로 읽혀. 보도들은 컴포넌트를 MobileBackup으로 지목했어. 함수, 구조체 이름이나 CWE는 공개되지 않았어. SQLite 엔진 자체 버그인지, 조작 DB가 SQLite의 기존 공격 표면(예: 스키마, 뷰, 트리거 해석)을 건드리는 구조인지는 공개된 세부 없음.",
+      "trigger": "Apple 설명 기준 '조작된 SQLite 데이터베이스를 처리'하는 것이 조건이야. CISA ADP 벡터는 AV:L/AC:H/UI:R이라 원격 단독 트리거보다는 다른 단계(초기 침투나 백업 경로 접근)와 체인으로 쓰였을 가능성이 커 보여(추정). 영향은 iOS 27.3.1 미만.",
+      "exploitation": "실제 악용됨(Apple 인정, 표적 공격). 공격 체인, 초기 벡터, 귀속은 공개되지 않았어. 백업 처리 프로세스 권한으로 코드 실행을 얻는 단계로 보이며, 샌드박스 탈출이나 지속성 확보용 체인 구성 요소일 가능성이 있어(추정).",
+      "patch": "iOS 27.3.1, iPadOS 27.3.1에서 백업 시 SQLite DB를 처리하는 폴더를 제한. 같은 업데이트에 Safari 인증서 검증 문제(CVE-2026-145443, CVE-2026-114015)도 같이 고쳐졌어. 완화책은 즉시 업데이트, 고위험 사용자는 잠금 모드.",
+      "detection": "공개된 IOC 없음. iOS는 사용자 단에서 볼 수 있는 로그가 제한적이라 sysdiagnose나 iTunes, Finder 백업 분석(MVT 같은 포렌식 도구)이 현실적인 확인 경로야. 학교 관리 기기라면 MDM으로 27.3.1 이상 강제.",
+      "code": [
+        {
+          "kind": "vuln",
+          "label": "재구성, 실제 소스 아님 (추정): 백업 경로의 SQLite 처리 범위 미검증",
+          "lang": "c",
+          "code": "// 백업 대상 디렉터리를 순회하며 .sqlite 파일을 열어 처리\nfor (path in backup_items) {\n    if (has_sqlite_ext(path))          // 확장자만 보고 고름\n        process_db(sqlite_open(path)); // 처리 위치 제한 없음: 공격자가 놓은 DB도 열림\n}"
+        },
+        {
+          "kind": "fix",
+          "label": "재구성, 실제 소스 아님 (추정): Apple 설명의 '폴더 제한' 방향",
+          "lang": "c",
+          "code": "for (path in backup_items) {\n    if (!has_sqlite_ext(path)) continue;\n    if (!is_under_allowed_container(realpath(path)))  // 허용된 폴더 밖이면 거부\n        continue;\n    process_db(sqlite_open(path));\n}"
         }
       ]
     },
@@ -18174,6 +18374,141 @@
           "label": "sqlite/sqlite 커밋 c490851 발췌",
           "lang": "c",
           "code": "ipkColumn = pTab->iPKey;\nif( ipkColumn>=0 && (pTab->tabFlags & (TF_HasGenerated|TF_HasHidden))!=0 ){\n  for(i=ipkColumn-1; i>=0; i--){\n    if( pTab->aCol[i].colFlags & COLFLAG_NOINSERT ){ // 생성 열 + 숨김 열 모두\n      ipkColumn--;\n    }"
+        }
+      ]
+    },
+    "deepDive": null
+  },
+  {
+    "cve": "CVE-2026-156569",
+    "date": "2026-12-22",
+    "grade": "orange",
+    "title": "Webmin miniserv PAM 대화형 로그인, 공백 필드 주입으로 실패를 성공으로 파싱",
+    "product": "Webmin 2.680 이하 (PAM 대화형 로그인과 PAM 전용 사용자 둘 다 켠 경우), 수정 커밋은 2.680 태그 이후",
+    "summary": "miniserv의 웹 처리 프로세스와 메인 프로세스는 PAM 로그인 결과를 공백으로 구분한 한 줄 텍스트로 주고받는데, 사용자 이름이나 Host 헤더에 공백이 섞이면 필드가 밀려 실패한 로그인이 다른 사용자의 성공으로 읽혀. 결과는 무인증 root 세션과 명령 실행이야. 다만 PAM 대화형 로그인과 PAM 전용 사용자 설정이 둘 다 켜져 있어야 하고, git 태그 기준으로는 수정이 들어간 정식 릴리스가 아직 없어.",
+    "cvss": 9.3,
+    "kev": false,
+    "poc": false,
+    "tags": [
+      "webmin",
+      "linux",
+      "auth-bypass",
+      "pam",
+      "ipc-parsing",
+      "field-injection",
+      "cwe-287"
+    ],
+    "links": [
+      {
+        "label": "VulnCheck 권고",
+        "url": "https://www.vulncheck.com/advisories/webmin-through-2.680-authentication-bypass-via-pam-conversation-login-field-injection"
+      },
+      {
+        "label": "webmin 커밋 c65f829 (메인 프로세스 검사)",
+        "url": "https://github.com/webmin/webmin/commit/c65f8296891ad2b2fa740810a78359edcff68d40"
+      },
+      {
+        "label": "webmin 커밋 722aaa7 (사용자 이름 공백 거부)",
+        "url": "https://github.com/webmin/webmin/commit/722aaa7489b480a98351f8c68fdd02a3601dbcd5"
+      },
+      {
+        "label": "webmin 커밋 6c450ef (Host 헤더 검사)",
+        "url": "https://github.com/webmin/webmin/commit/6c450ef97ba4f4dd5d0146f47eda8ec27c6847d2"
+      },
+      {
+        "label": "Webmin 보안 페이지",
+        "url": "https://webmin.com/security/"
+      },
+      {
+        "label": "NVD",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-156569"
+      },
+      {
+        "label": "CVE.org",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-156569"
+      }
+    ],
+    "history": [],
+    "detail": {
+      "rootCause": "miniserv-lib.pl의 요청 처리 쪽은 PAM 대화를 시작할 때 메인 프로세스에 'pamstart <cid> <host> <answer>' 한 줄을 파이프로 보내고, 메인 프로세스(miniserv.pl)는 /^pamstart\\s+(\\S+)\\s+(\\S+)\\s+(.*)/로 파싱해 마지막 필드 전체를 사용자 이름으로 받아. PAM 전용 사용자 경로에서 최종 결과는 '2 <user> <ok> <expired> <nonexist>' 형식으로 돌아오고, 요청 처리 쪽은 이를 split(/\\s+/)로 쪼개 handle_login($user, $ok, ...)에 넘겨. 사용자 이름에 공백이 들어가면 단어가 밀려 $ok 자리에 공격자가 고른 토큰이 들어가니, 실패한 PAM 인증이 다른 사용자의 성공으로 해석돼. username 필드의 공백 검사는 있었지만 대화 첫 응답(answer)과 Host 헤더 경로는 검사가 없었어. 텍스트 IPC에서 구분자 문자를 값에 허용한 필드 주입이고 CWE-287.",
+      "trigger": "원격, 무인증. 조건은 Webmin에서 PAM 대화형(full PAM conversation) 로그인과 PAM 전용 사용자(Unix 사용자 인증 위임)가 둘 다 켜져 있어야 해. 기본 폼 로그인만 쓰는 설치는 이 경로를 타지 않아(커밋 메시지 기준).",
+      "exploitation": "공개 PoC는 확인 못 했어(trickest 기준 없음). 프리미티브는 '메인 프로세스 응답 필드 위치 조작'이고, 이게 곧바로 임의 사용자(예: root) 세션 발급으로 이어지고, Webmin 자체가 root 권한 관리 UI라 명령 실행까지 한 단계야. 이론상 가능, 조건 의존.",
+      "patch": "세 커밋: 722aaa7은 username과 대화 첫 answer에서 \\s, \\0을 거부, c65f829는 메인 프로세스가 pamstart의 $realuser에 공백이 있으면 '0 Invalid username'으로 거절해 응답이 항상 한 단어가 되게 함, 6c450ef(12/20)는 Host 헤더 정규식에서 공백을 배제. 세 커밋 모두 2.680 태그에 포함되지 않아 정식 릴리스 여부는 확인 못 했어. 6c450ef의 마지막 분기는 $header{'host'}가 아니라 기존 $host를 검사하는 형태라, Host 경로의 최종 방어는 c65f829의 메인 프로세스 검사에 기대는 구조로 보여(추정). 임시 완화책: PAM 대화형 로그인을 끄거나 Webmin 포트(10000)를 관리망으로 제한.",
+      "detection": "miniserv 로그(/var/webmin/miniserv.log)에서 로그인 요청 사용자 이름이나 Host 헤더에 공백, %20이 들어간 항목, /var/webmin/webmin.log에서 PAM 실패 직후 다른 사용자 이름의 성공 세션. 네트워크로는 10000/tcp에 비정상 Host 헤더. 공개 IOC는 없음.",
+      "code": [
+        {
+          "kind": "vuln",
+          "label": "webmin/webmin 2.680 miniserv-lib.pl 발췌 (c65f829의 부모 커밋)",
+          "lang": "perl",
+          "code": "print $PASSINw \"pamstart $cid $host $in{'answer'}\\n\"; # answer, host 공백 검사 없음\n...\nlocal ($rv, $question) = split(/\\s+/, $line, 2);\nelsif ($rv == 2) {\n    local ($user, $ok, $expired, $nonexist) =\n        split(/\\s+/, $question);   # 이름에 공백 있으면 필드가 밀림\n    &handle_login($user, $ok, $expired, $nonexist, ...);"
+        },
+        {
+          "kind": "fix",
+          "label": "webmin/webmin 커밋 c65f829 발췌 (miniserv.pl)",
+          "lang": "diff",
+          "code": "-if ($canlogin == 0) {\n+# The reply is a line of words, so whitespace\n+# in the name would be read as extra fields\n+if ($canlogin == 0 || $realuser =~ /\\s/) {\n     print $outfd \"0 Invalid username\\n\";   # 응답을 항상 한 단어로 보장"
+        }
+      ]
+    },
+    "deepDive": null
+  },
+  {
+    "cve": "CVE-2026-156908",
+    "date": "2026-12-22",
+    "grade": "green",
+    "title": "NTFS-3G 매핑 페어 run 길이 누적 시 vcn 정수 오버플로, setuid 설치에서 root",
+    "product": "NTFS-3G 2026.11.23 미만 (setuid root ntfs-3g 설치 시 LPE)",
+    "summary": "ntfs_mapping_pairs_decompress_i()가 run 길이의 음수 여부만 보고 vcn에 더해, 조작된 볼륨에서 vcn이 음수로 감기면서 음수 길이 run이 생기고 읽기 시 버퍼 앞쪽에 쓰기가 일어나. setuid root ntfs-3g로 공격자 이미지를 마운트할 수 있는 환경에서는 root 권한 상승으로 이어질 수 있어. ANSSI 연구자가 보고했고 11월 27일 oss-security 공개 뒤 이번에 CVE가 붙었어, 실제 diff로 확인.",
+    "cvss": 7.5,
+    "kev": false,
+    "poc": false,
+    "tags": [
+      "linux",
+      "ntfs-3g",
+      "fuse",
+      "integer-overflow",
+      "setuid",
+      "lpe",
+      "filesystem-parser",
+      "cwe-190"
+    ],
+    "links": [
+      {
+        "label": "oss-security 공개 (2026-11-27)",
+        "url": "https://www.openwall.com/lists/oss-security/2026/11/27/12"
+      },
+      {
+        "label": "tuxera/ntfs-3g 커밋 2c3ad60",
+        "url": "https://github.com/tuxera/ntfs-3g/commit/2c3ad604dcdbcf9f419d5df5d3e1122a5f729ac7"
+      },
+      {
+        "label": "NVD",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-156908"
+      },
+      {
+        "label": "CVE.org",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-156908"
+      }
+    ],
+    "history": [],
+    "detail": {
+      "rootCause": "libntfs-3g/runlist.c의 ntfs_mapping_pairs_decompress_i()는 비상주 속성의 매핑 페어 배열을 디코드하면서 각 run의 길이(deltaxcn, 부호 있는 s64)를 읽고 vcn += deltaxcn으로 누적해. 기존 검사는 deltaxcn < 0만 걸렀기 때문에, 큰 양수 길이를 넣으면 vcn이 INT64_MAX를 넘어 음수로 감겨. 그러면 다음 원소의 vcn과의 차이로 계산되는 run 길이가 음수가 되어 읽기 경로에서 읽기 버퍼 시작보다 앞에 쓰게 되고, 여러 번 감기면 기존 검사를 통과하는 값으로 돌아와 역방향 runlist가 남아. 산술 불변식 'vcn은 단조 증가'가 깨지는 정수 오버플로(CWE-190).",
+      "trigger": "로컬. 공격자가 만든 NTFS 이미지를 마운트하게 해야 해. LPE는 ntfs-3g가 setuid root로 설치되어 일반 사용자가 직접 마운트할 수 있는 배포판, 설정에서만 성립해. USB 자동 마운트로 크래시나 메모리 손상을 유발하는 것도 이론상 가능.",
+      "exploitation": "공개 PoC 없음. 프리미티브는 읽기 버퍼 앞쪽 범위 밖 쓰기이고, setuid 프로세스 안이라 root 코드 실행으로 이어질 수 있다고 CVE 설명이 밝혀. 같은 묶음의 CVE-2026-156906(ntfs_bitmap_set_bits_in_run 절단)은 체인 재료로 언급돼. 이론상 가능.",
+      "patch": "2c3ad60: 검사를 (deltaxcn < 0) || (deltaxcn > INT64_MAX - vcn)으로 바꿔 더하기 전에 오버플로를 거부. 2026.11.23 릴리스에 포함. 완화책: ntfs-3g의 setuid 비트 제거(chmod u-s), 신뢰 못 할 이미지는 커널 ntfs3 드라이버나 격리 환경에서 마운트.",
+      "detection": "ntfs-3g 프로세스의 비정상 종료(코어 덤프, dmesg의 segfault), 일반 사용자가 실행한 setuid ntfs-3g 마운트 기록(auditd execve, uid!=euid). 공개 IOC는 없음.",
+      "code": [
+        {
+          "kind": "vuln",
+          "label": "tuxera/ntfs-3g 커밋 2c3ad60 부모 발췌 (libntfs-3g/runlist.c)",
+          "lang": "c",
+          "code": "for (deltaxcn = (s8)buf[b--]; b; b--)\n    deltaxcn = (deltaxcn << 8) + buf[b];\nif (deltaxcn < 0) {            // 음수만 검사\n    goto err_out;\n}\nrl[rlpos].length = deltaxcn;\nvcn += deltaxcn;               // INT64_MAX 넘으면 vcn이 음수로 감김"
+        },
+        {
+          "kind": "fix",
+          "label": "tuxera/ntfs-3g 커밋 2c3ad60 발췌",
+          "lang": "diff",
+          "code": "-if (deltaxcn < 0) {\n+if ((deltaxcn < 0) || (deltaxcn > INT64_MAX - vcn)) {  // 더하기 전 오버플로 거부\n     ntfs_log_debug(\"Invalid length in mapping pairs array.\\n\");\n     goto err_out;\n }"
         }
       ]
     },
