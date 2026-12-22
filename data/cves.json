@@ -12373,6 +12373,76 @@
     "deepDive": null
   },
   {
+    "cve": "CVE-2026-138442",
+    "date": "2026-12-23",
+    "grade": "red",
+    "title": "ServiceNow AI Platform 무인증 스크립트 샌드박스 탈출, 패치 전 악용",
+    "product": "ServiceNow AI Platform (Yokohama Patch 13 HF5a, Zurich Patch 13, Australia Patch 8, Brazil Patch 2 등 수정판 미만)",
+    "summary": "외부 입력으로 로드할 클래스나 코드를 고르는 unsafe reflection(CWE-470) 때문에 인증 없는 원격 공격자가 서버 측 스크립트 샌드박스 제한을 우회하고 인스턴스에서 임의 코드를 실행할 수 있어. ServiceNow는 패치 전 제한적 악용을 탐지했다고 CVE 레코드에 직접 썼고, CISA가 12/22 KEV에 등재했어(기한 12/25). 호스팅 인스턴스는 벤더가 이미 업데이트했고 자체 호스팅과 파트너 호스팅은 직접 패치해야 해.",
+    "cvss": 9.3,
+    "kev": true,
+    "poc": false,
+    "tags": [
+      "servicenow",
+      "sandbox-escape",
+      "unsafe-reflection",
+      "cwe-470",
+      "rce",
+      "unauthenticated",
+      "in-the-wild",
+      "kev"
+    ],
+    "links": [
+      {
+        "label": "ServiceNow KB3241765",
+        "url": "https://support.servicenow.com/kb?id=kb_article_view&sysparm_article=KB3241765"
+      },
+      {
+        "label": "CISA KEV 등재 공지 (12/22)",
+        "url": "https://content.govdelivery.com/accounts/USDHSCISA/bulletins/4367536"
+      },
+      {
+        "label": "CSO Online 보도",
+        "url": "https://www.csoonline.com/article/4264176/another-servicenow-sandbox-escape-raises-questions-about-platform-security.html"
+      },
+      {
+        "label": "Belgium CCB 권고",
+        "url": "https://ccb.belgium.be/advisories/warning-critical-sandbox-escape-and-multiple-vulnerabilities-servicenow-ai-platform"
+      },
+      {
+        "label": "NVD",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-138442"
+      },
+      {
+        "label": "CVE.org",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-138442"
+      }
+    ],
+    "history": [],
+    "detail": {
+      "rootCause": "ServiceNow의 서버 측 스크립트(Glide 스크립트)는 JavaScript 엔진 위에서 돌고, 스크립트가 접근할 수 있는 Java 클래스와 API를 화이트리스트로 제한하는 샌드박스가 신뢰 경계야. CISA와 CVE 레코드의 분류는 CWE-470, 즉 외부에서 들어온 문자열이 어떤 클래스나 메서드를 리플렉션으로 고를지 결정하는 구조라서, 그 선택이 샌드박스 허용 목록 검사를 거치지 않는 경로가 있었다는 뜻이야. 결과적으로 샌드박스가 막아야 할 클래스가 리플렉션 경유로 로드되거나 호출돼 인스턴스 JVM 권한의 코드 실행으로 이어져. 어느 엔드포인트, 어느 클래스, 어떤 리플렉션 API인지는 공개된 세부 없음. 같은 계열의 이전 ServiceNow 샌드박스 탈출이 있었다는 보도가 있어서 화이트리스트 기반 샌드박스의 구조적 약점이 반복되는 사례로 볼 수 있어(추정).",
+      "trigger": "원격, 무인증, 사용자 상호작용 없음(CVSS 4.0 AV:N/AC:L/PR:N/UI:N). 인터넷에서 인스턴스에 닿기만 하면 돼. 어떤 공개 엔드포인트가 입구인지는 공개되지 않았어.",
+      "exploitation": "샌드박스 안에서 실행되는 스크립트 문맥에 공격자 입력이 들어가고, 그 입력이 리플렉션 대상을 고르면서 허용 목록 밖의 Java 기능에 닿는 흐름으로 추정돼. 여기서 얻는 건 인스턴스 프로세스 권한의 임의 코드 실행이고, ServiceNow 특성상 인스턴스 DB 전체(티켓, 사용자, 자격 증명 저장소, 연동 키)가 바로 영향권이야. ServiceNow는 패치 전 제한적 악용을 탐지했고 영향받은 고객에게 개별 통보했다고 밝혔어. 공개 PoC는 확인 안 됨.",
+      "patch": "수정판은 Yokohama Patch 13 Hot Fix 5a, Zurich Patch 10 Hot Fix 4b 및 Patch 12a/13, Australia Patch 5a~8, Brazil Patch 1/2 계열이야(CVE 레코드 affected 기준). 호스팅 인스턴스는 벤더가 이미 배포했어. 패치 내용(어떤 검사를 추가했는지)은 공개되지 않았어. CISA는 BOD 26-04 포렌식 트리아지 대상으로 지정해서 패치만이 아니라 침해 흔적 점검까지 요구하고 있어.",
+      "detection": "공개된 IoC나 탐지 룰은 확인 못 했어. 일반적으로는 인스턴스의 syslog와 트랜잭션 로그에서 무인증 세션의 비정상 스크립트 실행 요청, 노드 로그의 샌드박스 관련 예외, 알 수 없는 스크립트 인클루드나 비즈니스 룰 생성, 관리자 계정 추가를 봐야 해. 영향받은 고객은 벤더가 직접 통보했으니 통보 여부도 확인 포인트야.",
+      "code": [
+        {
+          "kind": "vuln",
+          "label": "재구성, 실제 소스 아님 (추정, CWE-470 패턴)",
+          "lang": "java",
+          "code": "// 샌드박스는 스크립트가 쓰는 클래스를 허용 목록으로 제한\nString name = request.getParameter(\"type\"); // 공격자 입력\nClass<?> k = Class.forName(name);           // 허용 목록 검사 없이 리플렉션\nObject o = k.getDeclaredConstructor().newInstance();\nscriptScope.put(\"obj\", o);                   // 샌드박스 밖 기능이 스크립트로 노출"
+        },
+        {
+          "kind": "fix",
+          "label": "재구성, 실제 소스 아님 (수정 방향)",
+          "lang": "java",
+          "code": "String name = request.getParameter(\"type\");\nif (!SandboxPolicy.isAllowedClass(name))     // 리플렉션 경로에도 같은 허용 목록 적용\n    throw new SecurityException(\"blocked\");\nClass<?> k = Class.forName(name, false, sandboxLoader); // 제한된 로더로만 해석"
+        }
+      ]
+    },
+    "deepDive": null
+  },
+  {
     "cve": "CVE-2026-138697",
     "date": "2026-12-03",
     "grade": "gray",
@@ -13563,6 +13633,63 @@
     "deepDive": null
   },
   {
+    "cve": "CVE-2026-142621",
+    "date": "2026-12-23",
+    "grade": "orange",
+    "title": "Grafana SQL 식 재귀 CTE 경쟁 조건으로 서버 메모리 손상, Viewer나 익명으로 RCE 가능성",
+    "product": "Grafana OSS, Enterprise (12.1.x~13.0.0 영향, 13.1.0부터 SQL 식 기본 활성)",
+    "summary": "Grafana의 SQL expressions 기능에서 그룹화된 쿼리 안의 재귀 CTE를 처리할 때 경쟁 조건이 생겨 서버 메모리가 손상될 수 있어. Viewer 권한, 혹은 익명 Viewer가 켜진 곳에서는 로그인 없이 조작된 SQL 식을 보내 서버를 죽이거나 Grafana 프로세스 권한으로 코드 실행까지 갈 수 있다고 벤더가 밝혔어. 13.1.0부터 기본 활성이고, 이전 버전은 sqlExpressions 토글을 켠 경우만 해당돼.",
+    "cvss": 9.2,
+    "kev": false,
+    "poc": false,
+    "tags": [
+      "grafana",
+      "sql-expressions",
+      "race-condition",
+      "cwe-362",
+      "memory-corruption",
+      "go-mysql-server",
+      "viewer"
+    ],
+    "links": [
+      {
+        "label": "Grafana 보안 권고 CVE-2026-142621",
+        "url": "https://grafana.com/security/security-advisories/cve-2026-142621"
+      },
+      {
+        "label": "NVD",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-142621"
+      },
+      {
+        "label": "CVE.org",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-142621"
+      }
+    ],
+    "history": [],
+    "detail": {
+      "rootCause": "SQL expressions는 데이터 소스 결과(data frame)를 메모리 테이블로 올려 SQL로 후처리하는 기능이고, Grafana는 이걸 dolthub go-mysql-server의 자체 포크(grafana/go-mysql-server)로 실행해(go.mod에서 확인). 권고에 따르면 그룹화된 쿼리 안에서 재귀 공통 테이블 식(WITH RECURSIVE)을 쓰면 여러 실행 단위가 같은 상태를 동기화 없이 건드리는 경쟁 조건(CWE-362)이 생겨. Go는 메모리 안전 언어지만 데이터 레이스는 예외라서, 슬라이스 헤더나 인터페이스 값처럼 여러 워드로 된 값이 찢어진 상태로 읽히면 타입 혼동과 범위 밖 접근이 가능해져. 어떤 구조체가 경합하는지, 패치 커밋이 어디인지는 공개된 세부 없음(공개 main 브랜치 최근 로그에서 해당 수정 커밋을 찾지 못했어).",
+      "trigger": "원격. 대시보드나 Explore에서 쿼리를 실행할 수 있는 Viewer 권한이면 충분하고, 익명 접근을 Viewer로 열어 둔 인스턴스는 무인증이야. SQL expressions가 활성이어야 해(13.1.0 이상 기본, 이전은 feature toggle). CVSS 4.0의 AT:P는 경쟁 조건이라 타이밍 조건이 필요하다는 의미.",
+      "exploitation": "개념적으로는 재귀 CTE 실행 중 공유 상태를 경합시켜 Go 런타임의 타입 안전 가정을 깨고, 이를 메모리 손상 프리미티브로 키워 프로세스 권한 코드 실행으로 잇는 구조야(추정). 현실적으로 가장 쉬운 결과는 서버 크래시(DoS)이고, RCE까지는 벤더가 가능성을 언급한 수준이야. 공개 PoC나 악용 보고는 확인 안 됨.",
+      "patch": "권고에서 수정 버전을 확인하고 올리는 게 기본이야(CVE 레코드에는 수정 버전이 명시돼 있지 않음). 임시 완화책은 sqlExpressions feature toggle을 끄는 것이고, 익명 접근을 Viewer로 열어 둔 경우는 우선 닫는 게 좋아.",
+      "detection": "공개된 탐지 지표 없음. Grafana 서버 로그에서 'fatal error: concurrent map' 같은 Go 런타임 패닉이나 SIGSEGV로 인한 반복 재시작, /api/ds/query 요청 본문에 SQL expression 타입과 WITH RECURSIVE가 함께 들어간 요청을 보는 게 현실적인 출발점이야.",
+      "code": [
+        {
+          "kind": "vuln",
+          "label": "재구성, 실제 소스 아님 (추정, 데이터 레이스 패턴)",
+          "lang": "go",
+          "code": "// 재귀 CTE의 각 반복이 별도 고루틴에서 같은 작업 테이블을 갱신\nfunc (r *recIter) step(rows []sql.Row) {\n    r.work = append(r.work, rows...) // 락 없이 슬라이스 헤더 갱신\n}\n// 다른 고루틴이 동시에 r.work를 읽으면 ptr/len이 엇갈린 헤더를 볼 수 있음"
+        },
+        {
+          "kind": "fix",
+          "label": "재구성, 실제 소스 아님 (수정 방향)",
+          "lang": "go",
+          "code": "func (r *recIter) step(rows []sql.Row) {\n    r.mu.Lock()                      // 공유 상태 접근 직렬화\n    r.work = append(r.work, rows...)\n    r.mu.Unlock()\n}"
+        }
+      ]
+    },
+    "deepDive": null
+  },
+  {
     "cve": "CVE-2026-142705",
     "date": "2026-12-19",
     "grade": "green",
@@ -14285,9 +14412,9 @@
     "grade": "red",
     "title": "iOS 27.3.1 MobileBackup SQLite 처리 제로데이, Apple이 표적 공격 악용 인정",
     "product": "Apple iOS, iPadOS 27.3.1 미만",
-    "summary": "iOS 백업 처리 과정에서 SQLite 데이터베이스를 처리하는 폴더 범위가 제한되지 않아, 조작된 SQLite DB 처리로 임의 코드 실행이 가능했어. Apple은 iOS 27.3 이전 버전에서 특정 개인을 노린 매우 정교한 공격에 악용됐을 수 있다는 보고를 인지했다고 밝혔어. iOS 27.3이 나온 지 약 일주일 만의 긴급 패치이고, CISA KEV에는 아직 없어.",
+    "summary": "iOS 백업 처리 과정에서 SQLite 데이터베이스를 처리하는 폴더 범위가 제한되지 않아, 조작된 SQLite DB 처리로 임의 코드 실행이 가능했어. Apple은 iOS 27.3 이전 버전에서 특정 개인을 노린 매우 정교한 공격에 악용됐을 수 있다는 보고를 인지했다고 밝혔어. iOS 27.3이 나온 지 약 일주일 만의 긴급 패치이고, CISA가 12/22 KEV에 등재했어(CWE-89 SQL 주입으로 분류, 기한 12/25).",
     "cvss": 7.0,
-    "kev": false,
+    "kev": true,
     "poc": false,
     "tags": [
       "apple",
@@ -14302,6 +14429,10 @@
       {
         "label": "Apple 보안 공지 (iOS 27.3.1, iPadOS 27.3.1)",
         "url": "https://support.apple.com/en-us/150281"
+      },
+      {
+        "label": "CISA KEV 등재 공지 (12/22)",
+        "url": "https://content.govdelivery.com/accounts/USDHSCISA/bulletins/4367536"
       },
       {
         "label": "SecurityOnline 보도",
@@ -14320,7 +14451,12 @@
         "url": "https://www.cve.org/CVERecord?id=CVE-2026-145459"
       }
     ],
-    "history": [],
+    "history": [
+      {
+        "date": "2026-12-23",
+        "note": "CISA KEV 12/22 등재(기한 12/25, CWE-89 SQL 주입, BOD 26-04 포렌식 트리아지 대상). kev를 true로 변경."
+      }
+    ],
     "detail": {
       "rootCause": "Apple 설명은 'SQLite 데이터베이스가 백업 중 처리되는 폴더를 제한해서 고쳤다'는 한 줄뿐이야. 즉 백업 데몬이 처리 대상 SQLite 파일을 고를 때 경로 범위를 강제하지 않아, 공격자가 놓은 조작 DB가 권한 있는 백업 경로에서 열리는 신뢰 경계 결함으로 읽혀. 보도들은 컴포넌트를 MobileBackup으로 지목했어. 함수, 구조체 이름이나 CWE는 공개되지 않았어. SQLite 엔진 자체 버그인지, 조작 DB가 SQLite의 기존 공격 표면(예: 스키마, 뷰, 트리거 해석)을 건드리는 구조인지는 공개된 세부 없음.",
       "trigger": "Apple 설명 기준 '조작된 SQLite 데이터베이스를 처리'하는 것이 조건이야. CISA ADP 벡터는 AV:L/AC:H/UI:R이라 원격 단독 트리거보다는 다른 단계(초기 침투나 백업 경로 접근)와 체인으로 쓰였을 가능성이 커 보여(추정). 영향은 iOS 27.3.1 미만.",
@@ -17491,6 +17627,64 @@
           "label": "재구성, 실제 소스 아님 (수정 방향)",
           "lang": "cpp",
           "code": "if (!CallerIsTrusted(rpcContext)) return E_ACCESSDENIED; // 키가 아니라 호출자 확인\nstd::wstring exe = kInstallDir + L\"\\\\mbupdatrV5.exe\";   // 관리자 전용 폴더 고정\nHANDLE h = OpenNoReparse(exe, FILE_SHARE_READ); // 쓰기, 삭제 공유를 막고 유지\nif (VerifyHandle(h)) CreateProcessW(exe.c_str(), ...);\nCloseHandle(h);"
+        }
+      ]
+    },
+    "deepDive": null
+  },
+  {
+    "cve": "CVE-2026-154958",
+    "date": "2026-12-23",
+    "grade": "green",
+    "title": "TeamViewer Windows 설치 시 crashpad_handler.exe 서명 미검증 LPE",
+    "product": "TeamViewer Remote, Tensor, ONE Full Client, Host for Windows 15.85.6 미만 (Windows 7/8용 15.64.14 미만)",
+    "summary": "TeamViewer가 권한 상승된 프로세스에서 crashpad_handler.exe를 실행할 때 서명을 확인하지 않아, 설치 전에 사용자 지정 설치 폴더에 악성 실행 파일을 미리 놓아 둔 저권한 사용자가 권한 상승을 얻을 수 있어. 공격자가 쓸 수 있는 사용자 지정 설치 경로라는 조건이 붙어서 기본 설치에서는 성립하기 어려워. 같은 공지로 Linux teamviewerd의 D-Bus 세션 주소 처리 미흡으로 인한 root LPE(CVE-2026-154959)도 같이 고쳐졌어.",
+    "cvss": 7.0,
+    "kev": false,
+    "poc": false,
+    "tags": [
+      "teamviewer",
+      "windows",
+      "lpe",
+      "cwe-347",
+      "signature-verification",
+      "installer",
+      "crashpad",
+      "remote-support"
+    ],
+    "links": [
+      {
+        "label": "TeamViewer 보안 공지 TV-2026-1020",
+        "url": "https://www.teamviewer.com/en/resources/trust-center/security-bulletins/tv-2026-1020/"
+      },
+      {
+        "label": "NVD",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-154958"
+      },
+      {
+        "label": "CVE.org",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-154958"
+      }
+    ],
+    "history": [],
+    "detail": {
+      "rootCause": "Crashpad는 크래시 덤프를 모으는 보조 프로세스(crashpad_handler.exe)를 띄우는 구조인데, TeamViewer는 이 바이너리를 설치 폴더 경로로 찾아 상승된 권한의 프로세스에서 실행했어. 문제는 실행 전 Authenticode 서명이나 해시를 확인하지 않아, 경로에 있는 파일이 자기 것인지 검증하지 않았다는 점이야(CWE-347). Program Files 기본 경로라면 일반 사용자가 쓸 수 없어서 상관없지만, 사용자 지정 설치 폴더가 일반 사용자에게 쓰기 가능하면 '경로의 ACL'이 유일한 방어선이 돼. 즉 신뢰 근거를 파일 위치의 권한에만 두고 바이너리 정체성을 확인하지 않은 설계 결함이야. 어느 프로세스(서비스인지 설치 관리자인지)가 실행하는지는 공개된 세부 없음.",
+      "trigger": "로컬, 저권한 사용자. 관리자가 TeamViewer를 사용자 지정 폴더에 설치하고 그 폴더가 공격자에게 쓰기 가능해야 하며, 공격자가 설치 전에 파일을 미리 놓아야 해(CVSS AC:H). 기본 설치 경로에서는 해당 안 됨.",
+      "exploitation": "상승된 TeamViewer 프로세스가 미리 놓인 crashpad_handler.exe를 실행하면 그 코드가 상승된 권한으로 돌게 돼. 전형적인 '쓰기 가능 경로의 바이너리 하이재킹'이고, 공개 PoC나 악용 보고는 확인 안 됨.",
+      "patch": "15.85.6(레거시 Windows 7/8은 15.64.14)에서 crashpad_handler.exe 실행 전 서명 검증을 추가한 것으로 공지돼 있어. 구체 구현은 공개되지 않았어. 완화책은 설치 경로를 Program Files처럼 관리자만 쓸 수 있는 곳으로 두는 것.",
+      "detection": "Sysmon 이벤트 ID 1에서 TeamViewer 프로세스가 부모인 crashpad_handler.exe의 경로가 Program Files 밖이거나 서명 정보(Signed, Signature)가 TeamViewer가 아닌 경우를 보면 돼. Sysmon 이벤트 ID 11로 설치 폴더에 crashpad_handler.exe가 설치 전에 생성된 기록도 지표야. ETW로는 Microsoft-Windows-Kernel-Process 프로세스 시작 이벤트에 이미지 경로를 결합해 같은 판정을 할 수 있어.",
+      "code": [
+        {
+          "kind": "vuln",
+          "label": "재구성, 실제 소스 아님",
+          "lang": "cpp",
+          "code": "// 상승된 프로세스에서 설치 폴더의 헬퍼를 그대로 실행\nstd::wstring helper = installDir + L\"\\\\crashpad_handler.exe\";\nCreateProcessW(helper.c_str(), args, ...); // 서명, 해시 검증 없음\n// installDir이 사용자 쓰기 가능하면 다른 바이너리로 바뀌어 있어도 실행"
+        },
+        {
+          "kind": "fix",
+          "label": "재구성, 실제 소스 아님 (수정 방향)",
+          "lang": "cpp",
+          "code": "std::wstring helper = installDir + L\"\\\\crashpad_handler.exe\";\nif (!VerifyAuthenticodeSigner(helper, L\"TeamViewer Germany GmbH\")) // WinVerifyTrust + 서명자 확인\n    return ERROR_INVALID_IMAGE_HASH;\nCreateProcessW(helper.c_str(), args, ...);"
         }
       ]
     },
@@ -20954,6 +21148,72 @@
           "label": "재구성, 실제 소스 아님: 수정 방향",
           "lang": "java",
           "code": "Session s = sessions.verify(req.getParam(\"authToken\")); // 서버가 발급, 만료, 서명 확인\nif (s == null || !s.hasRole(Role.ADMIN)) throw new AuthException();\nreturn invokeRestricted(req);"
+        }
+      ]
+    },
+    "deepDive": null
+  },
+  {
+    "cve": "CVE-2026-95466",
+    "date": "2026-12-23",
+    "grade": "green",
+    "title": "Nest Wifi의 Thread 스택, 설정 안 된 전부 0 KEK로 Key ID Mode 0 프레임 수용",
+    "product": "Google Nest Wifi Pro 3.78.561416, Nest Wifi Point 1.56.561622, Nest Wifi Router 14150.883.1377 미만 (OpenThread 기반)",
+    "summary": "Thread 스택의 Mac::ProcessReceiveSecurity가 Key ID Mode 0(KEK로 보호되는 커미셔닝 프레임)을 받을 때 KEK가 실제로 설정됐는지 확인하지 않아, 초기값인 전부 0 키로 암호화한 프레임을 정상 보안 프레임으로 받아들였어. 인접한 802.15.4 공격자가 커미셔닝 중이 아닌데도 링크 보안을 통과한 것처럼 메시지를 넣을 수 있어. OpenThread 업스트림에는 2026년 5월 같은 함수에 KEK 설정 여부 검사가 들어갔고, Google이 12/22 Nest 펌웨어 건으로 CVE를 발행했어.",
+    "cvss": null,
+    "kev": false,
+    "poc": false,
+    "tags": [
+      "openthread",
+      "thread",
+      "ieee-802.15.4",
+      "kek",
+      "default-key",
+      "nest",
+      "iot",
+      "matter"
+    ],
+    "links": [
+      {
+        "label": "Google Nest 보안 공지",
+        "url": "https://support.google.com/product-documentation/answer/19043319"
+      },
+      {
+        "label": "OpenThread PR #13056 (KEK 검사 추가)",
+        "url": "https://github.com/openthread/openthread/pull/13056"
+      },
+      {
+        "label": "OpenThread 커밋 e2e7a78",
+        "url": "https://github.com/openthread/openthread/commit/e2e7a78af50ee0a0b3e68143b8c4084ef944483d"
+      },
+      {
+        "label": "NVD",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-95466"
+      },
+      {
+        "label": "CVE.org",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-95466"
+      }
+    ],
+    "history": [],
+    "detail": {
+      "rootCause": "Thread에서 Key ID Mode 0 프레임은 키 인덱스 없이 '암묵적으로 KEK'를 쓰는 프레임으로, 조이너 커미셔닝(Joiner Entrust 등) 때만 쓰여. OpenThread의 KeyManager는 KEK를 멤버로 들고 있는데, 설정 전에는 0으로 초기화된 값이 그대로 남아 있었어. Mac::ProcessReceiveSecurity는 kKeyIdMode0이면 무조건 keyManager.GetKek()를 MAC 키로 골라 AES-CCM 복호화와 MIC 검증을 했기 때문에, KEK가 설정되지 않은 상태에서는 '전부 0 키'로 만든 프레임이 검증을 통과했어. 깨진 불변식은 'Mode 0 프레임은 진행 중인 커미셔닝에서 협상된 KEK로만 인증된다'야. 버그 클래스는 하드코딩 또는 기본 키 사용(CWE-1394 계열)이고, CVE 레코드는 분류를 EoP로만 표시했어.",
+      "trigger": "인접 네트워크(같은 Thread 메시의 802.15.4 무선 범위). 인증이나 사용자 상호작용 불필요. 대상 기기의 KEK가 설정되지 않은 평상시 상태면 성립해.",
+      "exploitation": "전부 0 키로 보호한 프레임이 링크 계층 보안을 통과하므로, 상위 계층에서 '링크 보안이 켜진 메시지'를 신뢰하는 처리기(예: TMF 관리 메시지, Joiner Entrust)에 위조 메시지를 넣는 프리미티브가 돼. 같은 시기 업스트림이 TMF 전체와 Joiner Entrust에 링크 보안 필수 검사를 추가한 걸 보면, 위조 네트워크 설정 주입이나 메시 상태 조작이 우려 시나리오였던 걸로 보여(추정). 공개 PoC는 확인 안 됨.",
+      "patch": "업스트림 OpenThread 커밋 e2e7a78(2026-05-06, PR #13056)이 KeyManager에 mIsKekSet 플래그를 추가하고 SetKek에서 true로 바꾸며, ProcessReceiveSecurity의 kKeyIdMode0 분기 첫 줄에서 IsKekSet()이 거짓이면 kErrorSecurity로 거부해. 후속 커밋 129afad는 Joiner와 JoinerRouter가 작업이 끝나면 ClearKek()로 KEK를 지우게 해서 '커미셔닝 중에만 KEK 유효'라는 조건까지 맞췄어. Nest 기기는 위 펌웨어 버전 이상으로 자동 업데이트돼. CVE와 업스트림 커밋의 대응은 함수명과 설명 일치로 판단한 거야(추정).",
+      "detection": "엔드포인트 로그로는 사실상 탐지 어려움. 802.15.4 스니퍼로 커미셔닝 창이 열리지 않은 시간에 보안 헤더의 Key ID Mode가 0인 프레임이 보이면 이상 징후야.",
+      "code": [
+        {
+          "kind": "vuln",
+          "label": "openthread/openthread 커밋 e2e7a78 이전 src/core/mac/mac.cpp 발췌",
+          "lang": "cpp",
+          "code": "switch (keyIdMode)\n{\ncase Frame::kKeyIdMode0:\n    macKey     = &keyManager.GetKek(); // KEK 설정 여부 무관, 초기값 0 키도 사용\n    extAddress = &aSrcAddr.GetExtended();\n    break;"
+        },
+        {
+          "kind": "fix",
+          "label": "openthread/openthread 커밋 e2e7a78 발췌",
+          "lang": "cpp",
+          "code": "case Frame::kKeyIdMode0:\n    VerifyOrExit(keyManager.IsKekSet(), error = kErrorSecurity); // KEK 없으면 거부\n    macKey     = &keyManager.GetKek();\n    extAddress = &aSrcAddr.GetExtended();\n    break;\n// key_manager.cpp: SetKek()에서 mIsKekSet = true, ClearKek()에서 false"
         }
       ]
     },

@@ -298,5 +298,11 @@
     "note": "CISA KEV 신규 등재 없음(마지막 12/18). 실제 악용으로 iOS 27.3.1 MobileBackup SQLite 처리 제로데이(Apple이 표적 공격 악용 인정, KEV 미등재). 주의로 Webmin miniserv PAM 대화형 로그인 공백 필드 주입 인증 우회(실제 diff, 정식 릴리스 미확인). 연구용으로 dnf5daemon releasever 주입과 comps ID 경로 탈출(실제 diff), NTFS-3G 매핑 페어 vcn 오버플로(실제 diff), Trend Micro Apex One 에이전트 LPE 18건 일괄 CVE.",
     "count": 5,
     "deepDive": null
+  },
+  {
+    "date": "2026-12-23",
+    "note": "CISA 12/22 KEV 2건: ServiceNow AI Platform 무인증 스크립트 샌드박스 탈출(unsafe reflection, 패치 전 악용, 신규)과 iOS MobileBackup 제로데이(어제 기록, KEV 등재로 변화). 주의로 Grafana SQL 식 재귀 CTE 경쟁 조건 메모리 손상(Viewer나 익명). 연구용으로 Nest Wifi Thread 스택 전부 0 KEK 수용(OpenThread 실제 diff), TeamViewer Windows crashpad_handler 서명 미검증 LPE.",
+    "count": 4,
+    "deepDive": null
   }
 ]
