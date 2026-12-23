@@ -6195,6 +6195,81 @@
     "deepDive": null
   },
   {
+    "cve": "CVE-2026-125615",
+    "date": "2026-12-24",
+    "grade": "red",
+    "title": "Movable Type, PowerCMS 설치 마법사 mt-wizard.cgi 무인증 OS 명령 주입 (실제 악용, KEV)",
+    "product": "Movable Type 9.3.2, 9.0.12, 8.8.8 미만 (Advanced, Premium 포함), PowerCMS",
+    "summary": "설치 마법사 스크립트 mt-wizard.cgi에 조작한 요청 하나를 보내면 인증 없이 웹 서버 권한으로 OS 명령이 실행돼. 12월 1일 패치가 나왔고 CISA가 12월 23일 KEV에 등재했어(SSVC Exploitation active). 설치 후 지우라고 안내되는 파일이 운영 서버에 남아 있는 경우가 대부분이라 노출 면이 넓어.",
+    "cvss": 9.8,
+    "kev": true,
+    "poc": false,
+    "tags": [
+      "movable-type",
+      "powercms",
+      "cms",
+      "perl",
+      "cgi",
+      "command-injection",
+      "unauthenticated",
+      "kev",
+      "cwe-78"
+    ],
+    "links": [
+      {
+        "label": "Six Apart 공지 (2026-12-01)",
+        "url": "https://www.sixapart.jp/movabletype/news/2026/12/01-1100.html"
+      },
+      {
+        "label": "Movable Type 9.3.2 릴리스",
+        "url": "https://movabletype.org/news/2026/12/mt-932-released.html"
+      },
+      {
+        "label": "JVN JVN73624238",
+        "url": "https://jvn.jp/en/jp/JVN73624238/"
+      },
+      {
+        "label": "PowerCMS 공지",
+        "url": "https://www.powercms.jp/news/cve-2026-125615.html"
+      },
+      {
+        "label": "CISA KEV",
+        "url": "https://www.cisa.gov/known-exploited-vulnerabilities-catalog?field_cve=CVE-2026-125615"
+      },
+      {
+        "label": "NVD",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-125615"
+      },
+      {
+        "label": "CVE.org",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-125615"
+      }
+    ],
+    "history": [],
+    "detail": {
+      "rootCause": "벤더와 JVN이 공개한 건 'mt-wizard.cgi에 특수하게 조작한 요청을 보내면 임의 OS 명령이 실행될 수 있다'는 수준이고, 어떤 파라미터가 어떤 셸 호출로 흘러가는지는 공개된 세부 없음. mt-wizard.cgi는 최초 설치 때 DB 접속, 메일 전송 방식, 외부 프로그램 경로 같은 환경을 점검하고 설정 파일을 만드는 마법사라서, 설치가 끝난 뒤에도 인증 없이 요청을 받는다는 설계 자체가 신뢰 경계 문제야. 사용자 입력이 셸을 거치는 명령 문자열에 섞이는 전형적인 OS 명령 주입(CWE-78)으로 분류됐어. 어느 단계의 어느 입력인지는 (추정도 근거가 약해) 확정하지 않을게.",
+      "trigger": "원격, 무인증, 사용자 상호작용 없음. 조건은 웹 경로에서 mt-wizard.cgi가 접근 가능한 것뿐이야. 설치 후 이 파일을 삭제하거나 접근을 막았다면 이 경로는 닫혀.",
+      "exploitation": "CISA KEV 등재와 SSVC(Exploitation active, Automatable yes)로 실제 악용 확인. 공개 PoC는 trickest 기준 확인 못 했어. 프리미티브는 웹 서버(CGI 실행) 계정의 명령 실행이고, 거기서 mt-config.cgi의 DB 자격 증명 탈취, 웹셸 설치, 게시물 변조로 이어질 수 있어(개념 수준).",
+      "patch": "수정 버전은 Movable Type 9.3.2, 9.0.12, 8.8.8과 대응 PowerCMS 수정판. 소스 diff는 공개 저장소에서 확인 못 했어. 임시 완화책으로 벤더가 mt-wizard.cgi 삭제나 웹 서버 설정으로 접근 차단을 안내하고 있고, 이건 패치와 별개로 항상 해 둘 일이야. 같은 제품에 12월 22일 추가 패치(9.3.3 등, CVE-2026-139968, CVE-2026-144980)가 나왔으니 최종 버전으로 올려야 해.",
+      "detection": "웹 서버 접근 로그에서 설치 이후 시점의 mt-wizard.cgi 요청(특히 POST)이 1차 지표야. 웹 서버 계정(apache, www-data 등)을 부모로 하는 sh, curl, wget, perl 원라이너 같은 자식 프로세스, MT 디렉터리 안의 새 .cgi나 .pl 파일도 봐. ETW나 Windows 이벤트 관점은 해당 없음(주로 Linux 호스팅).",
+      "code": [
+        {
+          "kind": "vuln",
+          "label": "재구성, 실제 소스 아님 (추정): 설치 마법사가 입력을 셸 명령 문자열에 넣는 패턴",
+          "lang": "perl",
+          "code": "# 설치가 끝나도 mt-wizard.cgi는 무인증으로 응답\nmy $val = $app->param('some_path');   # 요청에서 온 값\n# 셸을 거치는 한 문자열 실행: 메타문자가 그대로 해석됨\nmy $out = `$val --version 2>&1`;     # CWE-78"
+        },
+        {
+          "kind": "fix",
+          "label": "재구성, 실제 소스 아님 (추정): 셸 미경유 실행과 설치 후 마법사 차단",
+          "lang": "perl",
+          "code": "# 1) 설정이 이미 있으면 마법사 자체를 거부\nreturn $app->error('already installed') if -e $cfg_file;\n# 2) 셸 없이 인자 배열로 실행, 경로는 화이트리스트 검사\ndie unless $val =~ m{\\A/[\\w./-]+\\z};\nsystem { $val } $val, '--version';   # 리스트 형식, 셸 해석 없음"
+        }
+      ]
+    },
+    "deepDive": null
+  },
+  {
     "cve": "CVE-2026-125686",
     "date": "2026-12-04",
     "grade": "orange",
@@ -12875,6 +12950,70 @@
     "deepDive": null
   },
   {
+    "cve": "CVE-2026-139968",
+    "date": "2026-12-24",
+    "grade": "orange",
+    "title": "Movable Type 무인증 Perl 코드 주입 (9.3), 12월 22일 패치",
+    "product": "Movable Type 9.3.3, 9.0.13, 8.8.9 미만 (Advanced, Premium 포함)",
+    "summary": "무인증 원격 공격자가 임의 Perl 코드를 실행할 수 있는 코드 주입(CWE-94)이야. CVE-2026-144980과 같은 12월 22일 릴리스로 고쳐졌고, 그쪽은 KEV에 올랐지만 이건 SSVC가 Exploitation none이라 아직 악용 보고는 없어. 같은 제품의 다른 두 건이 악용 중이라 공격자 관심이 몰려 있는 상태야.",
+    "cvss": 9.8,
+    "kev": false,
+    "poc": false,
+    "tags": [
+      "movable-type",
+      "cms",
+      "perl",
+      "code-injection",
+      "unauthenticated",
+      "cwe-94"
+    ],
+    "links": [
+      {
+        "label": "Six Apart 공지 (2026-12-22)",
+        "url": "https://www.sixapart.jp/movabletype/news/2026/12/22-1100.html"
+      },
+      {
+        "label": "Movable Type 9.3.3 릴리스",
+        "url": "https://movabletype.org/news/2026/12/mt-933-released.html"
+      },
+      {
+        "label": "JVN JVN87281170",
+        "url": "https://jvn.jp/en/jp/JVN87281170/"
+      },
+      {
+        "label": "NVD",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-139968"
+      },
+      {
+        "label": "CVE.org",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-139968"
+      }
+    ],
+    "history": [],
+    "detail": {
+      "rootCause": "벤더 공개 내용은 '무인증 원격 공격자가 임의 Perl 코드를 실행할 수 있는 코드 주입'과 CWE-94뿐이고, 어떤 스크립트, 어떤 입력이 eval이나 템플릿 해석으로 들어가는지는 공개된 세부 없음. Perl 웹 앱에서 이 클래스는 보통 문자열 eval, 동적 require, 템플릿 엔진의 코드 블록 해석에 사용자 입력이 닿을 때 생겨 (추정).",
+      "trigger": "원격, 무인증(CVSS PR:N, UI:N). 구체적인 노출 스크립트와 설정 조건은 공개되지 않았어.",
+      "exploitation": "이론상 가능. 실제 악용 보고 없음(CISA SSVC Exploitation none), 공개 PoC 확인 못 함. 성공하면 MT 프로세스(웹 서버 계정) 안에서 Perl 실행이라 명령 실행과 같은 수준이야.",
+      "patch": "Movable Type 9.3.3, 9.0.13, 8.8.9. diff는 확인 못 했어. CVE-2026-125615, CVE-2026-144980과 함께 최신 버전 하나로 정리하는 게 맞아.",
+      "detection": "공개된 IoC 없음. 웹 서버 계정의 비정상 자식 프로세스, MT 디렉터리 내 새 파일, MT 로그의 예외 스택 정도가 일반 지표야.",
+      "code": [
+        {
+          "kind": "vuln",
+          "label": "재구성, 실제 소스 아님 (추정): 요청 값이 문자열 eval로 들어가는 패턴",
+          "lang": "perl",
+          "code": "my $expr = $app->param('expr');     # 무인증 요청 값\nmy $res  = eval \"sub { $expr }\";    # 문자열 eval: 코드로 해석 (CWE-94)"
+        },
+        {
+          "kind": "fix",
+          "label": "재구성, 실제 소스 아님 (추정): 코드 해석 대신 허용 목록 디스패치",
+          "lang": "perl",
+          "code": "my %ops = (asc => \\&sort_asc, desc => \\&sort_desc);\nmy $op  = $ops{ $app->param('expr') // '' }\n    or return $app->error('invalid');   # 데이터는 데이터로만"
+        }
+      ]
+    },
+    "deepDive": null
+  },
+  {
     "cve": "CVE-2026-140025",
     "date": "2026-12-01",
     "grade": "green",
@@ -14341,6 +14480,76 @@
           "label": "rpm-software-management/dnf5 커밋 741e660 발췌 (comps_id.hpp)",
           "lang": "cpp",
           "code": "inline std::string id_to_xml_filename(const std::string & id) {\n    for (const char c : id) {\n        const auto byte = static_cast<unsigned char>(c);\n        if (byte == '%' || byte == '/') {   // 구분자를 %XX로 이스케이프\n            filename += '%'; filename += HEX_DIGITS[byte >> 4]; ...\n        } else filename += c;\n    }\n    return filename + \".xml\";"
+        }
+      ]
+    },
+    "deepDive": null
+  },
+  {
+    "cve": "CVE-2026-144980",
+    "date": "2026-12-24",
+    "grade": "red",
+    "title": "Movable Type Data API 목록 엔드포인트 응답 차이로 무인증 정보 노출 (실제 악용, KEV)",
+    "product": "Movable Type 9.3.3, 9.0.13, 8.8.9 미만 (Advanced, Premium 포함)",
+    "summary": "Data API의 목록(list) 엔드포인트가 조건에 따라 다르게 응답해서 무인증 공격자가 비공개 정보를 알아낼 수 있어(CWE-203 관찰 가능한 차이). 12월 22일 패치와 동시에 CISA가 12월 23일 KEV에 등재했으니, 패치 전부터 악용되던 걸로 봐야 해. 같은 릴리스로 무인증 Perl 코드 주입 CVE-2026-139968도 고쳐졌어.",
+    "cvss": 7.5,
+    "kev": true,
+    "poc": false,
+    "tags": [
+      "movable-type",
+      "cms",
+      "data-api",
+      "information-disclosure",
+      "oracle",
+      "unauthenticated",
+      "kev",
+      "cwe-203"
+    ],
+    "links": [
+      {
+        "label": "Six Apart 공지 (2026-12-22)",
+        "url": "https://www.sixapart.jp/movabletype/news/2026/12/22-1100.html"
+      },
+      {
+        "label": "Movable Type 9.3.3 릴리스",
+        "url": "https://movabletype.org/news/2026/12/mt-933-released.html"
+      },
+      {
+        "label": "JVN JVN87281170",
+        "url": "https://jvn.jp/en/jp/JVN87281170/"
+      },
+      {
+        "label": "CISA KEV",
+        "url": "https://www.cisa.gov/known-exploited-vulnerabilities-catalog?field_cve=CVE-2026-144980"
+      },
+      {
+        "label": "NVD",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-144980"
+      },
+      {
+        "label": "CVE.org",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-144980"
+      }
+    ],
+    "history": [],
+    "detail": {
+      "rootCause": "CISA 설명은 'Data API의 list 엔드포인트를 통해 민감 정보를 얻을 수 있다', 벤더 CWE는 CWE-203(관찰 가능한 차이)야. 즉 값 자체를 돌려주는 게 아니라 응답 건수, 상태 코드, 응답 시간 같은 차이가 비공개 데이터에 대한 오라클이 되는 구조로 보여. 어떤 필드(예: 비공개 엔트리, 작성자 정보, 비밀번호 해시 비교 등)가 오라클 대상인지는 공개된 세부 없음. 전형적으로는 검색, 필터 파라미터가 권한 필터보다 먼저 적용되거나 공개 필드가 아닌 열로도 필터링이 허용될 때 생기는 버그 클래스야 (추정).",
+      "trigger": "원격, 무인증. Data API가 켜져 있고(mt-data-api.cgi 접근 가능) 대상 사이트가 해당 엔드포인트를 노출해야 해.",
+      "exploitation": "CISA KEV 등재, SSVC Exploitation active로 실제 악용 확인. 공개 PoC는 확인 못 했어. 프리미티브는 응답 차이를 반복 질의해 비공개 값을 한 비트씩 좁혀 가는 정보 누출이고(개념 수준), 얻은 정보가 계정 탈취나 앞의 CVE-2026-125615 같은 RCE 체인의 정찰 단계로 쓰일 수 있어 (추정).",
+      "patch": "수정 버전 Movable Type 9.3.3, 9.0.13, 8.8.9. diff는 공개 저장소에서 확인 못 했어. 당장 못 올리면 mt-data-api.cgi 접근 제한(외부 차단이나 DataAPIDisableSite 같은 설정으로 사이트별 비활성화)이 완화책이야.",
+      "detection": "접근 로그에서 mt-data-api.cgi의 /v*/sites/*/entries 같은 목록 경로에 짧은 간격으로 필터, 검색 파라미터만 바꾼 대량 요청이 반복되는 패턴이 지표야. 공개된 IoC는 확인 못 했어.",
+      "code": [
+        {
+          "kind": "vuln",
+          "label": "재구성, 실제 소스 아님 (추정): 비공개 필드 필터가 응답 건수로 새는 패턴",
+          "lang": "perl",
+          "code": "# 목록 API: 요청의 필터 필드를 그대로 조건에 사용\nmy %terms = (status => PUBLISHED);\n$terms{$f} = $q->param($f) for @req_fields;  # 비공개 열도 허용\nmy $count = $class->count(\\%terms);\nreturn { totalResults => $count, items => [...] };  # 건수가 오라클"
+        },
+        {
+          "kind": "fix",
+          "label": "재구성, 실제 소스 아님 (추정): 무인증 요청은 공개 필드만 필터 허용",
+          "lang": "perl",
+          "code": "my %allowed = map { $_ => 1 } $class->public_filter_fields;\nfor my $f (@req_fields) {\n    return $app->error(403) unless $allowed{$f} || $app->user;\n    $terms{$f} = $q->param($f);\n}"
         }
       ]
     },
@@ -18574,6 +18783,140 @@
     "deepDive": null
   },
   {
+    "cve": "CVE-2026-156441",
+    "date": "2026-12-24",
+    "grade": "red",
+    "title": "Quantum CatDV Server 무인증 계정 생성으로 관리자 계정 획득 (실제 악용, KEV)",
+    "product": "Quantum CatDV Server 10.8.1 미만 (구 Square Box CatDV)",
+    "summary": "미디어 자산 관리 서버 CatDV가 사용자 계정 생성을 인증 없이 허용해서, 원격 공격자가 관리자 계정을 직접 만들어 로그인할 수 있어(CWE-306). CVE 레코드에 2026년 12월 실제 악용이 명시돼 있고 CISA가 12월 23일 KEV에 등재했어. 방송, 영상 제작 쪽 제품이라 학교 환경과는 거리가 있지만 패턴은 교과서적이야.",
+    "cvss": 9.1,
+    "kev": true,
+    "poc": false,
+    "tags": [
+      "catdv",
+      "quantum",
+      "media-asset-management",
+      "missing-authentication",
+      "account-creation",
+      "kev",
+      "cwe-306"
+    ],
+    "links": [
+      {
+        "label": "Quantum 보안 공지",
+        "url": "https://www.quantum.com/en/service-support/security-bulletins/"
+      },
+      {
+        "label": "CatDV 다운로드와 릴리스",
+        "url": "https://www.quantum.com/en/service-support/downloads-and-firmware/catdv/"
+      },
+      {
+        "label": "CatDV Server 릴리스 노트",
+        "url": "https://www.squarebox.com/download/ServerReleaseNotes.html"
+      },
+      {
+        "label": "CISA KEV",
+        "url": "https://www.cisa.gov/known-exploited-vulnerabilities-catalog?field_cve=CVE-2026-156441"
+      },
+      {
+        "label": "NVD",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-156441"
+      },
+      {
+        "label": "CVE.org",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-156441"
+      }
+    ],
+    "history": [],
+    "detail": {
+      "rootCause": "CVE 설명은 'CatDV Server 10.8.1 이전 버전이 사용자 계정 생성을 제대로 제한하지 않아 원격 공격자가 관리자 계정을 포함한 계정을 만들 수 있다'야. 즉 사용자 관리 기능(계정 생성 API)에 인증, 인가 검사가 빠져 있고, 생성 요청에 담긴 역할 값까지 그대로 받아들인 거야. 어느 엔드포인트(REST API인지 웹 클라이언트 경로인지)인지와 요청 형식은 공개된 세부 없음. 버그 클래스는 중요 기능 인증 누락(CWE-306)이고, 역할 필드를 클라이언트가 정하게 둔 점은 대량 할당(mass assignment) 성격도 있어 (추정).",
+      "trigger": "원격, 무인증, 상호작용 없음. CatDV 서버의 웹, API 포트가 공격자에게 닿기만 하면 돼.",
+      "exploitation": "실제 악용(CVE 레코드에 'exploited in the wild in December 2026' 명시, CISA KEV). 공개 PoC는 확인 못 했어. 흐름은 관리자 계정 생성, 정상 로그인, 그 뒤 CVE-2026-156442 SQL 주입(고권한 필요)으로 이어지는 체인으로 보여(두 건이 같은 날 같은 출처로 등재, 추정).",
+      "patch": "CatDV Server 10.8.1로 수정. diff는 비공개 제품이라 확인 불가. 업그레이드 뒤에도 이미 만들어진 계정은 남으니 사용자 목록 감사가 필수야. CISA는 이 항목에 Forensics Triage Requirements를 붙였어.",
+      "detection": "CatDV 사용자 목록에서 최근 생성된 관리자 계정, 서버 로그의 인증 없는 사용자 생성 요청, 낯선 IP의 첫 관리자 로그인이 지표야. 공개 IoC는 확인 못 했어.",
+      "code": [
+        {
+          "kind": "vuln",
+          "label": "재구성, 실제 소스 아님 (추정): 인증 필터에서 빠진 사용자 생성 경로",
+          "lang": "java",
+          "code": "@POST @Path(\"/users\")              // 인증 필터 적용 목록에서 누락\npublic User create(UserReq r) {\n    User u = new User(r.name, r.password);\n    u.setRole(r.role);                // 클라이언트가 ADMIN 지정 가능\n    return userDao.save(u);\n}"
+        },
+        {
+          "kind": "fix",
+          "label": "재구성, 실제 소스 아님 (추정): 세션 검증과 역할 상한",
+          "lang": "java",
+          "code": "@POST @Path(\"/users\") @RequiresRole(Role.ADMIN)\npublic User create(@Auth Session s, UserReq r) {\n    if (r.role.ordinal() > s.role().ordinal())  // 자기보다 높은 역할 금지\n        throw new ForbiddenException();\n    ...\n}"
+        }
+      ]
+    },
+    "deepDive": null
+  },
+  {
+    "cve": "CVE-2026-156442",
+    "date": "2026-12-24",
+    "grade": "red",
+    "title": "Quantum CatDV Server 고권한 사용자 SQL 주입 (실제 악용, KEV)",
+    "product": "Quantum CatDV Server 10.8.1 미만 (구 Square Box CatDV)",
+    "summary": "CatDV Server의 SQL 주입(CWE-89)으로, 고권한 인증 사용자가 기밀성과 무결성을 깨뜨릴 수 있어. 혼자서는 고권한이 필요하지만 CVE-2026-156441로 관리자 계정을 무인증으로 만들 수 있어서 실질적으로는 무인증 체인이 돼. 실제 악용, CISA 12월 23일 KEV 등재.",
+    "cvss": 7.7,
+    "kev": true,
+    "poc": false,
+    "tags": [
+      "catdv",
+      "quantum",
+      "media-asset-management",
+      "sql-injection",
+      "chain",
+      "kev",
+      "cwe-89"
+    ],
+    "links": [
+      {
+        "label": "Quantum 보안 공지",
+        "url": "https://www.quantum.com/en/service-support/security-bulletins/"
+      },
+      {
+        "label": "CatDV Server 릴리스 노트",
+        "url": "https://www.squarebox.com/download/ServerReleaseNotes.html"
+      },
+      {
+        "label": "CISA KEV",
+        "url": "https://www.cisa.gov/known-exploited-vulnerabilities-catalog?field_cve=CVE-2026-156442"
+      },
+      {
+        "label": "NVD",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-156442"
+      },
+      {
+        "label": "CVE.org",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-156442"
+      }
+    ],
+    "history": [],
+    "detail": {
+      "rootCause": "CVE 설명은 '인증된 사용자가 네트워크로 기밀성과 무결성을 떨어뜨릴 수 있다', CISA는 고권한 인증 사용자의 SQL 주입(CWE-89)으로 설명해. 어느 기능(검색, 카탈로그 질의, 관리자 보고서 등)의 어떤 파라미터인지는 공개된 세부 없음. CVSS가 S:C(범위 변경)라서 DB를 넘어 다른 구성요소까지 영향이 간다고 벤더가 판단한 것도 눈여겨볼 점이야. 클래스로 보면 질의 문자열 조립에 입력이 직접 들어가는 전형적인 구조야 (추정).",
+      "trigger": "원격, 고권한 인증 필요(PR:H, AC:H). 단 CVE-2026-156441로 관리자 계정을 만들 수 있으면 이 전제가 사라져.",
+      "exploitation": "실제 악용(CVE 레코드와 CISA KEV). SSVC는 Automatable no. 공개 PoC 확인 못 함. DB 내용 탈취와 변조가 기본이고, DB 기능에 따라 파일 쓰기나 명령 실행으로 이어질 수 있다는 건 일반론이야 (추정).",
+      "patch": "CatDV Server 10.8.1. 비공개 제품이라 diff 확인 불가.",
+      "detection": "DB 로그에서 CatDV 계정의 비정상 문법 오류 급증, UNION, 시간 지연 함수가 섞인 질의, 새 관리자 계정이 수행한 대량 검색이 지표야. 공개 IoC는 확인 못 했어.",
+      "code": [
+        {
+          "kind": "vuln",
+          "label": "재구성, 실제 소스 아님 (추정): 문자열 연결로 만든 질의",
+          "lang": "java",
+          "code": "String sql = \"SELECT * FROM clip WHERE \" + req.getParameter(\"filter\");\nstmt.executeQuery(sql);   // 고권한 사용자의 필터 문자열이 그대로 SQL"
+        },
+        {
+          "kind": "fix",
+          "label": "재구성, 실제 소스 아님 (추정): 바인딩 파라미터와 열 이름 허용 목록",
+          "lang": "java",
+          "code": "String col = ALLOWED.get(req.getParameter(\"field\"));  // 열 이름은 허용 목록\nPreparedStatement ps = c.prepareStatement(\n    \"SELECT * FROM clip WHERE \" + col + \" = ?\");\nps.setString(1, req.getParameter(\"value\"));             // 값은 바인딩"
+        }
+      ]
+    },
+    "deepDive": null
+  },
+  {
     "cve": "CVE-2026-156569",
     "date": "2026-12-22",
     "grade": "orange",
@@ -18703,6 +19046,218 @@
           "label": "tuxera/ntfs-3g 커밋 2c3ad60 발췌",
           "lang": "diff",
           "code": "-if (deltaxcn < 0) {\n+if ((deltaxcn < 0) || (deltaxcn > INT64_MAX - vcn)) {  // 더하기 전 오버플로 거부\n     ntfs_log_debug(\"Invalid length in mapping pairs array.\\n\");\n     goto err_out;\n }"
+        }
+      ]
+    },
+    "deepDive": null
+  },
+  {
+    "cve": "CVE-2026-157697",
+    "date": "2026-12-24",
+    "grade": "green",
+    "title": "Linux overlayfs, system.* xattr 설정 시 호출자 소유권 검사 누락으로 마운터 권한 대리 실행",
+    "product": "Linux 커널 4.8부터 수정 전까지 (6.18.71 등 stable에서 수정)",
+    "summary": "overlayfs는 하위 계층 작업을 마운터 자격 증명으로 하기 때문에 overlay 아이노드에서 호출자를 먼저 검사해야 하는데, system.* 이름의 xattr은 VFS가 검사를 파일시스템에 넘기고 overlayfs는 POSIX ACL만 확인했어. 그래서 남의 파일을 copy-up시키고 상위 파일시스템이 소유자에게만 허용하는 xattr을 바꿀 수 있었어. 혼란한 대리인(confused deputy) 패턴의 교과서 사례야.",
+    "cvss": null,
+    "kev": false,
+    "poc": false,
+    "tags": [
+      "linux",
+      "kernel",
+      "overlayfs",
+      "xattr",
+      "confused-deputy",
+      "permission-check",
+      "containers"
+    ],
+    "links": [
+      {
+        "label": "stable 커밋 355f76d",
+        "url": "https://git.kernel.org/stable/c/355f76d45b4bddf95e15aab6f2ea9a036450386c"
+      },
+      {
+        "label": "stable 커밋 87e63da",
+        "url": "https://git.kernel.org/stable/c/87e63daadb0bad5d34443e2389a6ac9c12f4d3e4"
+      },
+      {
+        "label": "stable 커밋 bfe325f",
+        "url": "https://git.kernel.org/stable/c/bfe325fdcd6bbff9db3358425306025ed1685b8d"
+      },
+      {
+        "label": "NVD",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-157697"
+      },
+      {
+        "label": "CVE.org",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-157697"
+      }
+    ],
+    "history": [],
+    "detail": {
+      "rootCause": "overlayfs는 1175b6b8d963 이후 하위, 상위 계층에 대한 실제 작업을 마운터의 자격 증명으로 수행해. 그래서 권한 판단은 반드시 overlay 아이노드에서 호출자 기준으로 먼저 해야 하는데, VFS의 xattr_permission()은 system.* 네임스페이스를 파일시스템 재량으로 남기고 0을 돌려줘. overlayfs 쪽은 ovl_set_acl()에서 POSIX ACL만 소유자 검사를 했고, 나머지 system.* 이름은 ovl_other_xattr_set()에서 그대로 ovl_xattr_set()으로 넘겼어. 그 안에서 ovl_copy_up()과 ovl_do_setxattr()이 마운터 자격 증명으로 실행되니, 상위 파일시스템(f2fs의 f2fs_xattr_advise_set() 등)이 하는 inode_owner_or_capable() 검사는 호출자가 아니라 마운터를 검사하게 돼. 깨진 불변식은 '권한 검사는 실제 요청자 기준으로 한 번은 반드시 일어난다'이고, 버그 클래스는 혼란한 대리인 형태의 권한 검사 누락이야.",
+      "trigger": "로컬, 비특권 사용자. overlayfs 마운트(컨테이너 루트파일시스템, 사용자 네임스페이스 마운트 등)에서 자기 소유가 아닌 파일에 setxattr/removexattr로 system.* 이름을 쓸 수 있으면 돼. 영향은 상위 fs가 무엇이냐에 따라 달라(커밋 메시지는 fuse, NTFS 상위 fs를 언급).",
+      "exploitation": "커밋 메시지 기준 결과는 남의 파일 copy-up 유발과 상위 fs가 소유자에게만 허용하는 system.* xattr 변경이야. CVE 레코드 참조에 제3자 재현 번들(pruva.dev)이 있지만 내용은 확인 안 했고, 권한 상승까지 이어진다는 공개 근거는 없어. 이론상 가능, 영향은 제한적(상위 fs 의존).",
+      "patch": "ovl_other_xattr_set() 맨 앞에 이름이 XATTR_SYSTEM_PREFIX로 시작하면 inode_owner_or_capable(idmap, inode)를 overlay 아이노드에 대해 검사하고 실패 시 -EPERM을 돌려주게 했어. ovl_set_acl()이 하던 검사와 같은 기준이야. 부수 효과로 예전엔 EOPNOTSUPP, ENODATA, EOVERFLOW로 실패하던 호출이 이제 EPERM으로 실패해(copy-up 전에 막히니까). 패치는 완결적으로 보여.",
+      "detection": "auditd로 overlay 마운트 경로에 대한 setxattr, removexattr 시스템 콜(name이 system.*)을 비소유자 uid가 호출하는 걸 잡을 수 있어. 공개된 전용 지표는 없어.",
+      "code": [
+        {
+          "kind": "vuln",
+          "label": "gregkh/linux 커밋 355f76d 이전 fs/overlayfs/xattrs.c 발췌",
+          "lang": "c",
+          "code": "static int ovl_other_xattr_set(const struct xattr_handler *handler, ...\n\t\t\t       const char *name, const void *value,\n\t\t\t       size_t size, int flags)\n{\n\t/* system.*는 VFS도 여기서도 호출자 검사 없음 */\n\treturn ovl_xattr_set(dentry, inode, name, value, size, flags);\n\t/* 내부 copy-up, setxattr는 마운터 creds로 실행 */\n}"
+        },
+        {
+          "kind": "fix",
+          "label": "gregkh/linux 커밋 355f76d 발췌",
+          "lang": "diff",
+          "code": "+\t/*\n+\t * The VFS leaves system.* to the filesystem, and the real filesystem\n+\t * only gets to check the mounter's creds.\n+\t */\n+\tif (strncmp(name, XATTR_SYSTEM_PREFIX, XATTR_SYSTEM_PREFIX_LEN) == 0 &&\n+\t    !inode_owner_or_capable(idmap, inode))\n+\t\treturn -EPERM;   /* 호출자 기준 검사를 copy-up 전에 */\n \treturn ovl_xattr_set(dentry, inode, name, value, size, flags);"
+        }
+      ]
+    },
+    "deepDive": null
+  },
+  {
+    "cve": "CVE-2026-158912",
+    "date": "2026-12-24",
+    "grade": "orange",
+    "title": "Mitel MiCollab 무인증 명령 주입 4건 추가 CVE (NPM, Client Service, AWV, 10.0)",
+    "product": "Mitel MiCollab 9.8 SP3 FP2, 10.2 SP1 FP2 미만 (CVE-2026-158924는 10.3.0.18 미만), MiVB SVI 2.1.0.9-4 미만",
+    "summary": "이미 실제 악용 중인 MiCollab에 무인증 명령 주입 4건이 새 CVE로 발행됐어: CVE-2026-158912(NuPoint 메시징), CVE-2026-158921(Client Service 피드백 모듈), CVE-2026-158923(Client Service, 인증서 검증 미흡), CVE-2026-158924(AWV). 수정 버전은 이전 권고 MISA-2026-0005, 0006과 같아서 이미 패치한 곳은 추가 작업이 없지만, 아직 KEV나 악용 보고는 없어.",
+    "cvss": 10.0,
+    "kev": false,
+    "poc": false,
+    "tags": [
+      "mitel",
+      "micollab",
+      "mivb-svi",
+      "command-injection",
+      "unauthenticated",
+      "voip",
+      "cwe-77"
+    ],
+    "links": [
+      {
+        "label": "Mitel MISA-2026-0005",
+        "url": "https://www.mitel.com/support/security-advisories/mitel-product-security-advisory-misa-2026-0005"
+      },
+      {
+        "label": "Mitel MISA-2026-0006",
+        "url": "https://www.mitel.com/support/security-advisories/mitel-product-security-advisory-misa-2026-0006"
+      },
+      {
+        "label": "CIS 권고 2026-162",
+        "url": "https://www.cisecurity.org/advisory/multiple-vulnerabilities-in-mitel-micollab-and-mivoice-business-solution-virtual-instance-could-allow-for-arbitrary-code-execution_2026-162"
+      },
+      {
+        "label": "NVD",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-158912"
+      },
+      {
+        "label": "CVE.org",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-158912"
+      },
+      {
+        "label": "CVE.org",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-158921"
+      },
+      {
+        "label": "CVE.org",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-158923"
+      },
+      {
+        "label": "CVE.org",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-158924"
+      }
+    ],
+    "history": [],
+    "detail": {
+      "rootCause": "네 건 모두 CWE-77(명령 주입)이고, 세 건(1631, 1666, 1694)은 '파라미터 정화 미흡', 한 건(1667)은 특이하게 '부적절한 인증서 검증으로 인한 명령 주입'으로 설명돼. 1667은 Client Service가 원격 측 인증서를 제대로 확인하지 않아 공격자가 위장한 상대로부터 받은 값이 명령 문자열에 들어가는 구조로 읽혀 (추정). 함수나 파라미터 이름은 공개된 세부 없음. 12월 18일부터 KEV에 오른 MiCollab AWV 명령 주입들과 같은 제품군이고, Mitel이 과거에 고친 이슈에 CVE를 소급 발급하는 흐름의 일부로 보여 (추정).",
+      "trigger": "원격, 무인증. 1631은 NuPoint Unified Messaging, 1666과 1667은 MiCollab Client Service(MiVB SVI 포함), 1694는 AWV 컴포넌트가 노출돼 있어야 해.",
+      "exploitation": "이론상 가능. CISA SSVC는 네 건 모두 Exploitation none, 공개 PoC 확인 못 함. 다만 같은 제품의 다른 명령 주입들이 이미 악용 중이라 공격자 도구에 금방 추가될 가능성이 높아. 성공 시 시스템 컨텍스트 명령 실행(CVSS S:C).",
+      "patch": "MiCollab 9.8 SP3 FP2(9.8.3.203), 10.2 SP1 FP2(10.2.1.205), AWV 건은 10.3(10.3.0.18), MiVB SVI 2.1.0.9-4. 비공개 제품이라 diff 확인 불가. 기존 KEV 대응으로 최신 버전에 올렸다면 이번 4건도 함께 막혀.",
+      "detection": "MiCollab 웹, 서비스 로그의 비정상 파라미터 요청, 서비스 계정을 부모로 하는 sh, bash, wget, curl 프로세스가 일반 지표야. 공개 IoC는 확인 못 했어.",
+      "code": [
+        {
+          "kind": "vuln",
+          "label": "재구성, 실제 소스 아님 (추정): 요청 파라미터가 셸 명령에 섞이는 패턴",
+          "lang": "java",
+          "code": "String id = req.getParameter(\"id\");        // 무인증 입력\nRuntime.getRuntime().exec(new String[]{\n    \"/bin/sh\", \"-c\", \"/usr/bin/tool \" + id});  // 셸이 메타문자 해석"
+        },
+        {
+          "kind": "fix",
+          "label": "재구성, 실제 소스 아님 (추정): 형식 검증과 셸 미경유 실행",
+          "lang": "java",
+          "code": "if (!id.matches(\"[0-9A-Za-z_-]{1,64}\")) throw new BadRequest();\nnew ProcessBuilder(\"/usr/bin/tool\", id).start();  // 인자 배열, 셸 없음"
+        }
+      ]
+    },
+    "deepDive": null
+  },
+  {
+    "cve": "CVE-2026-158983",
+    "date": "2026-12-24",
+    "grade": "green",
+    "title": "Webmin miniserv sudo 모드에서 localauth와 PAM 대화형 로그인이 sudo 권한 검사를 건너뜀",
+    "product": "Webmin 2.680 이하 (sudo 로그인 옵션을 켠 경우), 수정 커밋은 12월 19일, 21일",
+    "summary": "Webmin의 'sudo 가능한 Unix 사용자는 root로 로그인' 모드에서, 실제 sudo 권한 확인은 비밀번호로 sudo -l을 돌려야 하는데 localauth(비밀번호 없음)와 PAM 대화형 로그인 경로는 그 확인을 못 해서 그냥 통과시켜. 결과는 sudo 권한 없는 로컬 사용자의 root Webmin 세션이야. 12월 22일 기록한 CVE-2026-156569(PAM 대화형 필드 주입)와 같은 서브시스템이야.",
+    "cvss": 8.8,
+    "kev": false,
+    "poc": false,
+    "tags": [
+      "webmin",
+      "linux",
+      "miniserv",
+      "sudo",
+      "pam",
+      "localauth",
+      "authorization",
+      "cwe-863"
+    ],
+    "links": [
+      {
+        "label": "VulnCheck 권고",
+        "url": "https://www.vulncheck.com/advisories/webmin-through-2.680-incorrect-authorization-via-missing-sudo-check-in-miniserv"
+      },
+      {
+        "label": "webmin 커밋 cef8607 (localauth 경로)",
+        "url": "https://github.com/webmin/webmin/commit/cef86072a9c02267da9af46ce5f1178b543ee362"
+      },
+      {
+        "label": "webmin 커밋 dfa148b (PAM 대화형 경로)",
+        "url": "https://github.com/webmin/webmin/commit/dfa148b8647451e03828da2f3e0dc3207786d028"
+      },
+      {
+        "label": "miniserv-lib.pl 2.680 can_user_login",
+        "url": "https://github.com/webmin/webmin/blob/2.680/miniserv-lib.pl#L2870-L2874"
+      },
+      {
+        "label": "NVD",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-158983"
+      },
+      {
+        "label": "CVE.org",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-158983"
+      }
+    ],
+    "history": [],
+    "detail": {
+      "rootCause": "miniserv-lib.pl의 can_user_login()은 Webmin 사용자 파일에 없는 Unix 사용자에 대해 unixauth 매핑을 찾고, 매핑이 없는데 $use_sudo가 켜져 있으면 $realuser를 'root'로 정하고 다섯 번째 반환값인 sudo 플래그를 1로 돌려줘. 이 플래그의 의미는 '호출자가 이 사용자의 비밀번호로 sudo 권한을 실제로 확인해야 한다'인데, 그 확인은 비밀번호를 손에 쥔 일반 폼 로그인 경로에만 있어. localauth 경로(로컬 소켓 연결로 사용자 이름만 증명)는 can_user_login()의 첫 반환값만 보고 $validated = 2를 줘 버리고, PAM 대화형 로그인은 비밀번호가 PAM 대화 안에서만 오가서 miniserv가 sudo -l 확인에 쓸 수 없어. 결국 '확인 필요' 플래그를 반환하는 쪽과 소비하는 쪽의 계약이 두 경로에서 깨진 인가 결함(CWE-863)이야.",
+      "trigger": "로컬 Unix 계정이 있는 사용자(sudo 권한 불필요). Webmin 설정에서 sudo 로그인 옵션($config{'sudo'})이 켜져 있고 sudo 명령이 있어야 해. localauth 경로는 같은 호스트에서 접속해야 하고(X-Forwarded-For, Via 헤더 없음 조건), PAM 경로는 PAM 대화형 로그인(pam_conv)이 켜져 있어야 해.",
+      "exploitation": "공개 PoC 확인 못 함(trickest 기준 없음). 프리미티브는 '권한 없는 로컬 사용자에게 root로 매핑된 Webmin 세션 발급'이고, Webmin 자체가 root 셸, 파일 관리자, 명령 실행 모듈을 가진 UI라 곧바로 root 명령 실행이야. 이론상 가능, 공유 서버에서 의미 있는 로컬 권한 상승.",
+      "patch": "두 커밋으로 경로마다 막았어. cef8607은 localauth 분기에서 can_user_login() 호출 전에 local $use_sudo = 0을 둬서 sudo 기반 root 매핑 자체가 나오지 않게 했고, dfa148b는 시작 시 pam_conv가 켜져 있으면 $use_sudo를 아예 켜지 않고 시작 메시지로 비호환을 알려. 즉 '확인할 수 없으면 sudo 매핑을 허용하지 않는다'로 바꾼 거야. 2.680 이후 정식 릴리스 포함 여부는 확인 못 했어. 임시 완화는 sudo 로그인 옵션 끄기.",
+      "detection": "Webmin 로그(/var/webmin/miniserv.log, webmin.log)에서 Webmin 사용자 목록에 없는 Unix 사용자가 root 권한으로 로그인한 기록, localauth 세션 발급 기록이 지표야. 공개 IoC 없음.",
+      "code": [
+        {
+          "kind": "vuln",
+          "label": "webmin/webmin 2.680 miniserv-lib.pl 발췌 (can_user_login, localauth 분기)",
+          "lang": "perl",
+          "code": "if (!$realuser && $use_sudo && @uinfo) {\n\t$sudo = 1;          # 호출자가 sudo 권한을 확인해야 한다는 플래그\n\t$realuser = \"root\";\n\t}\n...\n# localauth: 비밀번호 없이 첫 반환값만 보고 통과\nlocal @can = &can_user_login($localauth_user, undef, $host);\nif ($can[0]) { $validated = 2; $authuser = $localauth_user; }"
+        },
+        {
+          "kind": "fix",
+          "label": "webmin/webmin 커밋 cef8607, dfa148b 발췌",
+          "lang": "diff",
+          "code": " \t\t# Check if local user is allowed by unixauth\n+\t\tlocal $use_sudo = 0;\t# Must be local for can_user_login\n \t\tlocal @can = &can_user_login($localauth_user,\n--- miniserv.pl\n-\t$use_sudo = 1;\n+\tif ($config{'pam_conv'}) { push(@startup_msg, \"Sudo ... not compatible\"); }\n+\telse { $use_sudo = 1; }"
         }
       ]
     },
