@@ -310,5 +310,11 @@
     "note": "CISA 12/23 KEV 4건: Movable Type mt-wizard.cgi 무인증 명령 주입과 Data API 응답 차이 정보 노출, Quantum CatDV 무인증 관리자 계정 생성과 SQL 주입. 주의로 Movable Type 무인증 Perl 코드 주입(미악용), Mitel MiCollab 무인증 명령 주입 4건 추가 CVE. 연구용으로 Webmin sudo 모드 localauth와 PAM 경로 sudo 검사 누락(실제 diff), Linux overlayfs system.* xattr 호출자 검사 누락(실제 diff).",
     "count": 8,
     "deepDive": null
+  },
+  {
+    "date": "2026-12-25",
+    "note": "CISA KEV 신규 등재 없음(마지막 12/23). 실제 악용으로 Forgejo PR 베이스 ref 타입 혼동으로 pull_request_target 워크플로 실행과 시크릿 탈취(KEV 미등재). 변화로 PaperCut NG/MF 미패치 결함 표적 공격 경고(CVE 미지정, 12/28 패치 예정). 주의로 Debian 업스트림 anacron 루트 백도어, Argo CD releaseName 인자 주입과 .git 심볼릭 링크 RCE(실제 diff), Dell System Update 무인증 스택 오버플로. 연구용으로 needrestart cgroup 정규식 앵커 누락과 알림 훅 명령 주입(실제 diff).",
+    "count": 6,
+    "deepDive": null
   }
 ]

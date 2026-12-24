@@ -6063,6 +6063,82 @@
     "deepDive": null
   },
   {
+    "cve": "CVE-2026-124757",
+    "date": "2026-12-25",
+    "grade": "green",
+    "title": "needrestart, 앵커 없는 cgroup 정규식으로 루트 세션 위장 후 알림 훅 su -c 문자열에 프로세스 이름 주입",
+    "product": "needrestart 3.11.1 미만 (Debian, Ubuntu 기본 설치)",
+    "summary": "needrestart가 /proc/PID/cgroup 경로를 앵커 없는 정규식으로 매칭해서, 일반 사용자가 자기 위임 cgroup 안에 같은 이름의 디렉터리를 만들면 프로세스가 root 세션 소속으로 분류됐어. 그 뒤 notify-send 훅이 프로세스 이름(prctl PR_SET_NAME으로 15바이트까지 마음대로 설정)을 su -c 명령 문자열에 그대로 이어 붙여 루트 셸이 해석했어(CWE-78). 11월 oss-security 공개 후 이번에 CVE 레코드가 발행됐고 공개 PoC는 확인 못 함.",
+    "cvss": 7.8,
+    "kev": false,
+    "poc": false,
+    "tags": [
+      "linux",
+      "needrestart",
+      "lpe",
+      "cgroup",
+      "command-injection",
+      "perl"
+    ],
+    "links": [
+      {
+        "label": "oss-security 2026/11/17",
+        "url": "https://www.openwall.com/lists/oss-security/2026/11/17/27"
+      },
+      {
+        "label": "liske/needrestart 커밋 7874c08",
+        "url": "https://github.com/liske/needrestart/commit/7874c082c86f041512b01a02860a89b463524684"
+      },
+      {
+        "label": "liske/needrestart 커밋 b1996a1",
+        "url": "https://github.com/liske/needrestart/commit/b1996a1a6e2b22fbfdf3062d06712b0a49a99d73"
+      },
+      {
+        "label": "Red Hat Bugzilla 2572694",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=2572694"
+      },
+      {
+        "label": "Debian 보안 트래커",
+        "url": "https://security-tracker.debian.org/tracker/CVE-2026-124757"
+      },
+      {
+        "label": "USN-9151-1",
+        "url": "https://osv.dev/vulnerability/USN-9151-1"
+      },
+      {
+        "label": "NVD",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-124757"
+      },
+      {
+        "label": "CVE.org",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-124757"
+      }
+    ],
+    "history": [],
+    "detail": {
+      "rootCause": "needrestart(Perl)는 오래된 라이브러리를 물고 있는 프로세스를 사용자 세션별로 묶으려고 /proc/PID/cgroup 경로를 m@/user-(\\d+)\\.slice/session-(\\d+)\\.scope@ 같은 정규식으로 매칭하는데, 앞쪽이 ^로 고정되지 않았어. systemd는 user@UID.service 아래 cgroup 서브트리를 해당 사용자에게 위임하므로, 일반 사용자가 그 안에 user-0.slice/session-N.scope 이름의 디렉터리를 만들고 프로세스를 넣으면 경로 중간에서 매칭이 성립해 uid 0 세션으로 분류돼. 두 번째 결함은 ex/notify.d/400-notify-send 훅이 su -c에 넘기는 명령 문자열을 \"$MSGBODY\" 보간으로 만든 거야. 본문에 프로세스 comm 이름이 들어가는데 따옴표를 닫는 문자를 넣을 수 있으니 su가 띄운 셸이 그걸 코드로 해석해. 즉 '분류 신뢰 경계'와 '문자열을 코드로 재해석'이 겹친 체인(CWE-78)이야.",
+      "code": [
+        {
+          "kind": "vuln",
+          "label": "liske/needrestart 커밋 7874c08, b1996a1 발췌 (수정 전)",
+          "lang": "perl",
+          "code": "# 앵커 없음: 사용자 소유 서브트리 중간에서도 매칭\nif($cgroup =~ m@/user-(\\d+)\\.slice/session-(\\d+)\\.scope@) {\n\n# 400-notify-send: 본문(프로세스 이름 포함)을 명령 문자열에 직접 보간\nsu -p -s /bin/sh -c \"$NSEND ... \\\"$MSGTITLE\\\" \\\"$MSGBODY\\\"\" \"$NR_USERNAME\""
+        },
+        {
+          "kind": "fix",
+          "label": "liske/needrestart 커밋 7874c08, b1996a1 발췌 (수정 후)",
+          "lang": "perl",
+          "code": "# systemd slice 구성요소로 시작하는 경로만 허용\nif($cgroup =~ m@^(?:/[^/]+\\.slice)*/user-(\\d+)\\.slice/session-(\\d+)\\.scope@) {\n\n# 텍스트는 환경 변수로 넘기고 안쪽 셸이 데이터로만 확장\nexport NR_NOTIFY_TITLE NR_NOTIFY_BODY\nsu -p -s /bin/sh -c \"$NSEND ... \\\"\\$NR_NOTIFY_TITLE\\\" \\\"\\$NR_NOTIFY_BODY\\\"\" \"$NR_USERNAME\""
+        }
+      ],
+      "trigger": "로컬 일반 사용자. systemd 사용자 세션과 cgroup v2 위임이 있고, needrestart가 루트로 돌며(apt 업그레이드 훅 등) sendnotify가 켜져 있고 400-notify-send 훅이 설치돼 있어야 해.",
+      "exploitation": "관리자가 패키지를 업그레이드해 needrestart가 루트로 실행되는 순간 위조된 root 세션 프로세스가 알림 대상이 되고, 훅이 su로 띄운 셸에서 프로세스 이름이 명령으로 해석돼 루트 권한 명령 실행까지 가. 2024년 needrestart LPE(CVE-2024-48990 계열)와 같은 '루트 도구가 비특권 프로세스 메타데이터를 신뢰' 패턴이야.",
+      "patch": "7874c08이 세 정규식 앞에 ^(?:/[^/]+\\.slice)*를 붙여 systemd 레이아웃으로 시작하는 경로만 받게 했고, b1996a1이 알림 텍스트를 환경 변수로 넘겨 명령 문자열에서 데이터를 뺐어. e8ae1f2는 표시용 프로세스 이름에서 0x20~0x7e 외 바이트를 ?로 바꿔 터미널 이스케이프 주입과 출력 줄 분리를 막았어. 3.11.1에 포함. 커밋 메시지에 비 systemd 컨테이너 레이아웃은 분류가 달라질 수 있다고 적혀 있어. 임시 완화는 /etc/needrestart/notify.d/400-notify-send 제거나 sendnotify 끄기.",
+      "detection": "auditd execve 로그에서 needrestart(루트)의 자식 su, 그 자식 /bin/sh가 notify-send 외의 명령을 실행하는 경우. 일반 사용자 소유 cgroup 아래에 user-0.slice나 session-*.scope 이름의 디렉터리가 생성된 흔적(/sys/fs/cgroup/user.slice/user-UID.slice/user@UID.service/ 하위)."
+    },
+    "deepDive": null
+  },
+  {
     "cve": "CVE-2026-125160",
     "date": "2026-12-01",
     "grade": "red",
@@ -7426,6 +7502,55 @@
           "code": "[RMMPlus]\nApiSecret = <설치마다 무작위 생성한 긴 값>  ; 교체 후 기존 연동 재등록"
         }
       ]
+    },
+    "deepDive": null
+  },
+  {
+    "cve": "CVE-2026-128955",
+    "date": "2026-12-25",
+    "grade": "orange",
+    "title": "Dell System Update 2.3.0.2 미만, 무인증 원격 스택 오버플로 포함 9건",
+    "product": "Dell System Update (DSU) 2.3.0.2 미만, 주로 PowerEdge 서버용 Linux/Windows 업데이트 도구",
+    "summary": "Dell이 DSA-2026-553으로 DSU 취약점 9건을 고쳤고 그중 무인증 원격 스택 버퍼 오버플로(CWE-121, CVSS 9.8)와 경로 탈출로 임의 파일 읽기, 수정, 삭제(CVE-2026-128953, 9.0), 서명 검증 미흡(CVE-2026-128930)이 있어. 보도에 따르면 루트 권한 실행으로 이어질 수 있어. PoC, 악용 보고 없음. 학교 클라이언트 PC용 Dell Command Update와는 다른 제품이야.",
+    "cvss": 9.8,
+    "kev": false,
+    "poc": false,
+    "tags": [
+      "dell",
+      "update-tool",
+      "stack-overflow",
+      "path-traversal",
+      "server"
+    ],
+    "links": [
+      {
+        "label": "Dell DSA-2026-553",
+        "url": "https://www.dell.com/support/kbdoc/en-us/000543474/dsa-2026-553-security-update-for-dell-system-update-dsu-vulnerabilities"
+      },
+      {
+        "label": "SecurityOnline 보도",
+        "url": "https://securityonline.info/dell-system-update-rce-2-3-0-2-cve-2026-128955/"
+      },
+      {
+        "label": "eSecurityPlanet 보도",
+        "url": "https://www.esecurityplanet.com/cybersecurity/news-dell-system-update-root-access-vulnerabilities/"
+      },
+      {
+        "label": "NVD",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-128955"
+      },
+      {
+        "label": "CVE.org",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-128955"
+      }
+    ],
+    "history": [],
+    "detail": {
+      "rootCause": "Dell 권고와 CVE 레코드는 CWE만 밝혔어: 스택 기반 버퍼 오버플로(CWE-121), 경로 탈출(CWE-22), 서명 검증 미흡(CWE-347), 힙 오버플로, 정수 오버플로, off-by-one, 명령 주입 등. 업데이트 도구가 원격에서 받은 카탈로그나 패키지 메타데이터를 파싱하는 과정이 공격 면이라는 게 일반적 구조지만, 어떤 필드나 함수가 문제인지는 공개된 세부 없음.",
+      "trigger": "CVE 설명상 원격 무인증. 업데이트 카탈로그 전달 경로(중간자나 악성 저장소)를 통하는지 여부는 확인 못 함(추정).",
+      "exploitation": "공개된 세부 없음. 보도는 루트 코드 실행 가능성을 언급해.",
+      "patch": "DSU 2.3.0.2 이상으로 업데이트.",
+      "detection": "공개된 탐지 지표 없음. DSU 실행 시 업데이트 저장소 URL이 Dell 공식 주소인지, DSU 프로세스의 예상 밖 자식 프로세스를 확인."
     },
     "deepDive": null
   },
@@ -19264,6 +19389,265 @@
     "deepDive": null
   },
   {
+    "cve": "CVE-2026-159194",
+    "date": "2026-12-25",
+    "grade": "red",
+    "title": "Forgejo, 의도하지 않은 Git ref를 PR 베이스로 지정해 pull_request_target 워크플로를 공격자 코드로 실행, 12월 실제 악용",
+    "product": "Forgejo 15.0.15 미만, 16.x에서 17.0.5 미만 (Codeberg 포함 자체 호스팅 Git 포지)",
+    "summary": "Forgejo에서 PR을 만들 때 베이스 브랜치 자리에 브랜치가 아닌 다른 Git 참조를 넣을 수 있었고, pull_request_target 이벤트가 그 참조 쪽의 워크플로 파일을 신뢰된 워크플로로 실행해 저장소 시크릿까지 노출됐어(CWE-843, CVSS 9.9). CVE 레코드 자체가 2026년 12월 실제 악용을 명시했고 Codeberg도 공지를 냈어. CISA KEV에는 없어.",
+    "cvss": 9.9,
+    "kev": false,
+    "poc": false,
+    "tags": [
+      "forgejo",
+      "ci-cd",
+      "actions",
+      "pull_request_target",
+      "supply-chain",
+      "in-the-wild"
+    ],
+    "links": [
+      {
+        "label": "Forgejo 17.0.5 릴리스 노트",
+        "url": "https://codeberg.org/forgejo/forgejo/src/branch/forgejo/release-notes-published/17.0.5.md"
+      },
+      {
+        "label": "Forgejo 15.0.15 릴리스 노트",
+        "url": "https://codeberg.org/forgejo/forgejo/src/branch/forgejo/release-notes-published/15.0.15.md"
+      },
+      {
+        "label": "Forgejo 공지 (floss.social)",
+        "url": "https://floss.social/@forgejo/117831604053194879"
+      },
+      {
+        "label": "Codeberg 공지",
+        "url": "https://social.anoxinon.de/@Codeberg/117831508891479730"
+      },
+      {
+        "label": "SecurityOnline 보도",
+        "url": "https://securityonline.info/forgejo-zero-day-cve-2026-159194-exploited/"
+      },
+      {
+        "label": "NVD",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-159194"
+      },
+      {
+        "label": "CVE.org",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-159194"
+      }
+    ],
+    "history": [],
+    "detail": {
+      "rootCause": "pull_request_target은 GitHub Actions와 같은 의미로, PR 이벤트지만 워크플로 정의는 PR 작성자의 head가 아니라 대상 저장소의 베이스 브랜치에서 읽고 저장소 시크릿과 쓰기 토큰을 주는 트리거야. 이 모델의 불변식은 '베이스는 저장소 관리자가 통제하는 브랜치'라는 거야. Forgejo는 PR 생성 시 베이스로 들어온 값이 실제 브랜치(refs/heads/*)인지 확인하지 않아, 공격자가 쓸 수 있는 다른 종류의 참조(예: PR 참조나 태그 등, 정확한 종류는 공개 자료에서 확인 못 함)를 베이스로 지정할 수 있었어. 그러면 Actions가 그 참조 위의 .forgejo/workflows 파일을 '베이스의 신뢰된 워크플로'로 취급해서 공격자가 쓴 워크플로가 시크릿을 가진 채 실행돼. 벤더가 붙인 CWE는 CWE-843(타입 혼동)인데, 브랜치여야 할 참조 타입이 다른 타입으로 해석된 걸 가리켜.",
+      "code": [
+        {
+          "kind": "vuln",
+          "label": "재구성, 실제 소스 아님 (추정)",
+          "lang": "go",
+          "code": "// PR 생성: 베이스 이름을 참조로만 해석\nbaseRef := form.Base            // 사용자가 보낸 값\ncommit, _ := repo.GetCommit(baseRef) // 브랜치든 다른 ref든 커밋만 찾으면 통과\npr.BaseBranch = baseRef\n// pull_request_target: 워크플로를 '베이스'에서 읽고 시크릿 부여\nwf := loadWorkflows(commit)     // 공격자가 통제하는 커밋일 수 있음"
+        },
+        {
+          "kind": "fix",
+          "label": "재구성, 실제 소스 아님 (추정)",
+          "lang": "go",
+          "code": "// 베이스는 반드시 대상 저장소의 실제 브랜치여야 함\nif !repo.IsBranchExist(form.Base) {\n    return ErrInvalidBaseBranch // 태그, PR ref 등 다른 타입 거부\n}\ncommit, _ := repo.GetBranchCommit(form.Base)"
+        }
+      ],
+      "trigger": "원격, 대상 인스턴스에 로그인할 수 있는 계정(대부분 공개 가입 허용)과, 대상 저장소가 pull_request_target 워크플로를 쓰고 Actions가 켜져 있어야 해. 별도 관리자 권한은 필요 없어.",
+      "exploitation": "공격자가 만든 워크플로가 대상 저장소 문맥에서 돌기 때문에 저장소 시크릿(배포 키, 레지스트리 토큰 등)과 쓰기 권한 토큰을 얻고, 그걸로 릴리스나 패키지 변조 같은 공급망 공격으로 이어질 수 있어. 12월 실제 악용이 있었다고 CVE 레코드가 명시하지만 피해 범위나 공격자 정보는 공개된 세부 없음.",
+      "patch": "Forgejo 17.0.5와 15.0.15에서 수정. 패치 diff는 Codeberg에 있는데 이번 실행 환경에서 접근이 안 돼 직접 확인 못 했어. 임시 완화로는 pull_request_target 워크플로 비활성화, Actions 러너 중지, 악용 기간 동안 쓰인 저장소 시크릿 전부 교체가 필요해.",
+      "detection": "Actions 실행 기록에서 pull_request_target 이벤트인데 베이스가 일반 브랜치 이름이 아닌 PR을 찾아. 데이터베이스의 pull_request 테이블 base_branch 값이 실제 브랜치 목록에 없는 행, 알 수 없는 사용자가 만든 PR에서 시크릿을 쓰는 잡, 러너 호스트에서 예상 밖 외부 전송을 확인해. 벤더 공개 IoC는 확인 못 함."
+    },
+    "deepDive": null
+  },
+  {
+    "cve": "CVE-2026-159562",
+    "date": "2026-12-25",
+    "grade": "orange",
+    "title": "Argo CD repo-server가 커밋된 심볼릭 링크를 따라 .git에 쓰고, 커밋된 git 설정으로 명령 실행",
+    "product": "Argo CD 1.8.0 ~ 3.4.19 미만, 3.5.13 미만, 3.6.7 미만 (Source Hydrator 사용 시 commit-server 포함)",
+    "summary": "repo-server의 심볼릭 링크 검사가 클론 내부 .git으로 향하는 링크를 막지 않아, 추적 저장소에 push할 수 있는 공격자가 kustomization.yaml 등을 .git 안으로 링크해 HEAD를 덮어쓸 수 있어(CWE-59, CVSS 9.9). 그러면 다음 fetch 때 작업 트리가 bare 저장소로 해석되면서 커밋된 git 설정이 실행돼. PoC, 악용 보고 없음.",
+    "cvss": 9.9,
+    "kev": false,
+    "poc": false,
+    "tags": [
+      "argo-cd",
+      "kubernetes",
+      "symlink",
+      "git",
+      "rce"
+    ],
+    "links": [
+      {
+        "label": "GHSA-32j2-vqvw-hj3m",
+        "url": "https://github.com/argoproj/argo-cd/security/advisories/GHSA-32j2-vqvw-hj3m"
+      },
+      {
+        "label": "VulnCheck 권고",
+        "url": "https://www.vulncheck.com/advisories/argo-cd-1.8.0-before-3.4.19-3.5.0-before-3.5.13-and-3.6.0-before-3.6.7-rce-via-symlinks-into-git"
+      },
+      {
+        "label": "NVD",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-159562"
+      },
+      {
+        "label": "CVE.org",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-159562"
+      }
+    ],
+    "history": [],
+    "detail": {
+      "rootCause": "Argo CD는 저장소 안의 심볼릭 링크가 클론 밖을 가리키지 않는지만 검사했고, 클론 안이지만 .git 디렉터리를 가리키는 링크는 허용했어. repo-server나 commit-server(Source Hydrator)가 kustomization.yaml, Helm 의존성 마커, 하이드레이션 출력 파일을 쓸 때 그 링크를 따라가 .git/HEAD 같은 메타데이터를 덮어쓰게 돼. .git이 망가지면 git은 상위 작업 트리 자체를 bare 저장소로 인식할 수 있고, 그러면 공격자가 커밋한 config 파일(core.fsmonitor 같은 실행 훅 설정이 가능한 형태, 정확한 키는 권고에서 확인 못 함)이 저장소 설정으로 읽혀 명령이 실행돼. CWE-59 링크 추종과 git의 암묵적 bare 저장소 탐지가 합쳐진 체인이야.",
+      "code": [
+        {
+          "kind": "vuln",
+          "label": "argoproj/argo-cd v3.6.6 util/git/client.go 발췌",
+          "lang": "go",
+          "code": "var builtinGitConfig = map[string]string{\n\t\"maintenance.autoDetach\": \"false\",\n\t\"gc.autoDetach\":          \"false\",\n\t// safe.bareRepository 미설정: 깨진 .git이면 작업 트리를\n\t// bare 저장소로 보고 커밋된 config를 읽을 수 있음\n}"
+        },
+        {
+          "kind": "fix",
+          "label": "argoproj/argo-cd v3.6.6 -> v3.6.7 diff 발췌",
+          "lang": "go",
+          "code": "var builtinGitConfig = map[string]string{\n\t\"maintenance.autoDetach\": \"false\",\n\t\"gc.autoDetach\":          \"false\",\n\t// --git-dir나 GIT_DIR로 지정했을 때만 bare 저장소로 취급\n\t\"safe.bareRepository\": \"explicit\",\n}"
+        }
+      ],
+      "trigger": "원격, Argo CD가 추적하는 Git 저장소에 push할 수 있어야 해(Argo CD 계정은 불필요). 기본 설정의 repo-server가 해당.",
+      "exploitation": "repo-server(또는 commit-server) 사용자 권한의 명령 실행. 공유 컴포넌트라 다른 애플리케이션의 저장소 크리덴셜과 매니페스트 변조로 이어질 수 있어.",
+      "patch": "3.4.19, 3.5.13, 3.6.7. v3.6.6과 v3.6.7 사이 diff에서 확인한 건 내장 git 설정에 safe.bareRepository=explicit를 추가한 부분이야. .git으로 향하는 심볼릭 링크 자체를 거부하는 코드 변경은 이 diff에서 찾지 못해서(테스트 파일 변경만 보임) 링크 검사 강화 여부는 확인 못 함.",
+      "detection": "repo-server 파드에서 git의 자식으로 예상 밖 프로세스가 뜨는지. 추적 저장소 커밋 중 .git 경로를 가리키는 심볼릭 링크(git ls-files -s 에서 모드 120000)와 저장소 루트에 커밋된 config, HEAD 파일을 점검."
+    },
+    "deepDive": null
+  },
+  {
+    "cve": "CVE-2026-159564",
+    "date": "2026-12-25",
+    "grade": "orange",
+    "title": "Argo CD, Kustomize helmCharts releaseName이 helm 플래그로 해석돼 --post-renderer로 repo-server 명령 실행",
+    "product": "Argo CD 2.1.0 ~ 3.4.19 미만, 3.5.13 미만, 3.6.7 미만",
+    "summary": "Kustomize가 helmCharts의 releaseName을 helm template의 위치 인자로 넘기면서 -- 구분자를 안 써서, '-'로 시작하는 값이 helm 플래그로 해석돼(CWE-88, CVSS 9.9). applications,get 권한만 있으면 GetManifestsWithFiles로 kustomization을 올려 post-renderer를 지정하고 repo-server에서 명령을 실행해 저장소 자격증명을 빼낼 수 있어. 공개 PoC나 악용 보고는 없어.",
+    "cvss": 9.9,
+    "kev": false,
+    "poc": false,
+    "tags": [
+      "argo-cd",
+      "kubernetes",
+      "argument-injection",
+      "helm",
+      "kustomize",
+      "rce"
+    ],
+    "links": [
+      {
+        "label": "GHSA-43vj-mr2c-f2gw",
+        "url": "https://github.com/argoproj/argo-cd/security/advisories/GHSA-43vj-mr2c-f2gw"
+      },
+      {
+        "label": "VulnCheck 권고",
+        "url": "https://www.vulncheck.com/advisories/argo-cd-2.1.0-before-3.4.19-3.5.0-before-3.5.13-and-3.6.0-before-3.6.7-rce-via-kustomize-helm-releasename"
+      },
+      {
+        "label": "NVD",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-159564"
+      },
+      {
+        "label": "CVE.org",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-159564"
+      }
+    ],
+    "history": [],
+    "detail": {
+      "rootCause": "Argo CD repo-server는 --enable-helm 상태에서 kustomize build를 돌리고, kustomize의 HelmChartInflationGenerator가 helm을 하위 프로세스로 호출해. 이때 helmCharts 항목의 releaseName을 helm template의 첫 위치 인자로 넣는데 --나 --end-of-options 구분자가 없어서, 값이 '-'로 시작하면 helm의 플래그 파서가 옵션으로 먹어. 깨진 신뢰 경계는 'releaseName은 데이터'라는 가정이고, GetManifestsWithFiles 경로에서는 kustomization 파일 자체가 호출자 입력이야. helm의 post-renderer는 렌더링 결과를 stdin으로 넘기며 임의 실행 파일을 돌리는 기능이라 그대로 명령 실행이 돼. 버그 클래스는 인자 주입(CWE-88).",
+      "code": [
+        {
+          "kind": "vuln",
+          "label": "argoproj/argo-cd v3.6.6 util/kustomize/helmwrapper.go 발췌",
+          "lang": "sh",
+          "code": "REAL_HELM='%[1]s'\nexport HELM_DATA_HOME='%[2]s'   # 플러그인 경로만 고정\nexport HELM_CONFIG_HOME='%[2]s'\nexport HELM_PLUGINS='%[2]s/plugins'\nexec \"$REAL_HELM\" \"$@\"          # 인자는 검사 없이 그대로 전달"
+        },
+        {
+          "kind": "fix",
+          "label": "argoproj/argo-cd v3.6.6 -> v3.6.7 diff 발췌",
+          "lang": "sh",
+          "code": "for arg in \"$@\"; do\n  case \"$arg\" in\n  --post-renderer|--post-renderer=*|--post-renderer-args|--post-renderer-args=*)\n    exit 1 ;;   # 차트 인플레이션엔 post-renderer가 쓰일 일이 없음\n  esac\ndone\nif [ \"$1\" = template ] && [ \"$#\" -ge 2 ]; then\n  case \"$2\" in --generate-name) ;;\n  -* | *[!a-z0-9.-]*) exit 1 ;;   # 릴리스 이름은 helm 허용 문자만\n  esac\nfi"
+        }
+      ],
+      "trigger": "원격, Argo CD에 인증된 사용자로 applications,get 권한. repo-server에서 kustomize --enable-helm이 켜져 있어야 해.",
+      "exploitation": "repo-server 사용자 권한의 명령 실행. repo-server는 모든 애플리케이션의 저장소 자격증명과 렌더링 결과를 다루는 공유 컴포넌트라 다른 테넌트의 저장소 내용과 크리덴셜 노출로 이어져.",
+      "patch": "3.4.19, 3.5.13, 3.6.7. 패치는 kustomize가 호출하는 helm 래퍼 셸 스크립트에서 post-renderer 계열 플래그를 전부 거부하고, template의 릴리스 이름을 --generate-name이거나 [a-z0-9.-]만 허용하도록 바꿨어. kustomize 5.8.2 미만은 자체 검증이 없다고 주석에 적혀 있어. 완화책은 --enable-helm 비활성화.",
+      "detection": "repo-server 파드에서 helm의 자식으로 /bin/sh 같은 셸이 뜨는지, 3.6.7 이후라면 'helm wrapper: refusing' 로그. Argo CD API 감사 로그에서 GetManifestsWithFiles 호출 중 helmCharts releaseName이 '-'로 시작하는 요청."
+    },
+    "deepDive": null
+  },
+  {
+    "cve": "CVE-2026-159651",
+    "date": "2026-12-25",
+    "grade": "orange",
+    "title": "Debian 업스트림 anacron 2.3-46부터 2.3-53까지 루트 백도어, Ubuntu 26.10 기본 설치에 포함",
+    "product": "anacron 2.3-46 ~ 2.3-53 (Debian 패키지, Ubuntu 26.10 2.3-50ubuntu1 포함), 수정 2.3-53.1",
+    "summary": "anacron에 특정 SHA-256 해시와 일치하는 /tmp 내용이 있으면 그걸 루트로 실행하는 백도어 코드가 약 1년(2025년 12월부터) 들어가 있었다고 Google Security가 보고했고 oss-security에 12월 24일 공개됐어(CWE-506). 기본 설치되어 루트로 도는 데몬이라 심각하지만, 해시에 맞는 내용을 아는 건 사실상 백도어 작성자뿐이라 제3자가 악용하긴 어려워. 실제 사용 여부는 공개된 정보 없음.",
+    "cvss": 7.0,
+    "kev": false,
+    "poc": false,
+    "tags": [
+      "linux",
+      "debian",
+      "ubuntu",
+      "backdoor",
+      "supply-chain",
+      "anacron"
+    ],
+    "links": [
+      {
+        "label": "oss-security: backdoor in upstream anacron since Dec 2025",
+        "url": "https://www.openwall.com/lists/oss-security/2026/12/24/12"
+      },
+      {
+        "label": "Debian salsa 커밋 2ae4c00",
+        "url": "https://salsa.debian.org/debian/anacron/-/commit/2ae4c0027845700e4ac8a9031c1804a0b318c8eb"
+      },
+      {
+        "label": "Debian salsa 커밋 2a71246",
+        "url": "https://salsa.debian.org/debian/anacron/-/commit/2a7124685dac58b8b3667e986593d77a60d7b5a7"
+      },
+      {
+        "label": "Ubuntu anacron 2.3-50ubuntu1 소스",
+        "url": "https://archive.ubuntu.com/ubuntu/pool/main/a/anacron/anacron_2.3-50ubuntu1.debian.tar.xz"
+      },
+      {
+        "label": "NVD",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-159651"
+      },
+      {
+        "label": "CVE.org",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-159651"
+      }
+    ],
+    "history": [],
+    "detail": {
+      "rootCause": "취약점이 아니라 의도적으로 심은 악성 코드(CWE-506)야. CVE 설명에 따르면 루트로 실행되는 anacron이 /tmp의 내용을 읽어 SHA-256을 계산하고, 그 값이 코드에 박힌 해시와 같으면 그 내용을 실행해. 해시만 비교하니 소스를 읽어도 트리거 내용을 역산할 수 없고, 작성자만 아는 '열쇠' 구조라 코드 리뷰에서 눈에 덜 띄어. 어느 파일 이름을 읽는지, 어느 함수에 들어갔는지, 어떤 커밋으로 들어왔는지는 salsa 커밋에 있지만 이번 실행에서 직접 보지 못했어.",
+      "code": [
+        {
+          "kind": "vuln",
+          "label": "재구성, 실제 소스 아님 (추정, CVE 설명 기반)",
+          "lang": "c",
+          "code": "/* 루트 데몬 안에 숨겨진 분기 */\nbuf = read_tmp_candidate();           /* 로컬 사용자가 쓸 수 있는 /tmp */\nsha256(buf, len, digest);\nif (memcmp(digest, EMBEDDED_HASH, 32) == 0)\n    run_as_root(buf);                 /* 해시 일치 시 루트로 실행 */"
+        },
+        {
+          "kind": "fix",
+          "label": "재구성, 실제 소스 아님 (추정)",
+          "lang": "c",
+          "code": "/* 2.3-53.1: 해당 분기 자체를 제거 */\n/* anacron은 /var/spool/anacron 타임스탬프와\n   /etc/anacrontab 외에는 읽을 이유가 없음 */"
+        }
+      ],
+      "trigger": "로컬, /tmp에 파일을 만들 수 있는 사용자. 단 해시와 일치하는 내용을 알아야 해서 사실상 백도어 작성자나 그에게서 내용을 받은 사람만 트리거할 수 있어.",
+      "exploitation": "트리거되면 바로 루트 코드 실행이야. 원격 벡터는 CVE 설명상 없고, 다른 원격 취약점으로 로컬 쓰기 권한을 얻은 뒤 루트로 올라가는 2단계 도구로 쓰일 수 있어(추정).",
+      "patch": "2.3-53.1에서 수정. Ubuntu 26.10과 Debian testing/unstable 사용자는 anacron 업데이트, 필요 없으면 패키지 제거. 백도어 버전이 설치돼 있던 기간 동안의 침해 여부는 별도로 점검해야 해.",
+      "detection": "dpkg -l anacron으로 버전 확인(2.3-46 ~ 2.3-53이면 해당). anacron 프로세스(루트)의 자식으로 셸이나 /tmp 경로 바이너리가 뜬 기록을 auditd execve 로그나 EDR 프로세스 트리에서 찾아. 공개 IoC(트리거 파일 이름 등)는 확인 못 함."
+    },
+    "deepDive": null
+  },
+  {
     "cve": "CVE-2026-19868",
     "date": "2026-11-07",
     "grade": "red",
@@ -21682,9 +22066,22 @@
       {
         "label": "CVE.org",
         "url": "https://www.cve.org/CVERecord?id=CVE-2026-94182"
+      },
+      {
+        "label": "The Hacker News: PaperCut 표적 공격 경고",
+        "url": "https://thehackernews.com/2026/12/papercut-warns-of-ai-generated-attacks.html"
+      },
+      {
+        "label": "Field Effect 분석",
+        "url": "https://fieldeffect.com/blog/active-exploitation-of-zero-day-vulnerabilities-in-ngmf-servers"
       }
     ],
-    "history": [],
+    "history": [
+      {
+        "date": "2026-12-25",
+        "note": "PaperCut가 인터넷에 노출된 NG/MF 서버를 겨냥한 표적 공격(AI 보조로 만든 익스플로잇 체인)을 경고. 악용된 결함은 아직 패치되지 않았고 CVE도 지정되지 않았으며 수정은 12월 28일 예정. 이 CVE가 그 체인에 포함되는지는 확인 못 함. 인터넷 차단과 설정 변경 권고. 등급은 유지."
+      }
+    ],
     "detail": {
       "rootCause": "PaperCut 애플리케이션 서버의 XML-RPC 엔드포인트(외부 연동, 사이트 서버, 프린트 프로바이더가 쓰는 RPC)의 인증 토큰 발급, 검증이 약해서(CWE-1390 약한 인증, CNA 제목은 '부적절한 인가'), 특정 조건에서 공격자가 유효 토큰을 얻을 수 있어. 어떤 조건(예측 가능한 토큰, 오류 메시지 노출, 기본 키 등)인지는 공개되지 않았어. 같은 공지의 CVE-2026-85099는 오류 메시지로 내부 서버 식별자가 새고(CWE-209) 그걸로 사이트 서버를 사칭하는 구조라, XML-RPC 계층 전반에서 '비밀이어야 할 식별자가 곧 인증 수단'이라는 설계가 반복돼(추정).",
       "trigger": "원격, 무인증(CVSS PR:N). 애플리케이션 서버의 XML-RPC 포트(기본 9191/9192)에 도달 가능해야 해. 교내망에서는 학생 PC에서도 보통 도달 가능해.",
