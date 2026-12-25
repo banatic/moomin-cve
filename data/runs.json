@@ -316,5 +316,11 @@
     "note": "CISA KEV 신규 등재 없음(마지막 12/23). 실제 악용으로 Forgejo PR 베이스 ref 타입 혼동으로 pull_request_target 워크플로 실행과 시크릿 탈취(KEV 미등재). 변화로 PaperCut NG/MF 미패치 결함 표적 공격 경고(CVE 미지정, 12/28 패치 예정). 주의로 Debian 업스트림 anacron 루트 백도어, Argo CD releaseName 인자 주입과 .git 심볼릭 링크 RCE(실제 diff), Dell System Update 무인증 스택 오버플로. 연구용으로 needrestart cgroup 정규식 앵커 누락과 알림 훅 명령 주입(실제 diff).",
     "count": 6,
     "deepDive": null
+  },
+  {
+    "date": "2026-12-26",
+    "note": "CISA KEV 신규 등재 없음(마지막 12/23), 성탄절이라 실제 악용 신규 없음. 주의로 strongSwan 6.2.0 OID 접두사 매칭으로 basicConstraints 위장 중간 CA 인증 우회(실제 diff), Docusnap Server 무인증 JSON 역직렬화 RCE. 연구용으로 strongSwan EAP-only 상호 인증 검사 지연 비밀번호 유출(실제 diff), MIT krb5 KDB 16비트 길이 절단 힙 오버플로(실제 diff), HAProxy 3.5 OCSP 요청 직렬화 힙 오버플로(실제 diff).",
+    "count": 5,
+    "deepDive": null
   }
 ]

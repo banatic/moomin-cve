@@ -2418,6 +2418,71 @@
     "deepDive": null
   },
   {
+    "cve": "CVE-2026-108172",
+    "date": "2026-12-26",
+    "grade": "orange",
+    "title": "Docusnap Server, 디스커버리 클라이언트 스냅샷의 안전하지 않은 JSON 역직렬화와 고정 salt 비밀번호로 무인증 RCE",
+    "product": "Docusnap Server 15 (15.0.528.26302 미만), 14 (14.0.2895.26300 미만)",
+    "summary": "IT 인프라 문서화 도구 Docusnap 서버가 디스커버리 클라이언트가 올리는 스냅샷을 위험한 JSON 역직렬화 설정으로 처리했고, 클라이언트 비밀번호를 고정 salt로 유도했어. 그래서 HTTPS API에 닿는 무인증 공격자가 악성 스냅샷을 보내 시스템 명령을 실행할 수 있었어(CWE-502). 패치는 10월 릴리스에 나왔고 12/25 RedTeam Pentesting 권고와 블로그로 CVE가 공개됐어. 공개 PoC 코드와 악용 보고는 확인 못 함.",
+    "cvss": 9.6,
+    "kev": false,
+    "poc": false,
+    "tags": [
+      "docusnap",
+      "windows",
+      "dotnet",
+      "deserialization",
+      "rce",
+      "unauthenticated",
+      "inventory"
+    ],
+    "links": [
+      {
+        "label": "RedTeam Pentesting rt-sa-2026-002",
+        "url": "https://www.redteam-pentesting.de/advisories/rt-sa-2026-002"
+      },
+      {
+        "label": "RedTeam Pentesting 블로그",
+        "url": "https://blog.redteam-pentesting.de/2026/docusnap-deserialization/"
+      },
+      {
+        "label": "Docusnap 릴리스 노트 2026-10-27",
+        "url": "https://www.docusnap.com/de/on-premises/docs/release-notes/2026-10-27/"
+      },
+      {
+        "label": "NVD",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-108172"
+      },
+      {
+        "label": "CVE.org",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-108172"
+      }
+    ],
+    "history": [],
+    "detail": {
+      "rootCause": "Docusnap Server는 네트워크의 디스커버리 클라이언트가 수집한 인벤토리 스냅샷을 HTTPS API로 받아 JSON으로 역직렬화해. CVE 설명에 따르면 이 역직렬화가 안전하지 않은 설정으로 돼 있었고, Docusnap이 .NET 제품이라는 점에서 JSON 안의 타입 정보를 믿고 임의 .NET 타입을 생성하는 설정(Json.NET TypeNameHandling 계열)으로 보여(추정). 여기에 디스커버리 클라이언트 비밀번호를 고정 salt로 유도해 클라이언트 인증이 사실상 예측 가능했다는 두 번째 결함이 겹쳐 무인증 접근이 됐어. 깨진 불변식은 '역직렬화할 타입은 서버가 정한다'와 '클라이언트 인증 비밀은 설치마다 다르다'야(CWE-502, CWE-760 성격).",
+      "code": [
+        {
+          "kind": "vuln",
+          "label": "재구성, 실제 소스 아님 (추정: Json.NET 타입 처리 설정)",
+          "lang": "csharp",
+          "code": "var settings = new JsonSerializerSettings {\n    // JSON의 $type 값을 믿고 그 타입을 생성: 가젯 체인 진입점\n    TypeNameHandling = TypeNameHandling.Auto\n};\nvar snap = JsonConvert.DeserializeObject<Snapshot>(body, settings);\n// 클라이언트 비밀번호: 모든 설치에서 같은 salt\nvar pw = Derive(clientId, StaticSalt);"
+        },
+        {
+          "kind": "fix",
+          "label": "재구성, 실제 소스 아님 (수정 방향 추정)",
+          "lang": "csharp",
+          "code": "var settings = new JsonSerializerSettings {\n    TypeNameHandling = TypeNameHandling.None   // 타입은 스키마로만 결정\n};\nvar snap = JsonConvert.DeserializeObject<Snapshot>(body, settings);\n// 설치별 무작위 salt나 서버 발급 자격증명 사용\nvar pw = Derive(clientId, perInstallRandomSalt);"
+        }
+      ],
+      "trigger": "원격, 무인증. Docusnap 서버 HTTPS API에 네트워크로 닿을 수 있으면 돼. 보통 사내망 전용 서비스라 내부 거점을 이미 확보한 공격자가 현실적 위치야.",
+      "exploitation": "역직렬화 시 공격자가 지정한 타입이 생성되면서 .NET 가젯 체인으로 서버 프로세스 권한의 명령 실행까지 이어져(개념 수준). Docusnap 서버는 AD, 네트워크 장비, 서버를 스캔하려고 고권한 자격증명을 보관하는 경우가 많아 장악 시 횡적 이동 가치가 커(추정). 공개 PoC 코드는 확인 못 함.",
+      "patch": "Docusnap 15.0.528.26302, 14.0.2895.26300에서 수정(10/27 릴리스 노트). 구체적인 코드 변경은 공개 자료로 확인 못 함. 완화로는 API 포트를 디스커버리 클라이언트 IP로만 제한(추정).",
+      "detection": "공개된 지표 없음. Windows라면 Docusnap 서버 서비스 프로세스가 cmd.exe, powershell.exe 같은 자식 프로세스를 만드는지 Sysmon 이벤트 1(프로세스 생성)이나 Microsoft-Windows-Kernel-Process ETW로 보는 게 일반적 접근이야(추정). .NET 역직렬화 가젯은 Microsoft-Windows-DotNETRuntime 프로바이더의 어셈블리 로드 이벤트로 이상 어셈블리 로드를 볼 수 있어(추정)."
+    },
+    "deepDive": null
+  },
+  {
     "cve": "CVE-2026-108367",
     "date": "2026-12-05",
     "grade": "orange",
@@ -9481,6 +9546,133 @@
     "deepDive": null
   },
   {
+    "cve": "CVE-2026-132811",
+    "date": "2026-12-26",
+    "grade": "green",
+    "title": "strongSwan IKEv2 EAP, 서버 AUTH 페이로드 생략 시 상호 인증 검사가 늦어 비밀번호나 해시를 가짜 서버에 전송",
+    "product": "strongSwan 4.3.6 이상 6.2.0 미만 (libcharon, IKEv2 EAP 클라이언트)",
+    "summary": "IKE_AUTH 응답에 서버 AUTH 페이로드가 없으면 클라이언트는 EAP-only 인증으로 간주하는데, 'EAP-only면 상호 인증되는 EAP 방식이어야 한다'는 검사가 EAP 방식이 끝난 뒤에야 돌았어. 그래서 가짜 게이트웨이나 MITM이 EAP-GTC를 요청하면 평문 비밀번호, EAP-MD5나 MSCHAPv2면 해시 응답을 서버 인증 전에 받아갈 수 있었어(CWE-522). 12/25 6.2.0과 함께 공개, PoC나 악용 보고는 확인 못 함.",
+    "cvss": 6.8,
+    "kev": false,
+    "poc": false,
+    "tags": [
+      "strongswan",
+      "ikev2",
+      "eap",
+      "vpn",
+      "credential-leak",
+      "mitm",
+      "logic-bug"
+    ],
+    "links": [
+      {
+        "label": "strongSwan 권고 CVE-2026-132811",
+        "url": "https://strongswan.org/security/CVE-2026-132811.html"
+      },
+      {
+        "label": "strongswan/strongswan 커밋 d4654ad",
+        "url": "https://github.com/strongswan/strongswan/commit/d4654ad352bc0f2b061336abc899992e7ac85d37"
+      },
+      {
+        "label": "NVD",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-132811"
+      },
+      {
+        "label": "CVE.org",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-132811"
+      }
+    ],
+    "history": [],
+    "detail": {
+      "rootCause": "IKEv2에서 EAP를 쓸 때 서버는 원래 인증서 기반 AUTH 페이로드로 먼저 자기를 증명해. RFC 5998의 EAP-only 모드는 서버 AUTH를 생략하는 대신 EAP 방식 자체가 상호 인증과 MSK 유도를 해야 해. strongSwan eap_authenticator는 서버 AUTH가 빠지면 is_mutual()에서 'EAP 방식을 아직 모르니 일단 TRUE, 나중에 require_mutual로 확인'하도록 미뤘고, 실제 확인은 process_client()에서 EAP 방식이 완료된 뒤였어. 깨진 불변식은 '비밀을 내보내기 전에 상대 인증 요건을 확인한다'인데, 검사 시점이 비밀 전송 이후로 밀린 순서 결함이야(CWE-522). 원격 설정이 인증서 인증을 요구해도 AUTH 생략이 EAP-only를 암시해 버린 것도 같은 커밋에서 언급돼.",
+      "code": [
+        {
+          "kind": "vuln",
+          "label": "strongswan/strongswan 커밋 d4654ad 발췌 (수정 전, eap_authenticator.c process_client)",
+          "lang": "c",
+          "code": "/* EAP 방식이 이미 끝나 비밀번호나 해시를 보낸 뒤에야 검사 */\nif (this->require_mutual && !this->method->is_mutual(this->method))\n{\n    return FAILED;\n}\nreturn SUCCESS;"
+        },
+        {
+          "kind": "fix",
+          "label": "strongswan/strongswan 커밋 d4654ad 발췌 (수정 후, client_process_eap)",
+          "lang": "c",
+          "code": "/* 서버가 요청한 EAP 방식을 인스턴스화한 직후, 응답을 만들기 전에 검사 */\nif (this->require_mutual && !this->method->is_mutual(this->method))\n{\n    this->method->destroy(this->method);\n    this->method = NULL;\n    return NULL;   /* 비상호 방식이면 응답하지 않고 중단 */\n}"
+        }
+      ],
+      "trigger": "원격, 네트워크상 MITM이거나 클라이언트가 접속하는 가짜 게이트웨이 위치. 클라이언트가 IKEv2 EAP 인증(EAP-GTC, EAP-MD5, EAP-MSCHAPv2 등 비상호 방식 사용 가능)으로 설정돼 있어야 해. 서버 인증 전이므로 공격자는 게이트웨이 인증서가 필요 없어.",
+      "exploitation": "공격자는 IKE_AUTH 응답에서 AUTH 페이로드를 빼고 비상호 EAP 방식을 요청해 클라이언트의 응답을 받아. GTC면 평문 비밀번호, MSCHAPv2면 오프라인 크래킹 대상인 챌린지 응답을 얻는 자격증명 탈취 프리미티브야. 이후 그 계정으로 진짜 VPN이나 같은 계정을 쓰는 다른 서비스에 접근하는 흐름(추정). EAP-Identity는 패치 후에도 EAP-only 허용 시 미인증 서버로 전송된다고 커밋에 명시돼 있어.",
+      "patch": "6.2.0에서 require_mutual 검사를 client_process_eap()로 옮겨, 서버가 요청한 EAP 방식을 만든 직후 비상호 방식이면 응답 없이 중단해. process_client()의 사후 검사는 제거. 임시 완화는 클라이언트 설정에서 원격 인증을 pubkey로 명시하고 EAP-only를 허용하지 않는 것(추정, 설정 이름은 버전별 문서 확인 필요).",
+      "detection": "공개된 지표 없음. charon 로그에서 'EAP-only authentication requires a mutual and MSK deriving EAP method' 메시지(패치 후 출력)가 보이면 비상호 방식 요청 시도로 볼 수 있어."
+    },
+    "deepDive": null
+  },
+  {
+    "cve": "CVE-2026-132820",
+    "date": "2026-12-26",
+    "grade": "orange",
+    "title": "strongSwan, 알려진 OID의 접두사를 그 OID로 인정해서 basicConstraints 위장 인증서로 중간 CA 행세",
+    "product": "strongSwan 4.0.0 이상 6.2.0 미만 (libstrongswan)",
+    "summary": "libstrongswan의 asn1_known_oid()가 OID 바이트를 트리에서 따라가다 더 내려갈 노드가 없는 말단에 닿으면 남은 바이트가 있어도 그 말단 OID로 판정했어. 그래서 basicConstraints(2.5.29.19) 뒤에 바이트를 더 붙인 '모르는' 확장을 CA가 무심코 서명해 주면, strongSwan은 그걸 basicConstraints로 읽어 그 인증서를 중간 CA로 쓸 수 있게 돼(CWE-295). 12/25 6.2.0 릴리스와 함께 CVE 공개, 실제 악용과 공개 PoC는 확인 못 함. 신뢰하는 CA가 요청된 확장을 그대로 복사해 발급해야 한다는 전제가 붙어.",
+    "cvss": 8.2,
+    "kev": false,
+    "poc": false,
+    "tags": [
+      "strongswan",
+      "ipsec",
+      "vpn",
+      "x509",
+      "asn1",
+      "oid",
+      "auth-bypass",
+      "pki"
+    ],
+    "links": [
+      {
+        "label": "strongSwan 권고 CVE-2026-132820",
+        "url": "https://strongswan.org/security/CVE-2026-132820.html"
+      },
+      {
+        "label": "strongswan/strongswan 커밋 97c331f",
+        "url": "https://github.com/strongswan/strongswan/commit/97c331fab72a607f94d93edd7952a3a5e6dec976"
+      },
+      {
+        "label": "Debian 보안 트래커",
+        "url": "https://security-tracker.debian.org/CVE-2026-132820"
+      },
+      {
+        "label": "NVD",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-132820"
+      },
+      {
+        "label": "CVE.org",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-132820"
+      }
+    ],
+    "history": [],
+    "detail": {
+      "rootCause": "libstrongswan은 OID를 문자열 비교가 아니라 oid_names[] 배열로 표현한 트리(각 노드가 octet, next, down 인덱스를 가짐)를 바이트 단위로 내려가며 식별해. asn1_known_oid()는 현재 바이트가 노드의 octet과 같을 때 '입력이 끝났거나(--object.len == 0) 이 노드에 하위 노드가 없으면(down == 0)' 바로 그 노드를 결과로 돌려줬어. 뒤쪽 조건 때문에 말단 노드에 도달한 시점에 입력 바이트가 남아 있어도 매칭 성공으로 처리됐고, 결국 '등록된 OID의 접두사로 시작하는 임의의 더 긴 OID'가 그 등록 OID로 오인식돼. 깨진 불변식은 'OID 동일성은 전체 길이 일치'인데, 파서가 '접두사 일치'로 판정한 거야. X.509 확장 파서(x509 플러그인)가 이 함수로 확장 종류를 정하니 basicConstraints, keyUsage 같은 보안 의미가 있는 확장을 위장할 수 있어(CWE-295 부적절한 인증서 검증).",
+      "code": [
+        {
+          "kind": "vuln",
+          "label": "strongswan/strongswan 커밋 97c331f 발췌 (수정 전, src/libstrongswan/asn1/asn1.c)",
+          "lang": "c",
+          "code": "if (oid_names[oid].octet == *object.ptr)\n{\n    /* 하위 노드가 없으면(down == 0) 남은 바이트가 있어도 성공 처리 */\n    if (--object.len == 0 || oid_names[oid].down == 0)\n    {\n        return oid;   /* 접두사만 맞아도 이 OID로 판정 */\n    }\n    else\n    {\n        object.ptr++; oid++;\n    }\n}"
+        },
+        {
+          "kind": "fix",
+          "label": "strongswan/strongswan 커밋 97c331f 발췌 (수정 후)",
+          "lang": "c",
+          "code": "if (--object.len == 0)\n{\n    return oid;            /* 입력을 다 소비했을 때만 일치 */\n}\nelse if (oid_names[oid].down == 0)\n{\n    return OID_UNKNOWN;    /* 말단인데 바이트가 남음: 모르는 OID */\n}\nobject.ptr++;\noid++;"
+        }
+      ],
+      "trigger": "공격자는 strongSwan이 신뢰하는 CA에서 자기 키로 인증서를 받을 수 있어야 하고, 그 CA가 CSR의 확장을 검토 없이 복사하거나 임의 OID 확장을 허용해야 해. CA 입장에선 basicConstraints가 아닌 모르는 OID라서 의심을 안 할 수 있다는 게 커밋 설명의 시나리오야. 그다음 그 인증서를 중간 CA처럼 써서 다른 신원의 말단 인증서를 만들어 IKE 인증에 제시해.",
+      "exploitation": "strongSwan이 위장 확장을 basicConstraints CA:TRUE로 해석하면, 공격자 인증서가 체인 검증에서 중간 CA 자격을 얻어 그 아래 서명한 임의 신원 인증서가 신뢰 체인에 연결돼. 결과는 게이트웨이나 피어 신원 위장, 즉 인증 우회야. 다른 도구(OpenSSL 등)는 같은 인증서를 일반 말단 인증서로 보므로 파서 간 해석 차이(parser differential)가 핵심이야. 공개 PoC나 악용 보고는 확인 못 함.",
+      "patch": "6.2.0에서 asn1_known_oid()가 말단 노드에 닿았는데 입력이 남아 있으면 OID_UNKNOWN을 돌려주도록 분기를 나눴고, 테스트에 'basicConstraints + 접미 바이트 0x01'이 OID_UNKNOWN이어야 한다는 케이스를 추가했어. 같은 릴리스에 CVE-2026-132811~132821 총 9건이 함께 수정됐어. 배포판 패키지(Debian 등)는 백포트 여부를 트래커로 확인해야 해. 임시 완화는 신뢰 CA를 최소화하고 CA 발급 정책에서 CSR 확장 복사를 막는 것(추정).",
+      "detection": "공개된 탐지 지표 없음. 발급된 인증서 중 2.5.29.19 등 표준 확장 OID로 시작하지만 길이가 더 긴 확장 OID가 있는지 CA 발급 로그나 인증서 저장소를 점검하는 방식이 현실적이야(추정). charon 로그에서 예상치 못한 중간 CA를 거친 체인이 신뢰됐다는 기록도 단서가 될 수 있어."
+    },
+    "deepDive": null
+  },
+  {
     "cve": "CVE-2026-132856",
     "date": "2026-11-24",
     "grade": "green",
@@ -14542,6 +14734,66 @@
     "deepDive": null
   },
   {
+    "cve": "CVE-2026-144715",
+    "date": "2026-12-26",
+    "grade": "green",
+    "title": "MIT krb5 KDB, 16비트 키 길이 필드 잘림으로 set-key 권한자가 kadmind 힙 오버플로",
+    "product": "MIT krb5 1.22.4 미만 (kadmind, KDC, libkdb5)",
+    "summary": "krb5_dbe_def_encrypt_key_data()가 암호화된 키 길이(size_t clen)에 2를 더해 16비트 필드 key_data_length[0]에 넣고 그 값으로 버퍼를 할당한 뒤 clen 바이트를 암호화해 써서, 큰 키면 길이가 잘려 작은 버퍼에 넘치게 써(CWE-190에서 힙 오버플로). kadmin set-key 권한이 있어야 해서 영향은 제한적. 12/25 CVE 공개, 1.22.4에서 수정, PoC나 악용 보고는 확인 못 함.",
+    "cvss": 8.0,
+    "kev": false,
+    "poc": false,
+    "tags": [
+      "krb5",
+      "kerberos",
+      "kadmind",
+      "integer-truncation",
+      "heap-overflow",
+      "linux"
+    ],
+    "links": [
+      {
+        "label": "krb5/krb5 커밋 ed42e81",
+        "url": "https://github.com/krb5/krb5/commit/ed42e81d88751c73e7ebf02d9c34a43e52f93db2"
+      },
+      {
+        "label": "krb5 1.22.4 릴리스",
+        "url": "https://web.mit.edu/kerberos/krb5-1.22/krb5-1.22.4.html"
+      },
+      {
+        "label": "NVD",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-144715"
+      },
+      {
+        "label": "CVE.org",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-144715"
+      }
+    ],
+    "history": [],
+    "detail": {
+      "rootCause": "KDB 엔트리의 키는 krb5_key_data 구조체로 저장되는데, key_data_length[] 필드가 16비트야. krb5_dbe_def_encrypt_key_data()는 krb5_c_encrypt_length()로 마스터 키 암호화 후 길이 clen(size_t)을 구하고 kd.key_data_length[0] = 2 + clen으로 대입한 다음, 그 잘린 값으로 k5alloc() 버퍼를 잡아. 이어서 cipher.ciphertext를 '버퍼+2, 길이 clen'으로 만들고 krb5_c_encrypt()가 clen 바이트를 기록해서, 2 + clen이 65535를 넘으면 할당 크기와 쓰기 크기가 어긋나 힙 오버플로가 나. 깨진 불변식은 '할당 길이와 기록 길이가 같은 변수에서 나온다'인데, 한쪽만 16비트로 잘린 정수 절단 버그야(CWE-190, CWE-122).",
+      "code": [
+        {
+          "kind": "vuln",
+          "label": "krb5/krb5 커밋 ed42e81 기준 encrypt_key.c 발췌 (검사 추가 전 흐름)",
+          "lang": "c",
+          "code": "ret = krb5_c_encrypt_length(context, mkey->enctype, dbkey->length, &clen);\nkd.key_data_length[0] = 2 + clen;   /* 16비트 필드로 잘림 */\nkd.key_data_contents[0] = k5alloc(kd.key_data_length[0], &ret);  /* 작은 버퍼 */\ncipher.ciphertext = make_data(kd.key_data_contents[0] + 2, clen); /* 원래 길이 */\nret = krb5_c_encrypt(context, mkey, 0, 0, &plain, &cipher);  /* 넘치게 씀 */"
+        },
+        {
+          "kind": "fix",
+          "label": "krb5/krb5 커밋 ed42e81 발췌 (추가된 검사)",
+          "lang": "c",
+          "code": "/* The key data length fields are 16 bits wide. */\nif (clen > UINT16_MAX - 2 ||\n    (keysalt != NULL && keysalt->data.length > UINT16_MAX)) {\n    ret = EINVAL;     /* 필드에 안 들어가는 길이는 거부 */\n    goto cleanup;\n}"
+        }
+      ],
+      "trigger": "원격 인증 사용자지만 kadmin ACL에서 set-key('s') 권한이 있어야 해. 일반 사용자 비밀번호 변경 경로로는 이런 크기의 키가 나오지 않아(커밋 설명 기준).",
+      "exploitation": "kadmind 힙 버퍼 뒤를 공격자 영향의 암호문으로 덮는 프리미티브야. 커밋 메시지는 '원격 코드 실행 가능성'까지 언급하지만, 쓰이는 값이 마스터 키로 암호화된 결과라 내용 통제가 쉽지 않아 실제 RCE 난이도는 높을 것으로 보여(추정). 공개 PoC 없음.",
+      "patch": "1.22.4에서 clen과 salt 길이가 16비트 필드 범위를 넘으면 EINVAL로 거부하고 kdbtest 케이스를 추가. 완결성 측면에선 다른 KDB 백엔드나 기존 DB에 이미 들어간 큰 키 경로는 CVE 설명대로 '데이터베이스에 이미 있는 오버사이즈 키'도 언급되니 1.22.4 전체 업데이트가 필요해. 임시 완화는 set-key 권한 부여 최소화.",
+      "detection": "공개된 지표 없음. kadmind 로그에서 setkey 요청과 직후 kadmind 비정상 종료(SIGSEGV, glibc heap 오류)가 같이 나오면 의심할 만해(추정)."
+    },
+    "deepDive": null
+  },
+  {
     "cve": "CVE-2026-144748",
     "date": "2026-12-22",
     "grade": "green",
@@ -19576,6 +19828,70 @@
       "exploitation": "repo-server 사용자 권한의 명령 실행. repo-server는 모든 애플리케이션의 저장소 자격증명과 렌더링 결과를 다루는 공유 컴포넌트라 다른 테넌트의 저장소 내용과 크리덴셜 노출로 이어져.",
       "patch": "3.4.19, 3.5.13, 3.6.7. 패치는 kustomize가 호출하는 helm 래퍼 셸 스크립트에서 post-renderer 계열 플래그를 전부 거부하고, template의 릴리스 이름을 --generate-name이거나 [a-z0-9.-]만 허용하도록 바꿨어. kustomize 5.8.2 미만은 자체 검증이 없다고 주석에 적혀 있어. 완화책은 --enable-helm 비활성화.",
       "detection": "repo-server 파드에서 helm의 자식으로 /bin/sh 같은 셸이 뜨는지, 3.6.7 이후라면 'helm wrapper: refusing' 로그. Argo CD API 감사 로그에서 GetManifestsWithFiles 호출 중 helmCharts releaseName이 '-'로 시작하는 요청."
+    },
+    "deepDive": null
+  },
+  {
+    "cve": "CVE-2026-159626",
+    "date": "2026-12-26",
+    "grade": "green",
+    "title": "HAProxy 3.5 OCSP 요청 직렬화, 크기 확인 없이 trash 버퍼에 i2d로 써서 힙 오버플로",
+    "product": "HAProxy 3.5.0 이상 3.5.2 미만 (do-ocsp-request 사용 TLS 프론트엔드)",
+    "summary": "ssl_ocsp_create_request_details()가 OCSP_REQUEST를 고정 크기 trash 버퍼에 i2d_OCSP_REQUEST(ocsp, &outbuf)로 바로 인코딩해서, 직렬화 길이가 tune.bufsize를 넘으면 힙이 넘쳐(CWE-122). 클라이언트 인증서의 serialNumber를 과도하게 크게 만들어 do-ocsp-request 프론트엔드에 제시하면 워커가 죽어. 12/25 CVE 발행, 3.5.2에서 수정, 공개 PoC와 악용 보고는 확인 못 함.",
+    "cvss": 8.2,
+    "kev": false,
+    "poc": false,
+    "tags": [
+      "haproxy",
+      "openssl",
+      "ocsp",
+      "heap-overflow",
+      "mtls",
+      "signedness"
+    ],
+    "links": [
+      {
+        "label": "haproxy/haproxy 커밋 c4bf9a7",
+        "url": "https://github.com/haproxy/haproxy/commit/c4bf9a7856769fd600b707468ef8ffdfb1059df8"
+      },
+      {
+        "label": "HAProxy 3.5 CHANGELOG",
+        "url": "https://www.haproxy.org/download/3.5/src/CHANGELOG"
+      },
+      {
+        "label": "VulnCheck 권고",
+        "url": "https://www.vulncheck.com/advisories/haproxy-3.5.0-before-3.5.2-heap-buffer-overflow-via-ssl-ocsp-create-request-details"
+      },
+      {
+        "label": "NVD",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-159626"
+      },
+      {
+        "label": "CVE.org",
+        "url": "https://www.cve.org/CVERecord?id=CVE-2026-159626"
+      }
+    ],
+    "history": [],
+    "detail": {
+      "rootCause": "OpenSSL i2d_* 함수는 출력 포인터를 주면 길이 확인 없이 필요한 만큼 쓰고, NULL을 주면 필요한 길이만 돌려주는 2단계 사용이 관례야. HAProxy의 ssl_ocsp_create_request_details()는 get_trash_chunk()로 얻은 고정 크기(tune.bufsize) 버퍼에 첫 단계 없이 바로 인코딩했어. 게다가 반환값(signed int)을 unsigned인 bin_request->data에 먼저 대입하고 '<= 0'을 검사해서 OpenSSL 오류(-1)가 큰 양수로 둔갑해 가려졌어. 오류 경로는 err가 NULL인지 보지 않고 *err를 역참조했고(두 호출자 모두 NULL 전달), chunk_cpy() 실패도 무시했어. 핵심은 '쓰기 전에 크기를 확인한다'는 불변식이 빠진 CWE-122이고 부호 혼동이 곁들여진 구조야.",
+      "code": [
+        {
+          "kind": "vuln",
+          "label": "haproxy/haproxy 커밋 c4bf9a7 발췌 (수정 전, src/ssl_ocsp.c)",
+          "lang": "c",
+          "code": "struct buffer *bin_request = get_trash_chunk();  /* 고정 크기 */\nunsigned char *outbuf = (unsigned char*)b_orig(bin_request);\n/* 길이 확인 없이 바로 인코딩, int 반환값을 unsigned 필드에 대입 */\nbin_request->data = i2d_OCSP_REQUEST(ocsp, &outbuf);\nif (b_data(bin_request) <= 0) {   /* -1은 큰 양수가 되어 통과 */\n    memprintf(err, \"%si2d_OCSP_REQUEST() error\\n\", *err ? *err : \"\");"
+        },
+        {
+          "kind": "fix",
+          "label": "haproxy/haproxy 커밋 c4bf9a7 발췌 (수정 후)",
+          "lang": "c",
+          "code": "len = i2d_OCSP_REQUEST(ocsp, NULL);          /* 먼저 필요한 길이만 질의 */\nif (len <= 0 || (size_t)len > b_size(bin_request)) {\n    memprintf(err, \"...too large\\n\", (err && *err) ? *err : \"\");\n    goto end;\n}\nlen = i2d_OCSP_REQUEST(ocsp, &outbuf);       /* signed int로 검사 */\nif (len <= 0) goto end;\nbin_request->data = len;"
+        }
+      ],
+      "trigger": "원격, 무인증이지만 대상이 HAProxy 3.5.x이고 TLS 프론트엔드에 do-ocsp-request(클라이언트 인증서 OCSP 확인)가 켜져 있어야 해. 공격자는 serialNumber가 비정상적으로 큰 클라이언트 인증서를 제시. 인증서 체인 검증 단계와의 순서에 따라 신뢰 CA 서명이 필요한지는 공개 자료로 확인 못 함.",
+      "exploitation": "trash 청크 뒤 힙 영역을 인증서에서 유래한 DER 바이트로 덮는 선형 오버플로 프리미티브야. 공개된 영향은 워커 프로세스 크래시(DoS)까지이고, 코드 실행으로 이어진다는 자료는 없어.",
+      "patch": "3.5.2에서 i2d_OCSP_REQUEST(ocsp, NULL)로 길이를 먼저 구해 버퍼 크기 초과 시 거부, 두 번째 호출 결과를 signed int로 검사, err NULL 가드, chunk_cpy() 성공 확인을 추가. 커밋에 모든 안정 브랜치 백포트 필요라고 적혀 있어. 임시 완화는 do-ocsp-request 비활성화.",
+      "detection": "HAProxy 로그에서 워커 비정상 종료(마스터의 'exited with code' 또는 signal 11)와 그 직전 mTLS 핸드셰이크 기록이 지표야(추정). 큰 serialNumber(RFC 5280은 최대 20옥텟) 인증서를 네트워크 단에서 보는 것도 방법이야."
     },
     "deepDive": null
   },
